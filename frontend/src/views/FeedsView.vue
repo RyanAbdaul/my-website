@@ -284,8 +284,8 @@ onBeforeUnmount(() => {
     </div>
 
     <div ref="scroller" class="scroller" tabindex="-1" aria-label="Shorts feed" @scroll.passive="onScroll">
-      <div v-if="shorts === null" class="card"><div class="frame s-skeleton" /></div>
-      <div v-else-if="!shorts.length" class="card">
+      <div v-if="shorts === null" class="card card-state"><div class="frame s-skeleton" /></div>
+      <div v-else-if="!shorts.length" class="card card-state">
         <div class="s-card s-empty empty">
           <b>No shorts here yet</b>
           <template v-if="selected.length">Try another tag. <button class="s-btn s-btn-sm" style="margin-top: 1rem" @click="clearTags">Show all</button></template>
@@ -407,6 +407,8 @@ onBeforeUnmount(() => {
 .action:disabled { opacity: .35; cursor: default; }
 .date { writing-mode: vertical-rl; transform: rotate(180deg); }
 .more { text-align: center; padding: 1rem; }
+/* Loading and empty states are a single centred box, not the three-column short layout. */
+.card.card-state { display: flex; align-items: center; justify-content: center; }
 .empty { width: min(28rem, 100%); }
 
 .nav-buttons { position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%); display: grid; gap: .6rem; }
