@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import CursorGlow from '@/components/CursorGlow.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+
+const route = useRoute()
 </script>
 
 <template>
@@ -9,7 +12,8 @@ import SiteHeader from '@/components/SiteHeader.vue'
   <SiteHeader />
   <main id="main"><RouterView /></main>
   <SiteFooter />
-  <CursorGlow />
+  <!-- Pages with video players (Feeds) keep the normal mouse cursor. -->
+  <CursorGlow v-if="!route.meta.nativeCursor" />
 </template>
 
 <style scoped>

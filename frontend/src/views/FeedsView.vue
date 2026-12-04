@@ -16,10 +16,58 @@ const page = ref(0)
 const totalPages = ref(0)
 const loadingMore = ref(false)
 const scroller = ref<HTMLElement>()
-/** Browsers only allow sound after the visitor has interacted with the page; until then autoplay muted. */
-let interacted = false
-/** Player URL for the visible short; set when the visible short changes (not reactive to `interacted`, so it never restarts). */
+/*
+ * Sound: shorts play with sound by default. Browsers only allow autoplay *with sound* once the visitor
+ * has interacted with the page (a click anywhere on the site counts, so arriving from another page is fine).
+ * When they land here directly, the first short starts muted and is unmuted at their first tap/key press.
+ * Their own mute choice (the speaker button) is remembered.
+ */
+const MUTE_KEY = 'feeds-muted'
+const userMuted = ref(localStorage.getItem(MUTE_KEY) === 'true')
+const canPlaySound = ref(hasUserActivation())
+/** Whether the current player is actually muted right now. */
+const muted = ref(userMuted.value || !canPlaySound.value)
+const player = ref<HTMLIFrameElement | null>(null)
+/** Player URL for the visible short; set when the visible short changes so mute changes never restart it. */
 const playerSrc = ref('')
+
+function hasUserActivation() {
+  const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation
+  return activation ? activation.hasBeenActive : false
+}
+const YT_ORIGIN = 'https://www.youtube-nocookie.com'
+/** Sends a command to the YouTube player (needs enablejsapi=1 and the "listening" handshake). */
+function command(func: string, args: unknown[] = []) {
+  player.value?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }), YT_ORIGIN)
+}
+function applySound() {
+  muted.value = userMuted.value || !canPlaySound.value
+  if (muted.value) command('mute')
+  else {
+    command('unMute')
+    command('setVolume', [100])
+    command('playVideo')
+  }
+}
+function toggleSound() {
+  canPlaySound.value = true // clicking the button is itself an interaction
+  userMuted.value = !muted.value
+  localStorage.setItem(MUTE_KEY, String(userMuted.value))
+  applySound()
+}
+/** Tells the YouTube player we want to talk to it; it answers with onReady, then we apply the sound setting. */
+function onPlayerLoad() {
+  player.value?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN)
+}
+function onPlayerMessage(event: MessageEvent) {
+  if (event.origin !== YT_ORIGIN || event.source !== player.value?.contentWindow) return
+  try {
+    const data = JSON.parse(String(event.data)) as { event?: string }
+    if (data.event === 'onReady') applySound()
+  } catch {
+    /* not a player message */
+  }
+}
 const current = computed(() => shorts.value?.[active.value] ?? null)
 
 // ------------------------------------------------------------ loading
@@ -149,7 +197,9 @@ function onKey(event: KeyboardEvent) {
   }
 }
 function markInteracted() {
-  interacted = true
+  if (canPlaySound.value) return
+  canPlaySound.value = true
+  applySound()
 }
 
 // ------------------------------------------------------------ share
@@ -251,7 +301,8 @@ function updatePlayer() {
   const id = current.value?.youtubeId
   if (!id) return
   const params = new URLSearchParams({
-    autoplay: '1', mute: interacted ? '0' : '1', playsinline: '1', loop: '1', playlist: id, rel: '0', modestbranding: '1',
+    autoplay: '1', mute: muted.value ? '1' : '0', playsinline: '1', loop: '1', playlist: id, rel: '0', modestbranding: '1',
+    enablejsapi: '1', origin: window.location.origin,
   })
   playerSrc.value = `https://www.youtube-nocookie.com/embed/${id}?${params}`
 }
@@ -262,8 +313,11 @@ onMounted(() => {
   api<FeedTag[]>('/feeds/tags').then((list) => (tags.value = list)).catch(() => undefined)
   document.body.classList.add('feeds-page')
   window.addEventListener('keydown', onKey)
-  window.addEventListener('pointerdown', markInteracted, { once: true })
-  window.addEventListener('keydown', markInteracted, { once: true })
+  // Events that count as a user interaction for the browser's autoplay rules.
+  window.addEventListener('pointerdown', markInteracted)
+  window.addEventListener('keydown', markInteracted)
+  window.addEventListener('touchend', markInteracted)
+  window.addEventListener('message', onPlayerMessage)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
@@ -271,6 +325,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('pointerdown', markInteracted)
   window.removeEventListener('keydown', markInteracted)
+  window.removeEventListener('touchend', markInteracted)
+  window.removeEventListener('message', onPlayerMessage)
 })
 </script>
 
@@ -312,18 +368,25 @@ onBeforeUnmount(() => {
         <div class="frame">
           <iframe
             v-if="index === active"
+            :ref="(el) => (player = el as HTMLIFrameElement | null)"
             :src="playerSrc"
+            @load="onPlayerLoad"
             :title="short.title"
             allow="autoplay; encrypted-media; picture-in-picture; clipboard-write; web-share"
             allowfullscreen
           />
           <img v-else :src="thumb(short.youtubeId)" :alt="''" :loading="Math.abs(index - active) <= 1 ? 'eager' : 'lazy'" decoding="async" />
+          <button v-if="index === active && !canPlaySound && !userMuted" class="tap-sound" @click="markInteracted">🔇 Tap for sound</button>
         </div>
 
         <div class="actions">
           <button class="action" :aria-label="`Comments (${short.commentCount})`" @click="active === index ? openComments() : scrollToIndex(index)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" /></svg>
             <span>{{ short.commentCount }}</span>
+          </button>
+          <button class="action" :aria-label="muted ? 'Turn sound on' : 'Mute'" :aria-pressed="!muted" @click="toggleSound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" /><path v-if="muted" d="M16 9l5 6M21 9l-5 6" /><path v-else d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
+            <span>{{ muted ? 'Sound off' : 'Sound on' }}</span>
           </button>
           <button class="action" aria-label="Share" @click="share(short)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" /></svg>
@@ -401,6 +464,7 @@ onBeforeUnmount(() => {
 .frame { align-self: center; }
 
 .actions { display: flex; flex-direction: column; align-items: center; gap: 1rem; justify-self: start; align-self: end; padding-bottom: 1rem; }
+.tap-sound { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); z-index: 2; padding: .55rem 1rem; border-radius: 999px; border: 0; background: rgb(0 0 0 / 72%); color: #fff; font: inherit; font-weight: 650; font-size: .9rem; cursor: pointer; backdrop-filter: blur(6px); }
 .action { display: grid; justify-items: center; gap: .25rem; border: 0; background: none; color: var(--color-ink); font: inherit; font-size: .75rem; font-weight: 650; cursor: pointer; }
 .action svg { width: 2.9rem; height: 2.9rem; padding: .7rem; border-radius: 999px; background: var(--color-surface-raised); border: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: border-color .2s, color .2s; }
 .action:hover svg { border-color: var(--color-accent); color: var(--color-accent); }
