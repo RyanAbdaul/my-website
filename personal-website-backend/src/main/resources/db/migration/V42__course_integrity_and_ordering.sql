@@ -35,21 +35,22 @@ ALTER TABLE lessons
     ADD CONSTRAINT fk_lessons_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE;
 
 -- 2. Enrollments: "payment_status" was always PENDING and meant nothing. Replace it with the access source.
-ALTER TABLE enrollments ADD COLUMN source VARCHAR(32);
-UPDATE enrollments SET source = 'FREE';
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS source VARCHAR(32);
+UPDATE enrollments SET source = 'FREE' WHERE source IS NULL;
 ALTER TABLE enrollments ALTER COLUMN source SET NOT NULL;
 ALTER TABLE enrollments DROP COLUMN IF EXISTS payment_status;
 
 -- 3. Lessons get an explicit position inside their unit, an optional duration and a free-preview flag.
+--    (Some databases already have lessons.order_index from before migrations managed it; keep its order.)
 ALTER TABLE lessons
-    ADD COLUMN order_index      INTEGER,
-    ADD COLUMN duration_minutes INTEGER,
-    ADD COLUMN free_preview     BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN IF NOT EXISTS order_index      INTEGER,
+    ADD COLUMN IF NOT EXISTS duration_minutes INTEGER,
+    ADD COLUMN IF NOT EXISTS free_preview     BOOLEAN NOT NULL DEFAULT FALSE;
 
 UPDATE lessons l
 SET order_index = ordered.position
 FROM (
-    SELECT id, ROW_NUMBER() OVER (PARTITION BY COALESCE(unit_id, course_id) ORDER BY created_time, id) AS position
+    SELECT id, ROW_NUMBER() OVER (PARTITION BY COALESCE(unit_id, course_id) ORDER BY order_index NULLS LAST, created_time, id) AS position
     FROM lessons
 ) ordered
 WHERE ordered.id = l.id;
