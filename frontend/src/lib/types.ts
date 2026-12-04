@@ -65,3 +65,17 @@ export type OwnerProfile = { id: string; name: string; headline: string | null; 
 export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string }
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string }
 export type WorkExperience = { id: string; company: string; role: string; startDate: string; endDate: string | null; summary: string; highlights: string[] }
+
+// Feeds (YouTube Shorts)
+export type PageOf<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
+export type FeedShort = {
+  id: string
+  youtubeId: string
+  title: string
+  tags: string[]
+  course: { id: string; title: string } | null
+  publishedAt: string
+  commentCount: number
+}
+export type FeedTag = { tag: string; count: number }
+export type FeedComment = { id: string; shortId: string; authorName: string; body: string; createdAt: string }
