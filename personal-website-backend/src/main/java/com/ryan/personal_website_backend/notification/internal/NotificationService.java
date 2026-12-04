@@ -1,0 +1,115 @@
+package com.ryan.personal_website_backend.notification.internal;
+
+import com.ryan.personal_website_backend.payment.PaymentSubmitted;
+import com.ryan.personal_website_backend.shared.NotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class NotificationService {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    private static final long STREAM_TIMEOUT_MS = 30 * 60 * 1000L;
+
+    private final AdminNotificationRepo repo;
+    private final List<SseEmitter> streams = new CopyOnWriteArrayList<>();
+
+    // ------------------------------------------------------------ event listeners
+
+    @ApplicationModuleListener
+    void on(PaymentSubmitted event) {
+        String amount = event.amount().setScale(0, RoundingMode.HALF_UP).toPlainString() + " " + event.currency();
+        String method = switch (event.method()) {
+            case INSTAPAY -> "InstaPay";
+            case VODAFONE_CASH -> "Vodafone Cash";
+        };
+        create("PAYMENT_SUBMITTED",
+                "New payment to review: " + amount,
+                event.studentName() + " paid for \"" + event.courseTitle() + "\" with " + method + ".",
+                "/admin/payments/" + event.paymentId());
+    }
+
+    // ------------------------------------------------------------ queries & commands
+
+    List<NotificationResponse> latest(int limit) {
+        return repo.findAllByOrderByCreatedAtDesc(PageRequest.of(0, Math.min(Math.max(limit, 1), 100))).stream()
+                .map(NotificationService::response).toList();
+    }
+
+    long unreadCount() {
+        return repo.countByReadAtIsNull();
+    }
+
+    @Transactional
+    void markRead(UUID id) {
+        AdminNotification notification = repo.findById(id)
+                .orElseThrow(() -> new NotFoundException("Notification not found."));
+        if (notification.getReadAt() == null) notification.setReadAt(Instant.now());
+        broadcast("unread", Map.of("unread", repo.countByReadAtIsNull()));
+    }
+
+    @Transactional
+    void markAllRead() {
+        repo.markAllRead(Instant.now());
+        broadcast("unread", Map.of("unread", 0));
+    }
+
+    @Transactional
+    void create(String type, String title, String body, String link) {
+        AdminNotification notification = repo.save(new AdminNotification(type, title, body, link));
+        broadcast("notification", response(notification));
+    }
+
+    // ------------------------------------------------------------ live stream
+
+    SseEmitter openStream() {
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        streams.add(emitter);
+        emitter.onCompletion(() -> streams.remove(emitter));
+        emitter.onTimeout(() -> streams.remove(emitter));
+        emitter.onError(error -> streams.remove(emitter));
+        send(emitter, "unread", Map.of("unread", unreadCount()));
+        return emitter;
+    }
+
+    /** Keeps idle connections open through proxies that close silent streams. */
+    @Scheduled(fixedDelay = 25_000)
+    void heartbeat() {
+        streams.forEach(emitter -> send(emitter, "ping", Map.of()));
+    }
+
+    private void broadcast(String name, Object data) {
+        streams.forEach(emitter -> send(emitter, name, data));
+    }
+
+    private void send(SseEmitter emitter, String name, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(data));
+        } catch (IOException | IllegalStateException closed) {
+            log.debug("Dropping closed notification stream");
+            streams.remove(emitter);
+        }
+    }
+
+    private static NotificationResponse response(AdminNotification n) {
+        return new NotificationResponse(n.getId(), n.getType(), n.getTitle(), n.getBody(), n.getLink(),
+                n.getReadAt() != null, n.getCreatedAt());
+    }
+}

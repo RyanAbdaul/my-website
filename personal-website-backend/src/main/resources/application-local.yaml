@@ -10,3 +10,7 @@ logging:
   level:
     root: info
     org.hibernate.SQL: debug
+
+app:
+  # Development-only signing key. Production must set JWT_SECRET_KEY.
+  jwt-secret-key: ${JWT_SECRET_KEY:0AKw2vspqu4UBsckwjeYSm20GQ3CLNL5OMpKd3sJt7cZAcBy2N4hN0Tie8NllDBp}

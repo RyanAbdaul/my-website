@@ -1,0 +1,42 @@
+package com.ryan.personal_website_backend.payment.internal;
+
+import com.ryan.personal_website_backend.payment.PaymentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+interface PaymentRequestRepo extends JpaRepository<PaymentRequest, UUID> {
+
+    List<PaymentRequest> findByStudentIdOrderByCreatedAtDesc(UUID studentId);
+
+    boolean existsByStudentIdAndCourseIdAndStatus(UUID studentId, UUID courseId, PaymentStatus status);
+
+    @Query("""
+            SELECT p FROM PaymentRequest p
+            WHERE p.status IN :statuses
+              AND (:query = ''
+                   OR LOWER(p.studentName) LIKE CONCAT('%', :query, '%')
+                   OR LOWER(p.studentEmail) LIKE CONCAT('%', :query, '%')
+                   OR LOWER(p.courseTitle) LIKE CONCAT('%', :query, '%')
+                   OR LOWER(p.senderAccount) LIKE CONCAT('%', :query, '%')
+                   OR p.contactPhone LIKE CONCAT('%', :query, '%'))
+            """)
+    Page<PaymentRequest> search(@Param("statuses") Collection<PaymentStatus> statuses,
+                                @Param("query") String lowerCaseQuery, Pageable pageable);
+
+    long countByStatus(PaymentStatus status);
+
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM PaymentRequest p WHERE p.status = :status")
+    BigDecimal sumByStatus(@Param("status") PaymentStatus status);
+
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM PaymentRequest p WHERE p.status = :status AND p.reviewedAt >= :since")
+    BigDecimal sumByStatusReviewedSince(@Param("status") PaymentStatus status, @Param("since") Instant since);
+}

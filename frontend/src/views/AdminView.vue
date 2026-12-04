@@ -60,7 +60,7 @@ type WorkExperience = {
   summary: string
   highlights: string[]
 }
-type Student = { id: string; name: string; email: string }
+type Student = { id: string; name: string; email: string; enrollmentCount?: number }
 type AdminProfile = {
   name: string
   headline: string | null
@@ -136,7 +136,7 @@ const selectedStudentEnrollments = computed(() =>
   courses.value.flatMap((course) => course.enrollments ?? []).filter((item) => item.studentId === selectedStudentId.value),
 )
 function studentEnrollmentCount(studentId: string) {
-  return courses.value.reduce((total, course) => total + (course.enrollments ?? []).filter((item) => item.studentId === studentId).length, 0)
+  return students.value.find((item) => item.id === studentId)?.enrollmentCount ?? 0
 }
 const activeCourses = computed(() => courses.value.filter((item) => item.status === 'ACTIVE'))
 const completedCourses = computed(() => courses.value.filter((item) => item.status === 'COMPLETED'))
@@ -192,16 +192,39 @@ async function loadProfile() {
   }
 }
 async function loadCourses() {
-  courses.value = await api<Course[]>('/courses')
+  courses.value = await api<Course[]>('/admin/courses')
 }
 async function loadArticles() {
   articles.value = await api<Article[]>('/articles')
 }
+type CurriculumUnit = { id: string; lessons: Lesson[] }
+type Curriculum = { sections: (CourseSection & { units: CurriculumUnit[] })[]; unassignedLessons: Lesson[] }
+async function loadCurriculum(courseId: string) {
+  return api<Curriculum>(`/admin/courses/${courseId}/curriculum`)
+}
 async function loadLessons(courseId = lesson.value.courseId) {
-  lessons.value = courseId ? await api<Lesson[]>(`/lessons/course/${courseId}`) : []
+  if (!courseId) return void (lessons.value = [])
+  const curriculum = await loadCurriculum(courseId)
+  lessons.value = [
+    ...curriculum.sections.flatMap((item) => item.units.flatMap((unit) => unit.lessons)),
+    ...curriculum.unassignedLessons,
+  ]
 }
 async function loadSections(courseId = section.value.courseId) {
-  sections.value = courseId ? await api<CourseSection[]>(`/sections/course/${courseId}`) : []
+  sections.value = courseId ? (await loadCurriculum(courseId)).sections : []
+}
+/** Until the new course builder lands, new lessons go into the last unit (created when missing). */
+async function targetUnitId(courseId: string) {
+  let curriculum = await loadCurriculum(courseId)
+  if (!curriculum.sections.length) {
+    curriculum = await api<Curriculum>(`/admin/courses/${courseId}/sections`, { method: 'POST', body: JSON.stringify({ title: 'Section 1' }) })
+  }
+  const lastSection = curriculum.sections[curriculum.sections.length - 1]!
+  if (!lastSection.units.length) {
+    curriculum = await api<Curriculum>(`/admin/sections/${lastSection.id}/units`, { method: 'POST', body: JSON.stringify({ title: 'Unit 1' }) })
+  }
+  const section = curriculum.sections[curriculum.sections.length - 1]!
+  return section.units[section.units.length - 1]!.id
 }
 async function loadPortfolio() {
   const [projectItems, certificateItems, experienceItems] = await Promise.all([
@@ -214,7 +237,7 @@ async function loadPortfolio() {
   experiences.value = experienceItems
 }
 async function loadStudents() {
-  students.value = await api<Student[]>('/students')
+  students.value = (await api<{ items: Student[] }>('/admin/students?size=100')).items
 }
 async function loadLinkedIn() {
   linkedIn.value = await api<LinkedInConnection>('/linkedin/connection')
@@ -340,7 +363,7 @@ async function saveCourse() {
         thumbnailLink: course.value.thumbnailLink || null,
       }
       const saved = await api<Course>(
-        editingCourseId.value ? `/courses/${editingCourseId.value}` : '/courses',
+        editingCourseId.value ? `/admin/courses/${editingCourseId.value}` : '/admin/courses',
         { method: editingCourseId.value ? 'PUT' : 'POST', body: JSON.stringify(body) },
       )
       resetCourse()
@@ -367,7 +390,7 @@ function editCourse(item: Course) {
 async function deleteCourse(id: string) {
   if (!window.confirm('Delete this course and its content?')) return
   await submit(async () => {
-    await api(`/courses/${id}`, { method: 'DELETE' })
+    await api(`/admin/courses/${id}`, { method: 'DELETE' })
     if (editingCourseId.value === id) resetCourse()
     if (lesson.value.courseId === id) resetLesson('')
     if (section.value.courseId === id) {
@@ -381,13 +404,11 @@ async function deleteCourse(id: string) {
 async function saveLesson() {
   await submit(
     async () => {
-      const body = editingLessonId.value
-        ? { title: lesson.value.title, videoLink: lesson.value.videoLink || null }
-        : { ...lesson.value, videoLink: lesson.value.videoLink || null }
-      await api(editingLessonId.value ? `/lessons/${editingLessonId.value}` : '/lessons', {
-        method: editingLessonId.value ? 'PUT' : 'POST',
-        body: JSON.stringify(body),
-      })
+      const body = { title: lesson.value.title, videoLink: lesson.value.videoLink || null }
+      const path = editingLessonId.value
+        ? `/admin/lessons/${editingLessonId.value}`
+        : `/admin/units/${await targetUnitId(lesson.value.courseId)}/lessons`
+      await api(path, { method: editingLessonId.value ? 'PUT' : 'POST', body: JSON.stringify(body) })
       const courseId = lesson.value.courseId
       resetLesson(courseId)
       await loadLessons(courseId)
@@ -402,7 +423,7 @@ function editLesson(item: Lesson) {
 async function deleteLesson(id: string) {
   if (!window.confirm('Delete this lesson?')) return
   await submit(async () => {
-    await api(`/lessons/${id}`, { method: 'DELETE' })
+    await api(`/admin/lessons/${id}`, { method: 'DELETE' })
     if (editingLessonId.value === id) resetLesson()
     await loadLessons()
   }, 'Lesson deleted.')
@@ -414,15 +435,16 @@ function resetSection(courseId = section.value.courseId) {
 async function saveSection() {
   await submit(
     async () => {
+      const position = Number(section.value.orderIndex)
       const body = {
         title: section.value.title,
         description: section.value.description || null,
-        orderIndex: Number(section.value.orderIndex),
+        position: position > 0 ? position : null,
       }
       await api(
         editingSectionId.value
-          ? `/sections/${editingSectionId.value}`
-          : `/sections/course/${section.value.courseId}`,
+          ? `/admin/sections/${editingSectionId.value}`
+          : `/admin/courses/${section.value.courseId}/sections`,
         { method: editingSectionId.value ? 'PUT' : 'POST', body: JSON.stringify(body) },
       )
       const courseId = section.value.courseId
@@ -443,15 +465,20 @@ function editSection(item: CourseSection) {
 }
 async function moveSection(item: CourseSection, direction: 'up' | 'down') {
   await submit(async () => {
-    await api(`/sections/${item.id}/course/${item.courseId}/move-${direction}`, { method: 'PATCH' })
+    const ids = sections.value.map((entry) => entry.id)
+    const index = ids.indexOf(item.id)
+    const target = direction === 'up' ? index - 1 : index + 1
+    if (target < 0 || target >= ids.length) return
+    ;[ids[index], ids[target]] = [ids[target]!, ids[index]!]
+    await api(`/admin/courses/${item.courseId}/sections/order`, { method: 'PUT', body: JSON.stringify({ ids }) })
     await loadSections(item.courseId)
   }, `Section moved ${direction}.`)
 }
 async function saveSectionOrder() {
   await submit(async () => {
-    await api(`/sections/course/${section.value.courseId}/reorder`, {
+    await api(`/admin/courses/${section.value.courseId}/sections/order`, {
       method: 'PUT',
-      body: JSON.stringify(sections.value.map((item) => item.id)),
+      body: JSON.stringify({ ids: sections.value.map((item) => item.id) }),
     })
     await loadSections()
   }, 'Section order saved.')
@@ -459,7 +486,7 @@ async function saveSectionOrder() {
 async function deleteSection(item: CourseSection) {
   if (!window.confirm('Delete this section?')) return
   await submit(async () => {
-    await api(`/sections/${item.id}/course/${item.courseId}`, { method: 'DELETE' })
+    await api(`/admin/sections/${item.id}`, { method: 'DELETE' })
     if (editingSectionId.value === item.id) resetSection(item.courseId)
     await loadSections(item.courseId)
   }, 'Section deleted.')
@@ -477,7 +504,7 @@ async function saveProject() {
         imagePath: project.value.imagePath || null,
         displayOrder: Number(project.value.displayOrder),
       }
-      await api(editingProjectId.value ? `/projects/${editingProjectId.value}` : '/projects', {
+      await api(editingProjectId.value ? `/admin/projects/${editingProjectId.value}` : '/admin/projects', {
         method: editingProjectId.value ? 'PUT' : 'POST',
         body: JSON.stringify(body),
       })
@@ -500,7 +527,7 @@ function editProject(item: Project) {
 async function deleteProject(id: string) {
   if (!window.confirm('Delete this project?')) return
   await submit(async () => {
-    await api(`/projects/${id}`, { method: 'DELETE' })
+    await api(`/admin/projects/${id}`, { method: 'DELETE' })
     if (editingProjectId.value === id) resetProject()
     await loadPortfolio()
   }, 'Project deleted.')
@@ -520,8 +547,8 @@ async function saveCertificate() {
       }
       await api(
         editingCertificateId.value
-          ? `/certificates/${editingCertificateId.value}`
-          : '/certificates',
+          ? `/admin/certificates/${editingCertificateId.value}`
+          : '/admin/certificates',
         { method: editingCertificateId.value ? 'PUT' : 'POST', body: JSON.stringify(body) },
       )
       resetCertificate()
@@ -543,7 +570,7 @@ function editCertificate(item: Certificate) {
 async function deleteCertificate(id: string) {
   if (!window.confirm('Delete this certificate?')) return
   await submit(async () => {
-    await api(`/certificates/${id}`, { method: 'DELETE' })
+    await api(`/admin/certificates/${id}`, { method: 'DELETE' })
     if (editingCertificateId.value === id) resetCertificate()
     await loadPortfolio()
   }, 'Certificate deleted.')
@@ -574,8 +601,8 @@ async function saveExperience() {
       }
       await api(
         editingExperienceId.value
-          ? `/work-experiences/${editingExperienceId.value}`
-          : '/work-experiences',
+          ? `/admin/work-experiences/${editingExperienceId.value}`
+          : '/admin/work-experiences',
         { method: editingExperienceId.value ? 'PUT' : 'POST', body: JSON.stringify(body) },
       )
       resetExperience()
@@ -599,7 +626,7 @@ function editExperience(item: WorkExperience) {
 async function deleteExperience(id: string) {
   if (!window.confirm('Delete this work experience?')) return
   await submit(async () => {
-    await api(`/work-experiences/${id}`, { method: 'DELETE' })
+    await api(`/admin/work-experiences/${id}`, { method: 'DELETE' })
     if (editingExperienceId.value === id) resetExperience()
     await loadPortfolio()
   }, 'Experience deleted.')
@@ -611,13 +638,8 @@ function resetStudent() {
 async function saveStudent() {
   await submit(
     async () => {
-      const body = editingStudentId.value
-        ? { name: student.value.name, email: student.value.email }
-        : student.value
-      await api(editingStudentId.value ? `/students/${editingStudentId.value}` : '/students', {
-        method: editingStudentId.value ? 'PUT' : 'POST',
-        body: JSON.stringify(body),
-      })
+      if (editingStudentId.value) throw new Error('Editing student details comes with the new admin panel.')
+      await api('/admin/students', { method: 'POST', body: JSON.stringify(student.value) })
       resetStudent()
       await loadStudents()
     },
@@ -632,7 +654,7 @@ function editStudent(item: Student) {
 async function deleteStudent(id: string) {
   if (!window.confirm('Delete this student account?')) return
   await submit(async () => {
-    await api(`/students/${id}`, { method: 'DELETE' })
+    await api(`/admin/students/${id}`, { method: 'DELETE' })
     if (editingStudentId.value === id) resetStudent()
     if (selectedStudentId.value === id) selectedStudentId.value = null
     await loadStudents()

@@ -1,0 +1,244 @@
+package com.ryan.personal_website_backend.payment.internal;
+
+import com.ryan.personal_website_backend.course.AccessSource;
+import com.ryan.personal_website_backend.course.CourseAccess;
+import com.ryan.personal_website_backend.course.CourseCatalog;
+import com.ryan.personal_website_backend.course.CourseSummary;
+import com.ryan.personal_website_backend.identity.StudentRef;
+import com.ryan.personal_website_backend.payment.PaymentMethod;
+import com.ryan.personal_website_backend.payment.PaymentQueries;
+import com.ryan.personal_website_backend.payment.PaymentStats;
+import com.ryan.personal_website_backend.payment.PaymentStatus;
+import com.ryan.personal_website_backend.payment.PaymentSubmitted;
+import com.ryan.personal_website_backend.payment.PaymentView;
+import com.ryan.personal_website_backend.shared.BadRequestException;
+import com.ryan.personal_website_backend.shared.ConflictException;
+import com.ryan.personal_website_backend.shared.FileStorage;
+import com.ryan.personal_website_backend.shared.NotFoundException;
+import com.ryan.personal_website_backend.shared.PageResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class PaymentService implements PaymentQueries {
+
+    /** Egyptian mobile numbers: 01[0125]xxxxxxxx, optionally with +20 / 0020. */
+    private static final Pattern EGYPT_MOBILE = Pattern.compile("^(\\+20|0020)?0?1[0125]\\d{8}$");
+
+    private final PaymentRequestRepo repo;
+    private final PaymentProperties properties;
+    private final CourseCatalog catalog;
+    private final CourseAccess access;
+    private final FileStorage fileStorage;
+    private final ApplicationEventPublisher events;
+
+    // ------------------------------------------------------------ checkout
+
+    PaymentOptionsResponse options() {
+        List<PaymentMethodInfo> methods = new ArrayList<>();
+        var instapay = properties.instapay();
+        if (instapay.configured()) {
+            methods.add(new PaymentMethodInfo(PaymentMethod.INSTAPAY, "InstaPay", instapay.address(), instapay.phone(),
+                    instapay.accountName(), "Your InstaPay phone number, email or IPA address",
+                    "e.g. 01012345678 or yourname@instapay",
+                    "Send the exact course price with InstaPay, then upload a screenshot of the success screen."));
+        }
+        var vodafone = properties.vodafoneCash();
+        if (vodafone.configured()) {
+            methods.add(new PaymentMethodInfo(PaymentMethod.VODAFONE_CASH, "Vodafone Cash", vodafone.number(), null,
+                    vodafone.accountName(), "The Vodafone Cash wallet number you paid from",
+                    "e.g. 01012345678",
+                    "Transfer the exact course price to this wallet, then upload a screenshot of the confirmation message."));
+        }
+        return new PaymentOptionsResponse(properties.currency(), properties.reviewTime(), methods);
+    }
+
+    @Transactional
+    MyPaymentResponse submit(StudentRef student, UUID courseId, PaymentMethod method, String senderAccount,
+                             String contactPhone, String note, MultipartFile receipt) {
+        CourseSummary course = catalog.require(courseId);
+        if (!course.purchasable()) throw new BadRequestException("This course is not available for purchase.");
+        if (course.free()) throw new BadRequestException("This course is free — just enroll.");
+        if (method == null) throw new BadRequestException("Choose a payment method.");
+        if (options().methods().stream().noneMatch(info -> info.method() == method)) {
+            throw new BadRequestException("This payment method is not available right now.");
+        }
+        if (access.hasAccess(student.id(), courseId)) {
+            throw new ConflictException("You already have access to this course.");
+        }
+        if (repo.existsByStudentIdAndCourseIdAndStatus(student.id(), courseId, PaymentStatus.PENDING)) {
+            throw new ConflictException("You already sent a payment for this course. We'll review it soon.");
+        }
+
+        String phone = normalizePhone(contactPhone, "contact phone");
+        String sender = required(senderAccount, "the account you paid from").trim();
+        if (method == PaymentMethod.VODAFONE_CASH) sender = normalizePhone(sender, "Vodafone Cash number");
+        if (sender.length() > 255) throw new BadRequestException("The sender account is too long.");
+
+        PaymentRequest payment = new PaymentRequest();
+        payment.setStudentId(student.id());
+        payment.setStudentName(student.name());
+        payment.setStudentEmail(student.email());
+        payment.setCourseId(course.id());
+        payment.setCourseTitle(course.title());
+        payment.setAmount(course.price());
+        payment.setCurrency(properties.currency());
+        payment.setMethod(method);
+        payment.setSenderAccount(sender);
+        payment.setContactPhone(phone);
+        payment.setStudentNote(note == null || note.isBlank() ? null : note.trim());
+        payment.setReceiptKey(fileStorage.storeImage(receipt, "payment-receipts", FileStorage.Visibility.PRIVATE));
+        repo.save(payment);
+
+        events.publishEvent(new PaymentSubmitted(payment.getId(), payment.getStudentName(), payment.getCourseTitle(),
+                payment.getAmount(), payment.getCurrency(), method));
+        return mine(payment);
+    }
+
+    List<MyPaymentResponse> mine(UUID studentId) {
+        return repo.findByStudentIdOrderByCreatedAtDesc(studentId).stream().map(PaymentService::mine).toList();
+    }
+
+    // ------------------------------------------------------------ admin review
+
+    PageResponse<AdminPaymentResponse> search(Set<PaymentStatus> statuses, String query, int page, int size) {
+        Set<PaymentStatus> filter = statuses == null || statuses.isEmpty() ? EnumSet.allOf(PaymentStatus.class) : statuses;
+        String normalized = query == null ? "" : query.trim().toLowerCase();
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+        return PageResponse.of(repo.search(filter, normalized, pageable), PaymentService::admin);
+    }
+
+    AdminPaymentResponse get(UUID id) {
+        return admin(payment(id));
+    }
+
+    Resource receipt(UUID id) {
+        return fileStorage.loadPrivate(payment(id).getReceiptKey());
+    }
+
+    /** Opens the course for the student. */
+    @Transactional
+    AdminPaymentResponse approve(UUID id, ApproveRequest request) {
+        PaymentRequest payment = payment(id);
+        requireStatus(payment, PaymentStatus.PENDING);
+        if (payment.getStudentId() == null || payment.getCourseId() == null) {
+            throw new ConflictException("The student account or the course no longer exists.");
+        }
+        access.grant(payment.getStudentId(), payment.getCourseId(), AccessSource.PAYMENT);
+        payment.setStatus(PaymentStatus.APPROVED);
+        payment.setAdminNote(request == null ? null : blankToNull(request.note()));
+        payment.setReviewedAt(Instant.now());
+        return admin(payment);
+    }
+
+    @Transactional
+    AdminPaymentResponse reject(UUID id, RejectRequest request) {
+        PaymentRequest payment = payment(id);
+        requireStatus(payment, PaymentStatus.PENDING);
+        payment.setStatus(PaymentStatus.REJECTED);
+        payment.setAdminNote(request.reason().trim());
+        payment.setReviewedAt(Instant.now());
+        return admin(payment);
+    }
+
+    /**
+     * Records that the money was returned. Refunding an approved payment also removes the student's access.
+     */
+    @Transactional
+    AdminPaymentResponse markRefunded(UUID id, RefundRequest request) {
+        PaymentRequest payment = payment(id);
+        requireStatus(payment, PaymentStatus.REJECTED, PaymentStatus.APPROVED);
+        if (payment.getStatus() == PaymentStatus.APPROVED && payment.getStudentId() != null && payment.getCourseId() != null) {
+            access.revoke(payment.getStudentId(), payment.getCourseId());
+        }
+        payment.setStatus(PaymentStatus.REFUNDED);
+        payment.setRefundReference(request == null ? null : blankToNull(request.reference()));
+        if (request != null && request.note() != null && !request.note().isBlank()) {
+            payment.setAdminNote(request.note().trim());
+        }
+        payment.setRefundedAt(Instant.now());
+        if (payment.getReviewedAt() == null) payment.setReviewedAt(payment.getRefundedAt());
+        return admin(payment);
+    }
+
+    // ------------------------------------------------------------ PaymentQueries API
+
+    @Override
+    public List<PaymentView> forStudent(UUID studentId) {
+        return repo.findByStudentIdOrderByCreatedAtDesc(studentId).stream().map(p -> new PaymentView(
+                p.getId(), p.getCourseId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
+                p.getStatus(), p.getCreatedAt(), p.getReviewedAt())).toList();
+    }
+
+    @Override
+    public PaymentStats stats() {
+        return new PaymentStats(
+                repo.countByStatus(PaymentStatus.PENDING),
+                repo.countByStatus(PaymentStatus.APPROVED),
+                repo.countByStatus(PaymentStatus.REJECTED),
+                repo.countByStatus(PaymentStatus.REFUNDED),
+                repo.sumByStatus(PaymentStatus.PENDING),
+                repo.sumByStatus(PaymentStatus.APPROVED),
+                repo.sumByStatusReviewedSince(PaymentStatus.APPROVED, Instant.now().minus(Duration.ofDays(30))),
+                properties.currency());
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    private PaymentRequest payment(UUID id) {
+        return repo.findById(id).orElseThrow(() -> new NotFoundException("Payment not found."));
+    }
+
+    private static void requireStatus(PaymentRequest payment, PaymentStatus... allowed) {
+        for (PaymentStatus status : allowed) if (payment.getStatus() == status) return;
+        throw new ConflictException("This payment is already " + payment.getStatus().name().toLowerCase() + ".");
+    }
+
+    private static String normalizePhone(String raw, String label) {
+        String digits = required(raw, label).replaceAll("[\\s-]", "");
+        if (!EGYPT_MOBILE.matcher(digits).matches()) {
+            throw new BadRequestException("Enter a valid Egyptian mobile number for the " + label + ".");
+        }
+        return digits;
+    }
+
+    private static String required(String value, String label) {
+        if (value == null || value.isBlank()) throw new BadRequestException("Please enter " + label + ".");
+        return value;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static MyPaymentResponse mine(PaymentRequest p) {
+        return new MyPaymentResponse(p.getId(), p.getCourseId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(),
+                p.getMethod(), p.getStatus(), p.getAdminNote(), p.getCreatedAt(), p.getReviewedAt());
+    }
+
+    private static AdminPaymentResponse admin(PaymentRequest p) {
+        return new AdminPaymentResponse(p.getId(), p.getStudentId(), p.getStudentName(), p.getStudentEmail(),
+                p.getCourseId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
+                p.getSenderAccount(), p.getContactPhone(), p.getStudentNote(),
+                "/api/admin/payments/" + p.getId() + "/receipt", p.getStatus(), p.getAdminNote(),
+                p.getRefundReference(), p.getCreatedAt(), p.getReviewedAt(), p.getRefundedAt());
+    }
+}

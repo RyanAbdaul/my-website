@@ -8,8 +8,13 @@ spring:
   flyway:
     enabled: true
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -17,8 +22,12 @@ server:
     context-path: /api
 
 app:
+  # Public images (profile photo, ...) served at /api/uploads/**.
   upload-dir: ${UPLOAD_DIR:uploads}
-  jwt-secret-key: ${JWT_SECRET_KEY:0AKw2vspqu4UBsckwjeYSm20GQ3CLNL5OMpKd3sJt7cZAcBy2N4hN0Tie8NllDBp}
+  # Private files (payment receipts) — never served directly, only through admin endpoints.
+  private-upload-dir: ${PRIVATE_UPLOAD_DIR:private-uploads}
+  # Base64 HS256 key. Required in prod; the local profile provides a development-only default.
+  jwt-secret-key: ${JWT_SECRET_KEY}
   bootstrap-admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:}
@@ -31,6 +40,16 @@ app:
     strict:
       requests: 10
       window-seconds: 60
+  payments:
+    currency: EGP
+    review-time: 24–48 hours
+    instapay:
+      address: ${PAYMENT_INSTAPAY_ADDRESS:}
+      phone: ${PAYMENT_INSTAPAY_PHONE:}
+      account-name: ${PAYMENT_ACCOUNT_NAME:}
+    vodafone-cash:
+      number: ${PAYMENT_VODAFONE_CASH_NUMBER:}
+      account-name: ${PAYMENT_ACCOUNT_NAME:}
   linkedin:
     client-id: ${LINKEDIN_CLIENT_ID:}
     client-secret: ${LINKEDIN_CLIENT_SECRET:}
@@ -53,5 +72,6 @@ info:
     version: 1.0.1
 
 
-test:
-  name: Ryan Abdulaziz
+springdoc:
+  api-docs:
+    enabled: true

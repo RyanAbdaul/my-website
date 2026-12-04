@@ -53,11 +53,14 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:-postgres}}
       SERVER_PORT: ${SERVER_PORT:-8080}
       UPLOAD_DIR: /app/uploads
+      PRIVATE_UPLOAD_DIR: /app/private-uploads
     ports:
       - "${BACKEND_HOST_PORT:-8080}:8080"
     volumes:
       # Persist uploaded member photos across restarts.
       - uploads:/app/uploads
+      # Payment receipts (private; served only to the admin through the API).
+      - private-uploads:/app/private-uploads
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 15s
@@ -68,3 +71,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  private-uploads:

@@ -2,6 +2,8 @@ HELP.md
 .env
 target/
 uploads/
+private-uploads/
+*.log
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

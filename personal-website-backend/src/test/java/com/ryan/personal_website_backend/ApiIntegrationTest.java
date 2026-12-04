@@ -1,0 +1,246 @@
+package com.ryan.personal_website_backend;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.Duration;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * End-to-end through HTTP + security + JPA + Flyway on a real PostgreSQL:
+ * building a course, buying it with a manual payment, access codes, and the security rules.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@TestPropertySource(properties = {
+        "app.payments.vodafone-cash.number=01000000000",
+        "app.payments.instapay.address=owner@instapay",
+        "app.private-upload-dir=target/test-private-uploads",
+        "app.upload-dir=target/test-uploads",
+        "app.rate-limit.strict.requests=1000",
+})
+class ApiIntegrationTest {
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 0};
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    String admin;
+
+    /** The migrations seed the real owner account, so the tests promote their own admin. */
+    @BeforeEach
+    void signInAdmin() throws Exception {
+        Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = 'admin@test.local'", Integer.class);
+        if (exists == 0) {
+            register("Test Admin", "admin@test.local");
+            jdbc.update("INSERT INTO user_authorities (user_id, authority) "
+                    + "SELECT id, 'ROLE_ADMIN' FROM users WHERE email = 'admin@test.local'");
+        }
+        admin = token(mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"admin@test.local\",\"password\":\"password123\"}")));
+    }
+
+    @Test
+    void buildCourseThenBuyItWithVodafoneCash() throws Exception {
+        String courseId = createCourse("Spring Boot from zero", "750");
+
+        // Admin builds the outline: section → unit → lessons, with bulk add and moves.
+        String curriculum = body(as(admin, post("/admin/courses/" + courseId + "/sections"))
+                .content("{\"title\":\"Basics\"}"));
+        String sectionId = JsonPath.read(curriculum, "$.sections[0].id");
+        curriculum = body(as(admin, post("/admin/sections/" + sectionId + "/units")).content("{\"title\":\"Unit 1\"}"));
+        String unit1 = JsonPath.read(curriculum, "$.sections[0].units[0].id");
+        curriculum = body(as(admin, post("/admin/sections/" + sectionId + "/units")).content("{\"title\":\"Unit 2\"}"));
+        String unit2 = JsonPath.read(curriculum, "$.sections[0].units[1].id");
+
+        curriculum = body(as(admin, post("/admin/units/" + unit1 + "/lessons/bulk")).content("""
+                {"lessons":[
+                  {"title":"Intro","videoLink":"https://video.example/1","freePreview":true},
+                  {"title":"Setup","videoLink":"https://video.example/2"},
+                  {"title":"Hello world","videoLink":"https://video.example/3"}]}"""));
+        List<String> titles = JsonPath.read(curriculum, "$.sections[0].units[0].lessons[*].title");
+        assertThat(titles).containsExactly("Intro", "Setup", "Hello world");
+
+        // Move "Hello world" to the top of Unit 2; Unit 1 closes the gap.
+        String helloId = JsonPath.read(curriculum, "$.sections[0].units[0].lessons[2].id");
+        curriculum = body(as(admin, put("/admin/lessons/" + helloId + "/move"))
+                .content("{\"targetId\":\"" + unit2 + "\",\"position\":1}"));
+        assertThat((List<String>) JsonPath.read(curriculum, "$.sections[0].units[1].lessons[*].title"))
+                .containsExactly("Hello world");
+        assertThat((List<Integer>) JsonPath.read(curriculum, "$.sections[0].units[0].lessons[*].orderIndex"))
+                .containsExactly(1, 2);
+
+        // Anonymous visitors see the outline, but only the free preview's video.
+        String outline = body(mvc.perform(get("/courses/" + courseId + "/curriculum")));
+        assertThat((List<Object>) JsonPath.read(outline, "$[0].units[0].lessons[*].videoLink"))
+                .containsExactly("https://video.example/1", null);
+
+        // A student signs up and pays.
+        String student = register("Mona Ali", "mona@test.local");
+        mvc.perform(get("/payments/methods")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.methods.length()").value(2));
+        String paymentId = JsonPath.read(body(submitPayment(student, courseId).andExpect(status().isCreated())), "$.id");
+        submitPayment(student, courseId).andExpect(status().isConflict());
+
+        // The admin is notified and sees the refund details.
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                as(admin, get("/admin/notifications/unread-count")).andExpect(jsonPath("$.unread").value(1)));
+        as(admin, get("/admin/payments?status=PENDING&q=mona"))
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].senderAccount").value("01012345678"))
+                .andExpect(jsonPath("$.items[0].contactPhone").value("01112345678"))
+                .andExpect(jsonPath("$.items[0].amount").value(750.0));
+        as(admin, get("/admin/payments/" + paymentId + "/receipt")).andExpect(status().isOk());
+
+        // Not yet approved → no access.
+        as(student, get("/enrollments/courses/" + courseId + "/me")).andExpect(jsonPath("$").value(false));
+
+        as(admin, post("/admin/payments/" + paymentId + "/approve")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+        as(student, get("/enrollments/courses/" + courseId + "/me")).andExpect(jsonPath("$").value(true));
+        outline = body(as(student, get("/courses/" + courseId + "/curriculum")));
+        assertThat((List<Object>) JsonPath.read(outline, "$[0].units[0].lessons[*].videoLink"))
+                .containsExactly("https://video.example/1", "https://video.example/2");
+
+        // Progress and reviews only for the student themself.
+        String setupId = JsonPath.read(outline, "$[0].units[0].lessons[1].id");
+        as(student, put("/progress/lesson/" + setupId + "/me")).content("{\"isComplete\":true}")
+                .andExpect(jsonPath("$.completedLessonIds[0]").value(setupId));
+        as(student, post("/reviews")).content("{\"courseId\":\"" + courseId + "\",\"rating\":5,\"comment\":\"Great\"}")
+                .andExpect(status().isCreated());
+        as(student, get("/enrollments/me")).andExpect(jsonPath("$[0].completedLessons").value(1));
+
+        // Refunding an approved payment takes access away again.
+        as(admin, post("/admin/payments/" + paymentId + "/refund")).content("{\"reference\":\"VF-123\"}")
+                .andExpect(jsonPath("$.status").value("REFUNDED"));
+        as(student, get("/enrollments/courses/" + courseId + "/me")).andExpect(jsonPath("$").value(false));
+
+        // Deleting a course with enrollments, progress and reviews works (database cascades).
+        as(admin, delete("/admin/courses/" + courseId)).andExpect(status().isNoContent());
+        mvc.perform(get("/courses/" + courseId)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void accessCodesAndAdminGrantsUnlockCourses() throws Exception {
+        String courseA = createCourse("Course A", "300");
+        String courseB = createCourse("Course B", "300");
+        String student = register("Omar Hassan", "omar@test.local");
+
+        String code = JsonPath.read(body(as(admin, post("/admin/access-codes"))
+                .content("{\"courseId\":\"" + courseA + "\",\"maxRedemptions\":1}")), "$.code");
+        as(student, post("/access-codes/redeem")).content("{\"code\":\"" + code.toLowerCase() + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.courseTitle").value("Course A"));
+        String other = register("Sara Adel", "sara@test.local");
+        as(other, post("/access-codes/redeem")).content("{\"code\":\"" + code + "\"}")
+                .andExpect(status().isBadRequest());
+
+        String studentId = JsonPath.read(body(as(admin, get("/admin/students?q=omar"))), "$.items[0].id");
+        as(admin, post("/admin/students/" + studentId + "/courses")).content("{\"courseId\":\"" + courseB + "\"}")
+                .andExpect(jsonPath("$.enrollments.length()").value(2));
+        as(admin, delete("/admin/students/" + studentId + "/courses/" + courseB))
+                .andExpect(jsonPath("$.enrollments.length()").value(1));
+
+        as(admin, delete("/admin/students/" + studentId)).andExpect(status().isNoContent());
+        as(admin, get("/admin/students?q=omar")).andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
+    void securityRules() throws Exception {
+        String student = register("Ali Mostafa", "ali@test.local");
+        as(student, get("/admin/students")).andExpect(status().isForbidden());
+        as(student, post("/admin/courses")).content("{}").andExpect(status().isForbidden());
+        as(student, post("/admin/projects")).content("{}").andExpect(status().isForbidden());
+        mvc.perform(get("/payments/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/courses")).andExpect(status().isOk());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ali@test.local\",\"password\":\"wrong-password\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Incorrect email or password."));
+        mvc.perform(post("/auth/students").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"email\":\"not-an-email\",\"password\":\"short\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.email").exists());
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    private String createCourse(String title, String price) throws Exception {
+        return JsonPath.read(body(as(admin, post("/admin/courses")).content(
+                "{\"title\":\"" + title + "\",\"description\":\"d\",\"price\":" + price + ",\"status\":\"ACTIVE\"}")), "$.id");
+    }
+
+    private String register(String name, String email) throws Exception {
+        return token(mvc.perform(post("/auth/students").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"password\":\"password123\"}")));
+    }
+
+    private ResultActions submitPayment(String token, String courseId) throws Exception {
+        return mvc.perform(multipart("/payments")
+                .file(new MockMultipartFile("receipt", "receipt.png", "image/png", PNG))
+                .param("courseId", courseId)
+                .param("method", "VODAFONE_CASH")
+                .param("senderAccount", "010 1234 5678")
+                .param("contactPhone", "+201112345678".replace("+20", "0"))
+                .header("Authorization", "Bearer " + token));
+    }
+
+    /** Builder pre-set with the bearer token and a JSON content type. Call {@code .content(..)} then it runs. */
+    private Request as(String token, MockHttpServletRequestBuilder builder) {
+        return new Request(mvc, builder.header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON));
+    }
+
+    private static String token(ResultActions result) throws Exception {
+        return JsonPath.read(body(result.andExpect(status().is2xxSuccessful())), "$.token");
+    }
+
+    private static String body(ResultActions result) throws Exception {
+        return result.andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString();
+    }
+
+    private static String body(Request request) throws Exception {
+        return body(request.run());
+    }
+
+    /** Small fluent wrapper so tests read as {@code as(user, post(..)).content(..).andExpect(..)}. */
+    record Request(MockMvc mvc, MockHttpServletRequestBuilder builder) {
+        Request content(String json) {
+            return new Request(mvc, builder.content(json));
+        }
+
+        ResultActions andExpect(org.springframework.test.web.servlet.ResultMatcher matcher) throws Exception {
+            return run().andExpect(matcher);
+        }
+
+        ResultActions run() throws Exception {
+            return mvc.perform(builder);
+        }
+    }
+
+}
