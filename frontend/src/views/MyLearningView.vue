@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { currentUser, verifyAdminAccess } from '@/lib/auth'
 import { formatDate, price } from '@/lib/format'
-import type { MyCourse, MyPayment } from '@/lib/types'
+import type { MyAssignment, MyCourse, MyPayment, SubmissionStatus } from '@/lib/types'
 
 const router = useRouter()
 const courses = ref<MyCourse[] | null>(null)
 const payments = ref<MyPayment[]>([])
+const assignments = ref<MyAssignment[]>([])
+const assignmentFilter = ref<'ALL' | SubmissionStatus>('ALL')
+const visibleAssignments = computed(() =>
+  assignments.value.filter((a) => assignmentFilter.value === 'ALL' || a.latest.status === assignmentFilter.value),
+)
+const assignmentCount = (status: SubmissionStatus) => assignments.value.filter((a) => a.latest.status === status).length
+const submissionText: Record<SubmissionStatus, string> = { PENDING: 'Waiting for review', APPROVED: 'Approved', NEEDS_WORK: 'Needs work' }
+const submissionClass: Record<SubmissionStatus, string> = { PENDING: 's-chip-warn', APPROVED: 's-chip-ok', NEEDS_WORK: 's-chip-danger' }
 const code = ref('')
 const codeMessage = ref('')
 const codeError = ref('')
@@ -18,10 +26,12 @@ const accountMessage = ref('')
 const accountError = ref('')
 
 onMounted(async () => {
-  const [mine, paid] = await Promise.all([
+  const [mine, paid, work] = await Promise.all([
     api<MyCourse[]>('/enrollments/me').catch(() => []),
     api<MyPayment[]>('/payments/me').catch(() => []),
+    api<MyAssignment[]>('/assignments/me').catch(() => []),
   ])
+  assignments.value = work
   courses.value = mine
   payments.value = paid
   name.value = currentUser.value?.name ?? ''
@@ -97,6 +107,31 @@ async function changePassword() {
     </div>
   </section>
 
+  <section v-if="assignments.length" id="assignments" class="s-container" style="margin-top: 2.5rem">
+    <div class="s-card s-card-pad">
+      <div class="s-head-row" style="align-items: center">
+        <h2 class="s-h3">Assignments</h2>
+        <div class="filters" role="group" aria-label="Filter assignments">
+          <button class="s-chip s-chip-plain" :aria-pressed="assignmentFilter === 'ALL'" @click="assignmentFilter = 'ALL'">All {{ assignments.length }}</button>
+          <button class="s-chip s-chip-plain" :aria-pressed="assignmentFilter === 'PENDING'" @click="assignmentFilter = 'PENDING'">Waiting {{ assignmentCount('PENDING') }}</button>
+          <button class="s-chip s-chip-plain" :aria-pressed="assignmentFilter === 'NEEDS_WORK'" @click="assignmentFilter = 'NEEDS_WORK'">Needs work {{ assignmentCount('NEEDS_WORK') }}</button>
+          <button class="s-chip s-chip-plain" :aria-pressed="assignmentFilter === 'APPROVED'" @click="assignmentFilter = 'APPROVED'">Approved {{ assignmentCount('APPROVED') }}</button>
+        </div>
+      </div>
+      <ul class="payments">
+        <li v-for="item in visibleAssignments" :key="item.assignmentId">
+          <div>
+            <RouterLink :to="{ name: 'course-content', params: { courseId: item.courseId }, query: { lesson: item.lessonId, tab: 'assignments' } }" class="assignment-link"><b>{{ item.assignmentTitle }}</b></RouterLink>
+            <span class="s-small s-muted">{{ item.courseTitle }} › {{ item.lessonTitle }} · attempt {{ item.attempts }}</span>
+            <span v-if="item.latest.status === 'PENDING'" class="s-small s-muted">Feedback by {{ formatDate(item.latest.feedbackDueBy) }}</span>
+            <span v-else-if="item.latest.feedback" class="s-small feedback-line">“{{ item.latest.feedback.slice(0, 160) }}{{ item.latest.feedback.length > 160 ? '…' : '' }}”</span>
+          </div>
+          <span class="s-chip" :class="submissionClass[item.latest.status]">{{ submissionText[item.latest.status] }}</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
   <section class="s-container two">
     <div id="payments" class="s-card s-card-pad">
       <h2 class="s-h3">Payments</h2>
@@ -159,5 +194,9 @@ async function changePassword() {
 .payments li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .9rem 0; border-top: 1px solid color-mix(in srgb, var(--color-ink) 8%, transparent); }
 .payments li > div { display: grid; gap: .25rem; }
 .note { color: #fecaca; }
+.filters { display: flex; flex-wrap: wrap; gap: .4rem; }
+.assignment-link { color: inherit; text-decoration: none; }
+.assignment-link:hover { color: var(--color-accent); }
+.feedback-line { color: color-mix(in srgb, var(--color-ink) 75%, transparent); }
 .code-row { display: flex; gap: .5rem; margin-top: .75rem; }
 </style>

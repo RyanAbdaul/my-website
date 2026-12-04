@@ -1,0 +1,80 @@
+package com.ryan.personal_website_backend.course.internal;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+// ---------------------------------------------------------------- student-facing
+
+/** {@code downloadUrl} is set for uploaded files (needs the student's token); {@code url} for links. */
+record ResourceView(UUID id, String title, String url, String fileName, Long fileSize, String downloadUrl) {
+}
+
+record SubmissionView(UUID id, UUID assignmentId, String code, String studentNote, String status, String feedback,
+                      String correctedSolution, Instant submittedAt, Instant reviewedAt, Instant feedbackDueBy) {
+}
+
+/** The model solution is only included once one of the student's submissions has been reviewed. */
+record AssignmentView(UUID id, UUID lessonId, String title, String instructions, String language, String starterCode,
+                      String solution, String solutionExplanation, List<SubmissionView> submissions) {
+}
+
+record LessonExtras(UUID lessonId, List<ResourceView> resources, List<AssignmentView> assignments, boolean canSubmit) {
+}
+
+/** One row per assignment the student worked on, with their latest attempt. */
+record MyAssignmentRow(UUID assignmentId, String assignmentTitle, UUID lessonId, String lessonTitle, UUID courseId,
+                       String courseTitle, int attempts, SubmissionView latest) {
+}
+
+record SubmitRequest(@NotBlank @Size(max = 100_000, message = "is too long") String code,
+                     @Size(max = 2000) String note) {
+}
+
+// ---------------------------------------------------------------- admin
+
+record AdminAssignment(UUID id, UUID lessonId, String title, String instructions, String language, String starterCode,
+                       String solution, String solutionExplanation, Integer orderIndex, long submissions,
+                       long pendingSubmissions) {
+}
+
+record AdminLessonExtras(UUID lessonId, String lessonTitle, List<ResourceView> resources,
+                         List<AdminAssignment> assignments) {
+}
+
+record AssignmentRequest(
+        @NotBlank @Size(max = 255) String title,
+        @NotBlank @Size(max = 20_000) String instructions,
+        @NotBlank @Pattern(regexp = "java|python|sql|javascript|typescript|html|css|text") String language,
+        @Size(max = 50_000) String starterCode,
+        @Size(max = 50_000) String solution,
+        @Size(max = 20_000) String solutionExplanation
+) {
+}
+
+record ResourceLinkRequest(@NotBlank @Size(max = 255) String title,
+                           @NotBlank @Pattern(regexp = "^https?://\\S+$", message = "must be a full http(s) link") String url) {
+}
+
+record AdminSubmissionRow(UUID id, String status, Instant submittedAt, Instant reviewedAt, Instant feedbackDueBy,
+                          UUID studentId, String studentName, String studentEmail, UUID assignmentId,
+                          String assignmentTitle, UUID lessonId, String lessonTitle, UUID courseId, String courseTitle,
+                          long attempt) {
+}
+
+record AdminSubmissionDetail(AdminSubmissionRow submission, String code, String studentNote, String feedback,
+                             String correctedSolution, String instructions, String language, String modelSolution,
+                             String solutionExplanation, List<SubmissionView> previousAttempts) {
+}
+
+record SubmissionReviewRequest(
+        @NotNull @Pattern(regexp = "APPROVED|NEEDS_WORK") String status,
+        @NotBlank(message = "please tell the student what was good or what to fix") @Size(max = 20_000) String feedback,
+        @Size(max = 50_000) String correctedSolution
+) {
+}

@@ -1,6 +1,7 @@
 package com.ryan.personal_website_backend.backoffice.internal;
 
 import com.ryan.personal_website_backend.course.AccessSource;
+import com.ryan.personal_website_backend.course.AssignmentQueries;
 import com.ryan.personal_website_backend.course.CourseAccess;
 import com.ryan.personal_website_backend.course.CourseCatalog;
 import com.ryan.personal_website_backend.course.StudentEnrollment;
@@ -52,7 +53,7 @@ record GrantAccessRequest(@NotNull UUID courseId) {
 }
 
 record DashboardResponse(long students, long newStudentsLast7Days, long enrollments, long courses,
-                         PaymentStats payments) {
+                         PaymentStats payments, long pendingSubmissions) {
 }
 
 @RestController
@@ -64,6 +65,7 @@ class BackofficeController {
     private final CourseAccess courseAccess;
     private final CourseCatalog catalog;
     private final PaymentQueries payments;
+    private final AssignmentQueries assignments;
 
     @GetMapping("/dashboard")
     DashboardResponse dashboard() {
@@ -72,7 +74,8 @@ class BackofficeController {
                 students.countJoinedSince(Instant.now().minus(Duration.ofDays(7))),
                 courseAccess.totalEnrollments(),
                 catalog.all().size(),
-                payments.stats());
+                payments.stats(),
+                assignments.pendingSubmissions());
     }
 
     /** Search by name or email; blank lists everyone, newest first. */

@@ -65,6 +65,37 @@ public class FileStorage {
         return visibility == Visibility.PUBLIC ? "/api/uploads/" + key : key;
     }
 
+    private static final long MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+    private static final java.util.Set<String> DOCUMENT_EXTENSIONS = java.util.Set.of(
+            "pdf", "zip", "txt", "md", "csv", "json", "sql", "java", "py", "js", "ts", "html", "css", "xml",
+            "yaml", "yml", "png", "jpg", "jpeg", "webp", "gif", "docx", "xlsx", "pptx");
+
+    /** A stored private document: storage key plus what to call it when downloaded. */
+    public record StoredDocument(String key, String fileName, long size) {
+    }
+
+    /** Stores a document (slides, PDFs, code, archives) privately; served only through access-checked endpoints. */
+    public StoredDocument storeDocument(MultipartFile file, String folder) {
+        if (file == null || file.isEmpty()) throw new BadRequestException("Please choose a file.");
+        if (file.getSize() > MAX_DOCUMENT_BYTES) throw new BadRequestException("Files must be 20 MB or smaller.");
+        String original = file.getOriginalFilename() == null ? "file" : Path.of(file.getOriginalFilename()).getFileName().toString();
+        int dot = original.lastIndexOf('.');
+        String extension = dot < 0 ? "" : original.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!DOCUMENT_EXTENSIONS.contains(extension)) {
+            throw new BadRequestException("This file type isn't allowed. Use PDF, ZIP, images, text or code files.");
+        }
+        String key = folder + "/" + UUID.randomUUID() + "." + extension;
+        Path target = resolveInside(privateRoot, key);
+        try {
+            Files.createDirectories(target.getParent());
+            file.transferTo(target);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Unable to save the uploaded file.", exception);
+        }
+        String safeName = original.replaceAll("[^\\w.\\- ]", "_");
+        return new StoredDocument(key, safeName.length() > 200 ? safeName.substring(0, 200) : safeName, file.getSize());
+    }
+
     public Resource loadPrivate(String key) {
         Path path = resolveInside(privateRoot, key);
         if (!Files.isRegularFile(path)) throw new NotFoundException("File not found.");

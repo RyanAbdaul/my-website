@@ -29,7 +29,8 @@ record AdminCourseRow(UUID id, String title, String description, Instant createT
 
 /** {@code videoLink} is null and {@code locked} true when the viewer has no access to the lesson. */
 record LessonView(UUID id, UUID courseId, UUID unitId, String title, String videoLink, Integer durationMinutes,
-                  boolean freePreview, Integer orderIndex, Instant createTime, boolean locked) {
+                  boolean freePreview, Integer orderIndex, Instant createTime, boolean locked,
+                  long resourceCount, long assignmentCount) {
 }
 
 record UnitView(UUID id, UUID sectionId, String title, String description, Integer orderIndex,

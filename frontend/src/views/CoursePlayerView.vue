@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import LessonExtrasPanel from '@/components/site/LessonExtrasPanel.vue'
 import VideoFrame from '@/components/site/VideoFrame.vue'
 import { api } from '@/lib/api'
 import { isAdmin, isSignedIn } from '@/lib/auth'
@@ -58,7 +59,7 @@ onMounted(async () => {
 
 watch(currentId, (id) => {
   if (!id) return
-  void router.replace({ query: { lesson: id } })
+  void router.replace({ query: { lesson: id, tab: route.query.lesson === id ? route.query.tab : undefined } })
   outlineOpen.value = false
   if (canTrack.value && !current.value?.locked) {
     api(`/progress/course/${courseId}/last-lesson`, { method: 'PUT', body: JSON.stringify({ lessonId: id }) }).catch(() => undefined)
@@ -120,6 +121,7 @@ async function completeAndNext() {
               <button v-else class="s-btn s-btn-sm" :disabled="!next" @click="next && (currentId = next.id)">Next →</button>
             </div>
           </div>
+          <LessonExtrasPanel v-if="!current.locked && ((current.resourceCount ?? 0) + (current.assignmentCount ?? 0)) > 0" :key="current.id" :lesson-id="current.id" :initial-tab="route.query.tab === 'assignments' ? 'assignments' : undefined" />
           <p v-if="canTrack && completed.size === lessons.length && lessons.length" class="done s-card s-card-pad">🎉 You finished the course! <RouterLink :to="`/courses/${courseId}#reviews`" class="s-accent">Leave a review</RouterLink></p>
         </template>
         <div v-else-if="course" class="s-empty"><b>No videos yet</b>Check back soon.</div>
@@ -137,7 +139,7 @@ async function completeAndNext() {
               @click="currentId = lesson.id"
             >
               <span class="state" :class="{ done: completed.has(lesson.id) }" aria-hidden="true">{{ lesson.locked ? '🔒' : completed.has(lesson.id) ? '✓' : '' }}</span>
-              <span class="name">{{ lesson.title }}</span>
+              <span class="name">{{ lesson.title }}<small v-if="lesson.assignmentCount" class="badge" title="Has an assignment">📝</small></span>
               <span class="s-small s-muted">{{ duration(lesson.durationMinutes) }}</span>
             </button>
           </div>
@@ -173,6 +175,7 @@ async function completeAndNext() {
 .item.active { background: color-mix(in srgb, var(--color-primary) 16%, transparent); border-left-color: var(--color-primary); }
 .item.locked .name { color: var(--color-muted-ink); }
 .name { flex: 1; min-width: 0; }
+.badge { margin-left: .35rem; font-size: .75rem; }
 .state { display: grid; place-items: center; flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--color-ink) 25%, transparent); font-size: .7rem; }
 .state.done { background: #10b981; border-color: #10b981; color: #fff; }
 .item.locked .state { border: 0; filter: grayscale(1); }

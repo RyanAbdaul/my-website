@@ -54,6 +54,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'admin', component: () => import('../admin/pages/DashboardPage.vue') },
         { path: 'payments/:paymentId?', name: 'admin-payments', component: () => import('../admin/pages/PaymentsPage.vue') },
+        { path: 'submissions/:submissionId?', name: 'admin-submissions', component: () => import('../admin/pages/SubmissionsPage.vue') },
         { path: 'students/:studentId?', name: 'admin-students', component: () => import('../admin/pages/StudentsPage.vue') },
         { path: 'courses', name: 'admin-courses', component: () => import('../admin/pages/CoursesPage.vue') },
         { path: 'courses/:courseId', name: 'admin-course', component: () => import('../admin/pages/CourseBuilderPage.vue') },

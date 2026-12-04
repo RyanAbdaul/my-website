@@ -48,6 +48,11 @@ watch(paymentsVersion, load)
         <strong>{{ stats?.payments.rejectedAwaitingRefund ?? '…' }}</strong>
         <span>Rejected, money not returned yet</span>
       </RouterLink>
+      <RouterLink to="/admin/submissions" class="a-card a-stat" :class="{ attention: stats?.pendingSubmissions }">
+        <small>Assignments to review</small>
+        <strong>{{ stats?.pendingSubmissions ?? '…' }}</strong>
+        <span>Students wait at most 3 days</span>
+      </RouterLink>
       <div class="a-card a-stat">
         <small>Revenue, last 30 days</small>
         <strong>{{ stats ? money(stats.payments.revenueLast30Days, stats.payments.currency) : '…' }}</strong>

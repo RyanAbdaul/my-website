@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.notification.internal;
 
+import com.ryan.personal_website_backend.course.AssignmentSubmitted;
 import com.ryan.personal_website_backend.payment.PaymentSubmitted;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,14 @@ class NotificationService {
                 "New payment to review: " + amount,
                 event.studentName() + " paid for \"" + event.courseTitle() + "\" with " + method + ".",
                 "/admin/payments/" + event.paymentId());
+    }
+
+    @ApplicationModuleListener
+    void on(AssignmentSubmitted event) {
+        create("ASSIGNMENT_SUBMITTED",
+                "New assignment to review: " + event.assignmentTitle(),
+                event.studentName() + " submitted an answer in \"" + event.courseTitle() + "\".",
+                "/admin/submissions/" + event.submissionId());
     }
 
     // ------------------------------------------------------------ queries & commands

@@ -22,6 +22,8 @@ export type Lesson = {
   freePreview: boolean
   orderIndex: number | null
   locked: boolean
+  resourceCount?: number
+  assignmentCount?: number
 }
 export type Unit = { id: string; title: string; description: string | null; orderIndex: number; lessons: Lesson[] }
 export type Section = { id: string; title: string; description: string | null; orderIndex: number; units: Unit[] }
@@ -65,3 +67,40 @@ export type OwnerProfile = { id: string; name: string; headline: string | null; 
 export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string }
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string }
 export type WorkExperience = { id: string; company: string; role: string; startDate: string; endDate: string | null; summary: string; highlights: string[] }
+
+export type SubmissionStatus = 'PENDING' | 'APPROVED' | 'NEEDS_WORK'
+export type LessonResource = { id: string; title: string; url: string | null; fileName: string | null; fileSize: number | null; downloadUrl: string | null }
+export type Submission = {
+  id: string
+  assignmentId: string
+  code: string
+  studentNote: string | null
+  status: SubmissionStatus
+  feedback: string | null
+  correctedSolution: string | null
+  submittedAt: string
+  reviewedAt: string | null
+  feedbackDueBy: string
+}
+export type Assignment = {
+  id: string
+  lessonId: string
+  title: string
+  instructions: string
+  language: string
+  starterCode: string | null
+  solution: string | null
+  solutionExplanation: string | null
+  submissions: Submission[]
+}
+export type LessonExtras = { lessonId: string; resources: LessonResource[]; assignments: Assignment[]; canSubmit: boolean }
+export type MyAssignment = {
+  assignmentId: string
+  assignmentTitle: string
+  lessonId: string
+  lessonTitle: string
+  courseId: string
+  courseTitle: string
+  attempts: number
+  latest: Submission
+}

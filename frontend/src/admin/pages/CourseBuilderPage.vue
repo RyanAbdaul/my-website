@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import AddVideosModal from '../components/AddVideosModal.vue'
 import CourseForm from '../components/CourseForm.vue'
+import LessonExtrasModal from '../components/LessonExtrasModal.vue'
 import LessonModal from '../components/LessonModal.vue'
 import { courseStatusLabel, formatDate, minutes, price, sourceLabel } from '../format'
 import type { CourseEnrollment, CourseInput, Curriculum, Lesson, Section, Unit } from '../types'
@@ -23,6 +24,10 @@ const busy = ref(false)
 
 const addVideosFor = ref<{ unitId?: string } | null>(null)
 const editingLesson = ref<Lesson | null>(null)
+const extrasFor = ref<{ lesson: Lesson; tab?: 'resources' | 'assignments' } | null>(null)
+async function reloadCurriculum() {
+  curriculum.value = (await run(() => api<Curriculum>(`/admin/courses/${courseId}/curriculum`))) ?? curriculum.value
+}
 const renaming = ref<{ kind: 'section' | 'unit'; id: string; title: string } | null>(null)
 const addingUnitTo = ref<string | null>(null)
 const newTitle = ref('')
@@ -259,11 +264,14 @@ async function deleteCourse() {
                 <span class="title" @dblclick="editingLesson = lesson">{{ lesson.title }}</span>
                 <span v-if="lesson.freePreview" class="a-badge a-badge-accent">Preview</span>
                 <span v-if="!lesson.videoLink" class="a-badge a-badge-warn">No video link</span>
+                <button v-if="lesson.resourceCount" class="a-badge extra" title="Resources" @click="extrasFor = { lesson, tab: 'resources' }">📎 {{ lesson.resourceCount }}</button>
+                <button v-if="lesson.assignmentCount" class="a-badge a-badge-accent extra" title="Assignments" @click="extrasFor = { lesson, tab: 'assignments' }">📝 {{ lesson.assignmentCount }}</button>
                 <span class="a-small a-muted">{{ lesson.durationMinutes ? `${lesson.durationMinutes} min` : '' }}</span>
                 <span class="tools">
                   <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Move up" :disabled="lesson.orderIndex === 1 || busy" @click="moveLesson(lesson.id, unit.id, (lesson.orderIndex ?? 1) - 1)">↑</button>
                   <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Move down" :disabled="lesson.orderIndex === unit.lessons.length || busy" @click="moveLesson(lesson.id, unit.id, (lesson.orderIndex ?? 0) + 1)">↓</button>
                   <a v-if="lesson.videoLink" class="a-btn a-btn-ghost a-btn-sm" :href="lesson.videoLink" target="_blank" rel="noopener">Watch</a>
+                  <button class="a-btn a-btn-ghost a-btn-sm" @click="extrasFor = { lesson }">Resources & tasks</button>
                   <button class="a-btn a-btn-ghost a-btn-sm" @click="editingLesson = lesson">Edit</button>
                   <button class="a-btn a-btn-ghost a-btn-sm danger" @click="removeLesson(lesson)">Delete</button>
                 </span>
@@ -319,6 +327,7 @@ async function deleteCourse() {
     </section>
 
     <AddVideosModal v-if="addVideosFor && curriculum" :curriculum="curriculum" :unit-id="addVideosFor.unitId" @close="addVideosFor = null" @saved="(c) => ((curriculum = c), (addVideosFor = null))" />
+    <LessonExtrasModal v-if="extrasFor" :lesson-id="extrasFor.lesson.id" :lesson-title="extrasFor.lesson.title" :start-tab="extrasFor.tab" @close="extrasFor = null" @changed="reloadCurriculum" />
     <LessonModal v-if="editingLesson && curriculum" :lesson="editingLesson" :curriculum="curriculum" @close="editingLesson = null" @saved="(c) => ((curriculum = c), (editingLesson = null))" />
   </div>
 </template>
@@ -348,4 +357,5 @@ async function deleteCourse() {
 .add-unit { display: flex; gap: 8px; align-items: center; }
 .unassigned { margin-bottom: 14px; border-color: color-mix(in srgb, var(--a-warn) 40%, transparent); }
 .danger:hover { color: var(--a-danger); }
+.extra { cursor: pointer; background: transparent; }
 </style>

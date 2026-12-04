@@ -58,6 +58,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick)
             <div v-if="accountOpen" class="menu s-card">
               <p v-if="currentUser?.email" class="who"><b>{{ currentUser.name }}</b><span>{{ currentUser.email }}</span></p>
               <RouterLink to="/learn">My learning</RouterLink>
+              <RouterLink to="/learn#assignments">Assignments</RouterLink>
               <RouterLink to="/learn#payments">Payments</RouterLink>
               <RouterLink to="/learn#account">Account settings</RouterLink>
               <RouterLink v-if="isAdmin" to="/admin">Admin panel</RouterLink>

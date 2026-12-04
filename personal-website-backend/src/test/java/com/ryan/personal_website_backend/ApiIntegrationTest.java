@@ -205,6 +205,69 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void assignmentsAreSubmittedReviewedAndExplained() throws Exception {
+        String courseId = createCourse("SQL Basics", "200");
+        String curriculum = body(as(admin, post("/admin/courses/" + courseId + "/sections")).content("{\"title\":\"Queries\"}"));
+        String sectionId = JsonPath.read(curriculum, "$.sections[0].id");
+        curriculum = body(as(admin, post("/admin/sections/" + sectionId + "/units")).content("{\"title\":\"SELECT\"}"));
+        String unitId = JsonPath.read(curriculum, "$.sections[0].units[0].id");
+        curriculum = body(as(admin, post("/admin/units/" + unitId + "/lessons")).content("{\"title\":\"Filtering rows\",\"videoLink\":\"https://v.example/1\"}"));
+        String lessonId = JsonPath.read(curriculum, "$.sections[0].units[0].lessons[0].id");
+
+        // Admin adds a link, a file and an assignment with a model solution.
+        as(admin, post("/admin/lessons/" + lessonId + "/resources")).content("{\"title\":\"Cheat sheet\",\"url\":\"https://example.com/sql\"}")
+                .andExpect(jsonPath("$.resources.length()").value(1));
+        String extras = body(mvc.perform(multipart("/admin/lessons/" + lessonId + "/resources/file")
+                .file(new MockMultipartFile("file", "schema.sql", "text/plain", "CREATE TABLE t(id int);".getBytes()))
+                .param("title", "Starter schema").header("Authorization", "Bearer " + admin)));
+        String fileUrl = JsonPath.read(extras, "$.resources[1].downloadUrl");
+        extras = body(as(admin, post("/admin/lessons/" + lessonId + "/assignments")).content("""
+                {"title":"Active users","instructions":"1. Select users\\n2. Only active ones","language":"sql",
+                 "starterCode":"SELECT ","solution":"SELECT * FROM users WHERE active;","solutionExplanation":"Filter with WHERE."}"""));
+        String assignmentId = JsonPath.read(extras, "$.assignments[0].id");
+        as(admin, get("/admin/courses/" + courseId + "/curriculum"))
+                .andExpect(jsonPath("$.sections[0].units[0].lessons[0].resourceCount").value(2))
+                .andExpect(jsonPath("$.sections[0].units[0].lessons[0].assignmentCount").value(1));
+
+        // Students without access can't see it; enrolled students can, without the solution.
+        String student = register("Hana Fathy", "hana@test.local");
+        as(student, get("/lessons/" + lessonId + "/extras")).andExpect(status().isForbidden());
+        String studentId = JsonPath.read(body(as(admin, get("/admin/students?q=hana"))), "$.items[0].id");
+        as(admin, post("/admin/students/" + studentId + "/courses")).content("{\"courseId\":\"" + courseId + "\"}").andExpect(status().isOk());
+        as(student, get("/lessons/" + lessonId + "/extras"))
+                .andExpect(jsonPath("$.canSubmit").value(true))
+                .andExpect(jsonPath("$.assignments[0].solution").doesNotExist())
+                .andExpect(jsonPath("$.assignments[0].starterCode").value("SELECT "));
+        as(student, get(fileUrl.substring("/api".length()))).andExpect(status().isOk());
+
+        // Submit; a second submission waits for the review.
+        String submissionId = JsonPath.read(body(as(student, post("/assignments/" + assignmentId + "/submissions"))
+                .content("{\"code\":\"SELECT * FROM users;\"}")), "$.id");
+        as(student, post("/assignments/" + assignmentId + "/submissions")).content("{\"code\":\"again\"}").andExpect(status().isConflict());
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                as(admin, get("/admin/notifications")).andExpect(jsonPath("$[?(@.type == 'ASSIGNMENT_SUBMITTED')]").exists()));
+        as(admin, get("/admin/submissions?status=PENDING")).andExpect(jsonPath("$.items[0].studentName").value("Hana Fathy"));
+        as(admin, get("/admin/dashboard")).andExpect(jsonPath("$.pendingSubmissions").value(1));
+
+        // Admin asks for changes; the student now sees the feedback and the model solution.
+        as(admin, post("/admin/submissions/" + submissionId + "/review")).content("""
+                {"status":"NEEDS_WORK","feedback":"You returned all users — add WHERE active.","correctedSolution":"SELECT * FROM users WHERE active;"}""")
+                .andExpect(jsonPath("$.submission.status").value("NEEDS_WORK"));
+        as(student, get("/lessons/" + lessonId + "/extras"))
+                .andExpect(jsonPath("$.assignments[0].solution").value("SELECT * FROM users WHERE active;"))
+                .andExpect(jsonPath("$.assignments[0].submissions[0].feedback").value("You returned all users — add WHERE active."));
+        as(student, get("/assignments/me"))
+                .andExpect(jsonPath("$[0].latest.status").value("NEEDS_WORK"))
+                .andExpect(jsonPath("$[0].courseTitle").value("SQL Basics"));
+
+        // They can try again after feedback.
+        as(student, post("/assignments/" + assignmentId + "/submissions")).content("{\"code\":\"SELECT * FROM users WHERE active;\"}")
+                .andExpect(status().isCreated());
+        as(student, post("/admin/submissions/" + submissionId + "/review")).content("{\"status\":\"APPROVED\",\"feedback\":\"x\"}")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void securityRules() throws Exception {
         String student = register("Ali Mostafa", "ali@test.local");
         as(student, get("/admin/students")).andExpect(status().isForbidden());

@@ -37,6 +37,8 @@ export type Lesson = {
   durationMinutes: number | null
   freePreview: boolean
   orderIndex: number | null
+  resourceCount?: number
+  assignmentCount?: number
 }
 export type Unit = { id: string; sectionId: string; title: string; description: string | null; orderIndex: number; lessons: Lesson[] }
 export type Section = { id: string; courseId: string; title: string; description: string | null; orderIndex: number; units: Unit[] }
@@ -118,7 +120,7 @@ export type PaymentStats = {
   revenueLast30Days: number
   currency: string
 }
-export type Dashboard = { students: number; newStudentsLast7Days: number; enrollments: number; courses: number; payments: PaymentStats }
+export type Dashboard = { students: number; newStudentsLast7Days: number; enrollments: number; courses: number; payments: PaymentStats; pendingSubmissions: number }
 
 export type AccessCode = {
   id: string
@@ -154,3 +156,50 @@ export type WorkExperience = {
   displayOrder?: number
 }
 export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null }
+
+export type ResourceItem = { id: string; title: string; url: string | null; fileName: string | null; fileSize: number | null; downloadUrl: string | null }
+export type AdminAssignment = {
+  id: string
+  lessonId: string
+  title: string
+  instructions: string
+  language: string
+  starterCode: string | null
+  solution: string | null
+  solutionExplanation: string | null
+  orderIndex: number
+  submissions: number
+  pendingSubmissions: number
+}
+export type AdminLessonExtras = { lessonId: string; lessonTitle: string; resources: ResourceItem[]; assignments: AdminAssignment[] }
+export type SubmissionStatus = 'PENDING' | 'APPROVED' | 'NEEDS_WORK'
+export type SubmissionRow = {
+  id: string
+  status: SubmissionStatus
+  submittedAt: string
+  reviewedAt: string | null
+  feedbackDueBy: string
+  studentId: string
+  studentName: string
+  studentEmail: string | null
+  assignmentId: string
+  assignmentTitle: string
+  lessonId: string
+  lessonTitle: string
+  courseId: string
+  courseTitle: string
+  attempt: number
+}
+export type SubmissionAttempt = { id: string; code: string; status: SubmissionStatus; feedback: string | null; submittedAt: string }
+export type SubmissionDetail = {
+  submission: SubmissionRow
+  code: string
+  studentNote: string | null
+  feedback: string | null
+  correctedSolution: string | null
+  instructions: string
+  language: string
+  modelSolution: string | null
+  solutionExplanation: string | null
+  previousAttempts: SubmissionAttempt[]
+}

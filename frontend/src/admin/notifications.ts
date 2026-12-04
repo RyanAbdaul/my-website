@@ -13,6 +13,9 @@ export const items = ref<AdminNotification[]>([])
 export const pendingPayments = ref(0)
 /** Bumped whenever something payment-related happens, so open pages can refresh. */
 export const paymentsVersion = ref(0)
+export const pendingSubmissions = ref(0)
+/** Bumped when a new assignment submission arrives. */
+export const submissionsVersion = ref(0)
 
 let controller: AbortController | null = null
 let retryDelay = 3000
@@ -21,8 +24,12 @@ let baseTitle = ''
 
 export async function refreshPending() {
   try {
-    const page = await api<{ totalItems: number }>('/admin/payments?status=PENDING&size=1')
-    pendingPayments.value = page.totalItems
+    const [payments, submissions] = await Promise.all([
+      api<{ totalItems: number }>('/admin/payments?status=PENDING&size=1'),
+      api<{ totalItems: number }>('/admin/submissions?status=PENDING&size=1'),
+    ])
+    pendingPayments.value = payments.totalItems
+    pendingSubmissions.value = submissions.totalItems
   } catch {
     /* ignore: shown on next refresh */
   }
@@ -115,10 +122,9 @@ function handleEvent(raw: string) {
     items.value = [notification, ...items.value.filter((item) => item.id !== notification.id)].slice(0, 30)
     setUnread(unread.value + 1)
     toast(notification.title, 'info')
-    if (notification.type.startsWith('PAYMENT')) {
-      paymentsVersion.value++
-      void refreshPending()
-    }
+    if (notification.type.startsWith('PAYMENT')) paymentsVersion.value++
+    if (notification.type.startsWith('ASSIGNMENT')) submissionsVersion.value++
+    void refreshPending()
     if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
       new Notification(notification.title, { body: notification.body ?? undefined, tag: notification.id })
     }

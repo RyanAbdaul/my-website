@@ -6,7 +6,7 @@ import { authToken, currentUser, isAdmin, setAuthToken, signOut, verifyAdminAcce
 import ConfirmHost from './components/ConfirmHost.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import ToastHost from './components/ToastHost.vue'
-import { pendingPayments, startNotifications, stopNotifications } from './notifications'
+import { pendingPayments, pendingSubmissions, startNotifications, stopNotifications } from './notifications'
 import { errorMessage } from './ui'
 import './admin.css'
 
@@ -20,7 +20,8 @@ const menuOpen = ref(false)
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: 'M3 12l9-8 9 8M5 10v10h14V10', exact: true },
-  { to: '/admin/payments', label: 'Payments', icon: 'M3 7h18v10H3zM3 11h18M7 15h3', badge: true },
+  { to: '/admin/payments', label: 'Payments', icon: 'M3 7h18v10H3zM3 11h18M7 15h3', badge: 'payments' },
+  { to: '/admin/submissions', label: 'Assignments', icon: 'M9 5h6M9 3h6v4H9zM6 5H5v16h14V5h-1M9 13l2 2 4-4', badge: 'submissions' },
   { to: '/admin/students', label: 'Students', icon: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M16 5.2a3 3 0 0 1 0 5.6' },
   { to: '/admin/courses', label: 'Courses', icon: 'M4 5h16v11H4zM8 20h8M12 16v4M10 8.5v4l3.5-2z' },
   { to: '/admin/access-codes', label: 'Access codes', icon: 'M15 7a4 4 0 1 1-3.9 5H8v3H5v-3H3V10h8.1A4 4 0 0 1 15 7z' },
@@ -103,7 +104,8 @@ onBeforeUnmount(stopNotifications)
           <RouterLink v-for="item in nav" :key="item.to" :to="item.to" class="nav-item" :class="{ active: isActive(item) }">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
             <span>{{ item.label }}</span>
-            <span v-if="item.badge && pendingPayments" class="a-count" :title="`${pendingPayments} waiting for review`">{{ pendingPayments }}</span>
+            <span v-if="item.badge === 'payments' && pendingPayments" class="a-count" :title="`${pendingPayments} waiting for review`">{{ pendingPayments }}</span>
+            <span v-if="item.badge === 'submissions' && pendingSubmissions" class="a-count" :title="`${pendingSubmissions} assignments to review`">{{ pendingSubmissions }}</span>
           </RouterLink>
         </nav>
         <div class="sidebar-foot">

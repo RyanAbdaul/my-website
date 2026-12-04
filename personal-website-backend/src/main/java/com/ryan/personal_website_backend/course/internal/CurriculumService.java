@@ -26,6 +26,8 @@ class CurriculumService {
     private final SectionRepo sectionRepo;
     private final UnitRepo unitRepo;
     private final LessonRepo lessonRepo;
+    private final LessonResourceRepo resourceRepo;
+    private final AssignmentRepo assignmentRepo;
 
     // ------------------------------------------------------------ reading
 
@@ -40,13 +42,15 @@ class CurriculumService {
 
     CurriculumResponse adminCurriculum(UUID courseId) {
         Course course = catalog.require(courseId, true);
+        Map<UUID, long[]> counts = extraCounts(courseId);
         List<LessonView> unassigned = lessonRepo.findByCourseIdAndUnitIsNullOrderByOrderIndexAsc(courseId).stream()
-                .map(lesson -> view(lesson, true)).toList();
+                .map(lesson -> view(lesson, true, counts)).toList();
         return new CurriculumResponse(courseId, course.getTitle(), buildSections(courseId, lesson -> true), unassigned);
     }
 
     private List<SectionView> buildSections(UUID courseId, Predicate<Lesson> canWatch) {
         List<Section> sections = sectionRepo.findByCourseIdOrderByOrderIndexAsc(courseId);
+        Map<UUID, long[]> counts = extraCounts(courseId);
         Map<UUID, List<Unit>> unitsBySection = unitRepo.findByCourseId(courseId).stream()
                 .collect(Collectors.groupingBy(unit -> unit.getSection().getId()));
         Map<UUID, List<Lesson>> lessonsByUnit = lessonRepo.findByCourseId(courseId).stream()
@@ -58,18 +62,27 @@ class CurriculumService {
                 sorted(unitsBySection.getOrDefault(section.getId(), List.of())).stream().map(unit -> new UnitView(
                         unit.getId(), section.getId(), unit.getTitle(), unit.getDescription(), unit.getOrderIndex(),
                         sorted(lessonsByUnit.getOrDefault(unit.getId(), List.of())).stream()
-                                .map(lesson -> view(lesson, lesson.isFreePreview() || canWatch.test(lesson)))
+                                .map(lesson -> view(lesson, lesson.isFreePreview() || canWatch.test(lesson), counts))
                                 .toList()
                 )).toList()
         )).toList();
     }
 
-    static LessonView view(Lesson lesson, boolean revealVideo) {
+    static LessonView view(Lesson lesson, boolean revealVideo, Map<UUID, long[]> counts) {
+        long[] extras = counts.getOrDefault(lesson.getId(), new long[2]);
         return new LessonView(lesson.getId(), lesson.getCourse().getId(),
                 lesson.getUnit() == null ? null : lesson.getUnit().getId(), lesson.getTitle(),
                 revealVideo ? lesson.getVideoLink() : null, lesson.getDurationMinutes(), lesson.isFreePreview(),
                 lesson.getOrderIndex(), lesson.getCreateTime() == null ? null : lesson.getCreateTime().toInstant(),
-                !revealVideo);
+                !revealVideo, extras[0], extras[1]);
+    }
+
+    /** lessonId → [resources, assignments], for badges in the outline. */
+    private Map<UUID, long[]> extraCounts(UUID courseId) {
+        Map<UUID, long[]> counts = new java.util.HashMap<>();
+        for (Object[] row : resourceRepo.countByLessonForCourse(courseId)) counts.computeIfAbsent((UUID) row[0], k -> new long[2])[0] = (Long) row[1];
+        for (Object[] row : assignmentRepo.countByLessonForCourse(courseId)) counts.computeIfAbsent((UUID) row[0], k -> new long[2])[1] = (Long) row[1];
+        return counts;
     }
 
     private static <T extends Positioned> List<T> sorted(List<T> items) {
