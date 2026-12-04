@@ -172,6 +172,39 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void adminUploadsImagesAndEditsTheHomePageHero() throws Exception {
+        String url = JsonPath.read(body(mvc.perform(multipart("/admin/uploads/images")
+                .file(new MockMultipartFile("file", "character.png", "image/png", PNG))
+                .param("folder", "site")
+                .header("Authorization", "Bearer " + admin))), "$.url");
+        assertThat(url).startsWith("/api/uploads/site/").endsWith(".png");
+        mvc.perform(get(url.substring("/api".length()))).andExpect(status().isOk());
+
+        mvc.perform(get("/site/hero")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.character.width").value(100.0))
+                .andExpect(jsonPath("$.swordVisible").value(true));
+
+        String hero = """
+                {"character":{"imageUrl":"%s","x":40,"y":55,"width":90,"rotation":0},
+                 "sword":{"imageUrl":"","x":60,"y":70,"width":70,"rotation":-12},
+                 "swordVisible":true,"swordFloat":false}""".formatted(url);
+        as(admin, put("/admin/site/hero")).content(hero).andExpect(status().isOk());
+        mvc.perform(get("/site/hero"))
+                .andExpect(jsonPath("$.character.imageUrl").value(url))
+                .andExpect(jsonPath("$.character.x").value(40.0))
+                .andExpect(jsonPath("$.sword.rotation").value(-12.0))
+                .andExpect(jsonPath("$.sword.imageUrl").doesNotExist())
+                .andExpect(jsonPath("$.swordFloat").value(false));
+
+        String student = register("Nour Samir", "nour@test.local");
+        as(student, put("/admin/site/hero")).content(hero).andExpect(status().isForbidden());
+        mvc.perform(multipart("/admin/uploads/images").file(new MockMultipartFile("file", "x.png", "image/png", PNG))
+                .header("Authorization", "Bearer " + student)).andExpect(status().isForbidden());
+        mvc.perform(multipart("/admin/uploads/images").file(new MockMultipartFile("file", "x.txt", "text/plain", "hi".getBytes()))
+                .header("Authorization", "Bearer " + admin)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void securityRules() throws Exception {
         String student = register("Ali Mostafa", "ali@test.local");
         as(student, get("/admin/students")).andExpect(status().isForbidden());

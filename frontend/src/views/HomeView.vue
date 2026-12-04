@@ -4,19 +4,20 @@ import CourseCard from '@/components/site/CourseCard.vue'
 import { api } from '@/lib/api'
 import { excerpt, formatDate } from '@/lib/format'
 import type { Article, Course, OwnerProfile } from '@/lib/types'
-import boy640 from '@/assets/hero/coding-boy-640.webp'
-import boy1100 from '@/assets/hero/coding-boy-1100.webp'
-import sword700 from '@/assets/hero/coding-sword-700.webp'
-import sword1300 from '@/assets/hero/coding-sword-1300.webp'
+import HeroArt from '@/components/site/HeroArt.vue'
+import { cachedHero, DEFAULT_HERO, loadHero, type HeroSettings } from '@/lib/hero'
 
 const courses = ref<Course[] | null>(null)
 const articles = ref<Article[]>([])
 const profile = ref<OwnerProfile | null>(null)
+// Show the last known art instantly; first-time visitors wait briefly so custom art doesn't flash.
+const hero = ref<HeroSettings | null>(cachedHero())
 
 onMounted(() => {
   // Independent requests: each section shows as soon as its own data arrives.
   api<Course[]>('/courses/featured').then((list) => (courses.value = list)).catch(() => (courses.value = []))
   api<Article[]>('/articles').then((list) => (articles.value = list.slice(0, 3))).catch(() => undefined)
+  loadHero().then((h) => (hero.value = h)).catch(() => (hero.value ??= DEFAULT_HERO))
   api<OwnerProfile>('/profile').then((p) => (profile.value = p)).catch(() => undefined)
 })
 
@@ -40,9 +41,7 @@ const steps = [
         </div>
       </div>
       <div class="art" aria-hidden="true">
-        <div class="halo" />
-        <img class="boy" :srcset="`${boy640} 640w, ${boy1100} 1100w`" sizes="(max-width: 860px) 80vw, 560px" :src="boy1100" alt="" width="1100" height="1100" fetchpriority="high" decoding="async" />
-        <img class="sword" :srcset="`${sword700} 700w, ${sword1300} 1300w`" sizes="(max-width: 860px) 70vw, 520px" :src="sword1300" alt="" width="1300" height="650" decoding="async" />
+        <HeroArt v-if="hero" :hero="hero" />
       </div>
     </div>
   </section>
@@ -119,10 +118,6 @@ const steps = [
 .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; gap: 2rem; min-height: min(46rem, calc(100svh - 4.25rem)); padding-block: 3rem; }
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
 .art { position: relative; aspect-ratio: 1; max-width: 560px; width: 100%; justify-self: end; }
-.halo { position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 45%, transparent), transparent 68%); }
-.boy { position: relative; width: 100%; height: auto; }
-.sword { position: absolute; width: 85%; height: auto; left: 8%; bottom: 2%; animation: float 3.6s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-10px); } }
 @media (max-width: 860px) {
   .hero-grid { grid-template-columns: 1fr; text-align: center; min-height: 0; padding-block: 2.5rem 1rem; }
   .copy .s-lead { margin-inline: auto; }

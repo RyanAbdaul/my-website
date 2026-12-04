@@ -4,7 +4,8 @@ import { api } from '@/lib/api'
 import AModal from '../components/AModal.vue'
 import { formatDate } from '../format'
 import type { Certificate, Project, WorkExperience } from '../types'
-import { confirm, run } from '../ui'
+import ImageUpload from '../components/ImageUpload.vue'
+import { confirm, run, toast } from '../ui'
 
 type Kind = 'projects' | 'work-experiences' | 'certificates'
 const tab = ref<Kind>('projects')
@@ -54,6 +55,8 @@ function body(kind: Kind, f: Record<string, string>) {
 async function save() {
   const item = editing.value
   if (!item) return
+  const missingImage = fields[item.kind].find((field) => field.type === 'image' && field.required && !item.form[field.key])
+  if (missingImage) return void toast(`Please upload the ${missingImage.label.toLowerCase()}.`, 'error')
   const path = item.id ? `/admin/${item.kind}/${item.id}` : `/admin/${item.kind}`
   const ok = await run(() => api(path, { method: item.id ? 'PUT' : 'POST', body: JSON.stringify(body(item.kind, item.form)) }).then(() => true), `${labels[item.kind]} saved.`)
   if (ok) {
@@ -72,7 +75,7 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
     { key: 'title', label: 'Title', required: true },
     { key: 'projectUrl', label: 'Link', type: 'url', required: true },
     { key: 'description', label: 'Description', area: true },
-    { key: 'imagePath', label: 'Image link or path' },
+    { key: 'imagePath', label: 'Image', type: 'image' },
     { key: 'displayOrder', label: 'Order (lower shows first)', type: 'number' },
   ],
   'work-experiences': [
@@ -88,7 +91,7 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
     { key: 'title', label: 'Title', required: true },
     { key: 'issuer', label: 'Issuer' },
     { key: 'issuedDate', label: 'Issued', type: 'date' },
-    { key: 'imagePath', label: 'Image link or path', required: true },
+    { key: 'imagePath', label: 'Certificate image', type: 'image', required: true },
     { key: 'displayOrder', label: 'Order', type: 'number' },
   ],
 }
@@ -136,9 +139,12 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
     <AModal v-if="editing" :title="`${editing.id ? 'Edit' : 'Add'} ${labels[editing.kind].toLowerCase()}`" width="600px" @close="editing = null">
       <form id="portfolio-form" @submit.prevent="save">
         <div v-for="field in fields[editing.kind]" :key="field.key" class="a-field">
+          <ImageUpload v-if="field.type === 'image'" v-model="editing.form[field.key]" :folder="editing.kind === 'projects' ? 'projects' : 'certificates'" :label="field.label" :aspect="editing.kind === 'projects' ? '16 / 9' : '1.55'" :removable="!field.required" />
+          <template v-else>
           <label class="a-label" :for="`pf-${field.key}`">{{ field.label }}</label>
           <textarea v-if="field.area" :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-textarea" :required="field.required" />
           <input v-else :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-input" :type="field.type ?? 'text'" :required="field.required" />
+          </template>
           <p v-if="field.hint" class="a-hint">{{ field.hint }}</p>
         </div>
       </form>

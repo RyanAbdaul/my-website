@@ -48,6 +48,7 @@ class SecurityConfig {
             "/articles", "/articles/**", "/tags", "/tags/**",
             "/projects", "/work-experiences", "/certificates", "/profile",
             "/payments/methods",
+            "/site/hero",
             "/uploads/**",
             "/actuator/health", "/actuator/info",
             "/v3/api-docs", "/v3/api-docs/**", "/scalar.html",

@@ -62,6 +62,7 @@ const router = createRouter({
         { path: 'articles/new', name: 'admin-article-new', component: () => import('../admin/pages/ArticlesPage.vue') },
         { path: 'articles/:articleId', name: 'admin-article', component: () => import('../admin/pages/ArticlesPage.vue') },
         { path: 'portfolio', name: 'admin-portfolio', component: () => import('../admin/pages/PortfolioPage.vue') },
+        { path: 'home-page', name: 'admin-home-page', component: () => import('../admin/pages/HomePageEditor.vue') },
         { path: 'profile', name: 'admin-profile', component: () => import('../admin/pages/ProfilePage.vue') },
       ],
     },

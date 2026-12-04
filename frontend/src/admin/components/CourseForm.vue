@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { CourseInput, CourseStatus } from '../types'
 import { courseStatusLabel } from '../format'
+import ImageUpload from './ImageUpload.vue'
 
 const props = defineProps<{ initial?: Partial<CourseInput>; submitLabel: string; busy?: boolean }>()
 const emit = defineEmits<{ submit: [CourseInput] }>()
@@ -49,9 +50,8 @@ function submit() {
       </div>
     </div>
     <div class="a-field">
-      <label class="a-label" for="courseform-f5">Thumbnail image link (optional)</label>
-      <input id="courseform-f5" v-model="form.thumbnailLink" class="a-input" type="url" placeholder="https://…" />
-      <img v-if="form.thumbnailLink" :src="form.thumbnailLink" alt="" class="thumb" />
+      <ImageUpload v-model="form.thumbnailLink" folder="courses" label="Cover image (optional)" aspect="16 / 9" />
+      <p class="a-hint">Shown on course cards and the course page. Wide pictures (16:9) look best.</p>
     </div>
     <div class="a-row" style="margin-top: 18px; justify-content: flex-end">
       <slot name="extra" />
@@ -61,5 +61,4 @@ function submit() {
 </template>
 
 <style scoped>
-.thumb { margin-top: 10px; max-width: 260px; border-radius: 10px; border: 1px solid var(--a-border); }
 </style>

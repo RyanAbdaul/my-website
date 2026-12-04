@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { api } from '@/lib/api'
 import { formatDate } from '../format'
 import type { LinkedInConnection, OwnerProfile } from '../types'
+import ImageUpload from '../components/ImageUpload.vue'
 import { run } from '../ui'
 
 const form = ref({ name: '', headline: '', biography: '', photoUrl: '' })
@@ -20,13 +21,10 @@ async function save() {
   await run(() => api('/admin/profile', { method: 'PUT', body: JSON.stringify(form.value) }), 'Profile saved.')
   busy.value = false
 }
-async function upload(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const data = new FormData()
-  data.append('photo', file)
-  const saved = await run(() => api<OwnerProfile>('/admin/profile/photo', { method: 'POST', body: data }), 'Photo updated.')
-  if (saved) form.value.photoUrl = saved.photoUrl ?? ''
+/** A new photo is saved right away, like before. */
+async function onPhoto(url: string) {
+  form.value.photoUrl = url
+  await run(() => api('/admin/profile', { method: 'PUT', body: JSON.stringify(form.value) }), 'Photo updated — it now shows on the About page.')
 }
 async function connectLinkedIn() {
   const result = await run(() => api<{ authorizationUrl: string }>('/linkedin/authorization-url', { method: 'POST' }))
@@ -39,11 +37,8 @@ async function connectLinkedIn() {
     <div class="a-page-head"><div><h1>Profile & LinkedIn</h1><p>Your public “about me” and the LinkedIn account new articles are shared to.</p></div></div>
     <div class="layout">
       <form class="a-card a-card-pad" @submit.prevent="save">
-        <div class="a-row" style="gap: 16px; margin-bottom: 16px">
-          <img v-if="form.photoUrl" :src="form.photoUrl" alt="" class="photo" />
-          <div v-else class="photo placeholder" />
-          <label class="a-btn">Upload photo<input type="file" accept="image/png,image/jpeg,image/webp" hidden @change="upload" /></label>
-          <span class="a-hint">JPG, PNG or WebP, up to 5 MB.</span>
+        <div style="margin-bottom: 18px; max-width: 220px">
+          <ImageUpload :model-value="form.photoUrl" folder="site" label="Your photo (About page)" aspect="5 / 6" :removable="false" @uploaded="onPhoto" />
         </div>
         <div class="a-field"><label class="a-label" for="profilepage-f1">Name</label><input id="profilepage-f1" v-model="form.name" class="a-input" required /></div>
         <div class="a-field"><label class="a-label" for="profilepage-f2">Headline</label><input id="profilepage-f2" v-model="form.headline" class="a-input" placeholder="e.g. Software engineer & teacher" /></div>
@@ -70,6 +65,4 @@ async function connectLinkedIn() {
 <style scoped>
 .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.photo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 1px solid var(--a-border-strong); }
-.placeholder { background: var(--a-raised); }
 </style>
