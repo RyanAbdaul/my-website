@@ -36,6 +36,19 @@ export type MyCourse = {
   completedLessons: number
   lastLessonId: string | null
 }
+// Feeds (YouTube Shorts)
+export type PageOf<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
+export type FeedShort = {
+  id: string
+  youtubeId: string
+  title: string
+  tags: string[]
+  course: { id: string; title: string } | null
+  publishedAt: string
+  commentCount: number
+}
+export type FeedTag = { tag: string; count: number }
+export type FeedComment = { id: string; shortId: string; authorName: string; body: string; createdAt: string }
 export type PaymentMethod = 'INSTAPAY' | 'VODAFONE_CASH'
 export type PaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'
 export type MyPayment = {

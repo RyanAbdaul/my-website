@@ -12,6 +12,7 @@ const account = ref<HTMLElement>()
 
 const links = [
   { to: '/courses', label: 'Courses' },
+  { to: '/feeds', label: 'Feeds' },
   { to: '/articles', label: 'Articles' },
   { to: '/about', label: 'About' },
 ]
