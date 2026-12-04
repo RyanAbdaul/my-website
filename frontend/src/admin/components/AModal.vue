@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
+
+const props = withDefaults(defineProps<{ title: string; width?: string; side?: boolean }>(), { width: '520px', side: false })
+const emit = defineEmits<{ close: [] }>()
+
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') emit('close')
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="admin a-overlay" :class="{ side: props.side }" @mousedown.self="emit('close')">
+      <section class="a-dialog a-card" role="dialog" aria-modal="true" :aria-label="title" :style="{ width: props.width }">
+        <header class="a-card-head">
+          <h2>{{ title }}</h2>
+          <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Close" @click="emit('close')">✕</button>
+        </header>
+        <div class="a-dialog-body"><slot /></div>
+        <footer v-if="$slots.footer" class="a-dialog-foot"><slot name="footer" /></footer>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.a-overlay { position: fixed; inset: 0; z-index: 60; min-height: 0; background: rgb(0 0 0 / 65%); display: grid; place-items: center; padding: 16px; backdrop-filter: blur(2px); }
+.a-dialog { max-width: 100%; max-height: calc(100svh - 32px); display: flex; flex-direction: column; box-shadow: 0 24px 80px rgb(0 0 0 / 60%); }
+.a-dialog-body { padding: 18px; overflow: auto; }
+.a-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--a-border); }
+.side { place-items: stretch end; padding: 0; }
+.side .a-dialog { height: 100svh; max-height: 100svh; border-radius: 0; border-width: 0 0 0 1px; }
+</style>

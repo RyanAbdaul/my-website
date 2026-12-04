@@ -1,0 +1,156 @@
+// Shapes returned by the backend's admin endpoints.
+
+export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
+export type AccessSource = 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
+export type PaymentMethod = 'INSTAPAY' | 'VODAFONE_CASH'
+export type PaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'
+
+export type Page<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
+
+export type AdminCourse = {
+  id: string
+  title: string
+  description: string
+  createTime: string | null
+  thumbnailLink: string | null
+  price: number
+  status: CourseStatus
+  lessonCount: number
+  totalMinutes: number
+  enrollmentCount: number
+}
+
+export type CourseInput = {
+  title: string
+  description: string
+  price: number
+  thumbnailLink: string | null
+  status: CourseStatus
+}
+
+export type Lesson = {
+  id: string
+  courseId: string
+  unitId: string | null
+  title: string
+  videoLink: string | null
+  durationMinutes: number | null
+  freePreview: boolean
+  orderIndex: number | null
+}
+export type Unit = { id: string; sectionId: string; title: string; description: string | null; orderIndex: number; lessons: Lesson[] }
+export type Section = { id: string; courseId: string; title: string; description: string | null; orderIndex: number; units: Unit[] }
+export type Curriculum = { courseId: string; courseTitle: string; sections: Section[]; unassignedLessons: Lesson[] }
+
+export type LessonInput = {
+  title: string
+  videoLink: string | null
+  durationMinutes: number | null
+  freePreview: boolean
+  position?: number | null
+}
+
+export type CourseEnrollment = {
+  enrollmentId: string
+  studentId: string
+  studentName: string
+  studentEmail: string | null
+  source: AccessSource
+  enrolledAt: string
+}
+
+export type StudentRow = { id: string; name: string; email: string; joinedAt: string | null; admin: boolean; enrollmentCount: number }
+export type StudentEnrollment = {
+  enrollmentId: string
+  courseId: string
+  courseTitle: string
+  source: AccessSource
+  enrolledAt: string
+  completedLessons: number
+  totalLessons: number
+}
+export type PaymentView = {
+  id: string
+  courseId: string | null
+  courseTitle: string
+  amount: number
+  currency: string
+  method: PaymentMethod
+  status: PaymentStatus
+  createdAt: string
+  reviewedAt: string | null
+}
+export type StudentDetail = {
+  student: { id: string; name: string; email: string; joinedAt: string | null; admin: boolean }
+  enrollments: StudentEnrollment[]
+  payments: PaymentView[]
+}
+
+export type AdminPayment = {
+  id: string
+  studentId: string | null
+  studentName: string
+  studentEmail: string
+  courseId: string | null
+  courseTitle: string
+  amount: number
+  currency: string
+  method: PaymentMethod
+  senderAccount: string
+  contactPhone: string
+  studentNote: string | null
+  receiptUrl: string
+  status: PaymentStatus
+  adminNote: string | null
+  refundReference: string | null
+  createdAt: string
+  reviewedAt: string | null
+  refundedAt: string | null
+}
+
+export type PaymentStats = {
+  pending: number
+  approved: number
+  rejectedAwaitingRefund: number
+  refunded: number
+  pendingAmount: number
+  revenueTotal: number
+  revenueLast30Days: number
+  currency: string
+}
+export type Dashboard = { students: number; newStudentsLast7Days: number; enrollments: number; courses: number; payments: PaymentStats }
+
+export type AccessCode = {
+  id: string
+  code: string
+  courseId: string
+  courseTitle: string
+  maxRedemptions: number | null
+  redemptions: number
+  expiresAt: string | null
+  note: string | null
+  active: boolean
+  usable: boolean
+  createdAt: string
+}
+
+export type AdminNotification = { id: string; type: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string }
+
+export type Article = { id: string; title: string; content: string; createTime: string; tags: string[] }
+export type Tag = { id: string; name: string }
+export type LinkedInConnection = { configured: boolean; connected: boolean; personUrn: string | null; expiresAt: string | null }
+export type LinkedInPublication = { articleId: string; status: string; linkedInPostUrn: string | null; failureMessage: string | null; publishedAt: string | null }
+
+export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string; displayOrder: number }
+export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string; displayOrder: number }
+export type WorkExperience = {
+  id: string
+  company: string
+  role: string
+  startDate: string
+  endDate: string | null
+  summary: string
+  highlights: string[]
+  displayOrder?: number
+}
+export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null }

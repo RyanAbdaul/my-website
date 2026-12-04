@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
-import AdminView from '../views/AdminView.vue'
 import AuthView from '../views/AuthView.vue'
 import CoursesView from '../views/CoursesView.vue'
 import ArticlesView from '../views/ArticlesView.vue'
@@ -42,9 +41,23 @@ const router = createRouter({
       component: () => import('../views/AboutView.vue'),
     },
     {
+      // The admin panel is a separate, lazily loaded area with its own layout.
       path: '/admin',
-      name: 'admin',
-      component: AdminView,
+      component: () => import('../admin/AdminLayout.vue'),
+      meta: { admin: true },
+      children: [
+        { path: '', name: 'admin', component: () => import('../admin/pages/DashboardPage.vue') },
+        { path: 'payments/:paymentId?', name: 'admin-payments', component: () => import('../admin/pages/PaymentsPage.vue') },
+        { path: 'students/:studentId?', name: 'admin-students', component: () => import('../admin/pages/StudentsPage.vue') },
+        { path: 'courses', name: 'admin-courses', component: () => import('../admin/pages/CoursesPage.vue') },
+        { path: 'courses/:courseId', name: 'admin-course', component: () => import('../admin/pages/CourseBuilderPage.vue') },
+        { path: 'access-codes', name: 'admin-access-codes', component: () => import('../admin/pages/AccessCodesPage.vue') },
+        { path: 'articles', name: 'admin-articles', component: () => import('../admin/pages/ArticlesPage.vue') },
+        { path: 'articles/new', name: 'admin-article-new', component: () => import('../admin/pages/ArticlesPage.vue') },
+        { path: 'articles/:articleId', name: 'admin-article', component: () => import('../admin/pages/ArticlesPage.vue') },
+        { path: 'portfolio', name: 'admin-portfolio', component: () => import('../admin/pages/PortfolioPage.vue') },
+        { path: 'profile', name: 'admin-profile', component: () => import('../admin/pages/ProfilePage.vue') },
+      ],
     },
     {
       path: '/auth',
