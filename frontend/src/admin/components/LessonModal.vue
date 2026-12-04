@@ -54,16 +54,16 @@ async function save() {
 <template>
   <AModal title="Edit video" width="600px" @close="emit('close')">
     <form id="lesson-form" @submit.prevent="save">
-      <div class="a-field"><label class="a-label">Title</label><input v-model="form.title" class="a-input" required /></div>
-      <div class="a-field"><label class="a-label">Video link</label><input v-model="form.videoLink" class="a-input" type="url" placeholder="https://…" /></div>
+      <div class="a-field"><label class="a-label" for="lessonmodal-f1">Title</label><input id="lessonmodal-f1" v-model="form.title" class="a-input" required /></div>
+      <div class="a-field"><label class="a-label" for="lessonmodal-f2">Video link</label><input id="lessonmodal-f2" v-model="form.videoLink" class="a-input" type="url" placeholder="https://…" /></div>
       <iframe v-if="embed" :src="embed" class="preview" title="Video preview" allowfullscreen loading="lazy" />
       <div class="a-grid-2 a-field">
-        <div><label class="a-label">Duration (minutes)</label><input v-model="form.durationMinutes" class="a-input" type="number" min="0" /></div>
+        <div><label class="a-label" for="lessonmodal-f3">Duration (minutes)</label><input id="lessonmodal-f3" v-model="form.durationMinutes" class="a-input" type="number" min="0" /></div>
         <div style="align-self: end; padding-bottom: 10px"><label class="a-check"><input v-model="form.freePreview" type="checkbox" />Free preview — anyone can watch</label></div>
       </div>
       <div class="a-field">
-        <label class="a-label">Unit</label>
-        <select v-model="form.unitId" class="a-select">
+        <label class="a-label" for="lessonmodal-f4">Unit</label>
+        <select id="lessonmodal-f4" v-model="form.unitId" class="a-select">
           <option v-if="!lesson.unitId" value="">Not in a unit yet</option>
           <option v-for="option in unitOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
         </select>

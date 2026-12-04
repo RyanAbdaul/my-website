@@ -45,9 +45,9 @@ async function connectLinkedIn() {
           <label class="a-btn">Upload photo<input type="file" accept="image/png,image/jpeg,image/webp" hidden @change="upload" /></label>
           <span class="a-hint">JPG, PNG or WebP, up to 5 MB.</span>
         </div>
-        <div class="a-field"><label class="a-label">Name</label><input v-model="form.name" class="a-input" required /></div>
-        <div class="a-field"><label class="a-label">Headline</label><input v-model="form.headline" class="a-input" placeholder="e.g. Software engineer & teacher" /></div>
-        <div class="a-field"><label class="a-label">Biography</label><textarea v-model="form.biography" class="a-textarea" rows="8" /></div>
+        <div class="a-field"><label class="a-label" for="profilepage-f1">Name</label><input id="profilepage-f1" v-model="form.name" class="a-input" required /></div>
+        <div class="a-field"><label class="a-label" for="profilepage-f2">Headline</label><input id="profilepage-f2" v-model="form.headline" class="a-input" placeholder="e.g. Software engineer & teacher" /></div>
+        <div class="a-field"><label class="a-label" for="profilepage-f3">Biography</label><textarea id="profilepage-f3" v-model="form.biography" class="a-textarea" rows="8" /></div>
         <div class="a-row" style="justify-content: flex-end; margin-top: 16px"><button class="a-btn a-btn-primary" :disabled="busy">Save profile</button></div>
       </form>
       <section class="a-card a-card-pad a-stack">

@@ -136,9 +136,9 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
     <AModal v-if="editing" :title="`${editing.id ? 'Edit' : 'Add'} ${labels[editing.kind].toLowerCase()}`" width="600px" @close="editing = null">
       <form id="portfolio-form" @submit.prevent="save">
         <div v-for="field in fields[editing.kind]" :key="field.key" class="a-field">
-          <label class="a-label">{{ field.label }}</label>
-          <textarea v-if="field.area" v-model="editing.form[field.key]" class="a-textarea" :required="field.required" />
-          <input v-else v-model="editing.form[field.key]" class="a-input" :type="field.type ?? 'text'" :required="field.required" />
+          <label class="a-label" :for="`pf-${field.key}`">{{ field.label }}</label>
+          <textarea v-if="field.area" :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-textarea" :required="field.required" />
+          <input v-else :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-input" :type="field.type ?? 'text'" :required="field.required" />
           <p v-if="field.hint" class="a-hint">{{ field.hint }}</p>
         </div>
       </form>

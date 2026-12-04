@@ -61,15 +61,15 @@ async function remove(code: AccessCode) {
     <form class="a-card a-card-pad" @submit.prevent="create">
       <h2 style="margin-bottom: 14px">New code</h2>
       <div class="form">
-        <div><label class="a-label">Course</label>
-          <select v-model="form.courseId" class="a-select" required>
+        <div><label class="a-label" for="accesscodespage-f1">Course</label>
+          <select id="accesscodespage-f1" v-model="form.courseId" class="a-select" required>
             <option value="" disabled>Choose a course…</option>
             <option v-for="course in courses" :key="course.id" :value="course.id">{{ course.title }}</option>
           </select></div>
-        <div><label class="a-label">How many people can use it</label><input v-model="form.maxRedemptions" class="a-input" type="number" min="1" placeholder="Unlimited" /></div>
-        <div><label class="a-label">Expires (optional)</label><input v-model="form.expiresAt" class="a-input" type="date" /></div>
-        <div><label class="a-label">Custom code (optional)</label><input v-model="form.code" class="a-input a-mono" placeholder="Auto: BASH-XXXX-XXXX" /></div>
-        <div><label class="a-label">Note for yourself</label><input v-model="form.note" class="a-input" placeholder="e.g. Giveaway on LinkedIn" /></div>
+        <div><label class="a-label" for="accesscodespage-f2">How many people can use it</label><input id="accesscodespage-f2" v-model="form.maxRedemptions" class="a-input" type="number" min="1" placeholder="Unlimited" /></div>
+        <div><label class="a-label" for="accesscodespage-f3">Expires (optional)</label><input id="accesscodespage-f3" v-model="form.expiresAt" class="a-input" type="date" /></div>
+        <div><label class="a-label" for="accesscodespage-f4">Custom code (optional)</label><input id="accesscodespage-f4" v-model="form.code" class="a-input a-mono" placeholder="Auto: BASH-XXXX-XXXX" /></div>
+        <div><label class="a-label" for="accesscodespage-f5">Note for yourself</label><input id="accesscodespage-f5" v-model="form.note" class="a-input" placeholder="e.g. Giveaway on LinkedIn" /></div>
         <div style="align-self: end"><button class="a-btn a-btn-primary" style="width: 100%" :disabled="busy || !form.courseId">Create code</button></div>
       </div>
     </form>

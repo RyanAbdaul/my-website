@@ -1,50 +1,56 @@
-import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
+import { isSignedIn } from '../lib/auth'
 import HomeView from '../views/HomeView.vue'
-import AuthView from '../views/AuthView.vue'
-import CoursesView from '../views/CoursesView.vue'
-import ArticlesView from '../views/ArticlesView.vue'
-import { api } from '../lib/api'
-import { authToken } from '../lib/auth'
+import PublicLayout from '../views/PublicLayout.vue'
 
-async function courseAccessGuard(to: RouteLocationNormalized) {
-  const courseId = String(to.params.courseId)
-  const isContentRoute = to.name === 'course-content'
-  const courseDetail = { name: 'course-detail', params: { courseId } }
-  const courseContent = { name: 'course-content', params: { courseId } }
-
-  if (!authToken.value) return isContentRoute ? courseDetail : true
-
-  try {
-    const isUserEnrolled = await api<boolean>(`/enrollments/courses/${courseId}/me`)
-    if (isUserEnrolled) return isContentRoute ? true : courseContent
-    return isContentRoute ? courseDetail : true
-  } catch {
-    // An expired token should not prevent the public course-detail page from loading.
-    return true
+declare module 'vue-router' {
+  interface RouteMeta {
+    admin?: boolean
+    requiresAuth?: boolean
+    title?: string
   }
 }
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, _from, saved) {
+    if (saved) return saved
+    if (to.hash) return { el: to.hash, top: 80, behavior: 'smooth' }
+    return { top: 0 }
+  },
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: HomeView,
+      component: PublicLayout,
+      children: [
+        { path: '', name: 'home', component: HomeView },
+        { path: 'courses', name: 'courses', component: () => import('../views/CoursesView.vue'), meta: { title: 'Courses' } },
+        { path: 'courses/:courseId', name: 'course-detail', component: () => import('../views/CourseDetailView.vue') },
+        {
+          path: 'courses/:courseId/checkout',
+          name: 'checkout',
+          component: () => import('../views/CheckoutView.vue'),
+          meta: { requiresAuth: true, title: 'Checkout' },
+        },
+        { path: 'articles', name: 'articles', component: () => import('../views/ArticlesView.vue'), meta: { title: 'Articles' } },
+        { path: 'articles/:articleId', name: 'article-detail', component: () => import('../views/ArticleDetailView.vue') },
+        { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: 'About' } },
+        { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: 'My learning' } },
+        { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { title: 'Sign in' } },
+        { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: 'Not found' } },
+      ],
     },
     {
-      path: '/about',
-      name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/AboutView.vue'),
+      // The course player uses the whole screen.
+      path: '/courses/:courseId/content',
+      name: 'course-content',
+      component: () => import('../views/CoursePlayerView.vue'),
     },
     {
       // The admin panel is a separate, lazily loaded area with its own layout.
       path: '/admin',
       component: () => import('../admin/AdminLayout.vue'),
-      meta: { admin: true },
+      meta: { admin: true, title: 'Admin' },
       children: [
         { path: '', name: 'admin', component: () => import('../admin/pages/DashboardPage.vue') },
         { path: 'payments/:paymentId?', name: 'admin-payments', component: () => import('../admin/pages/PaymentsPage.vue') },
@@ -59,35 +65,19 @@ const router = createRouter({
         { path: 'profile', name: 'admin-profile', component: () => import('../admin/pages/ProfilePage.vue') },
       ],
     },
-    {
-      path: '/auth',
-      name: 'auth',
-      component: AuthView,
-    },
-    {
-      path: '/courses',
-      name: 'courses',
-      component: CoursesView,
-    },
-    {
-      path: '/courses/:courseId',
-      name: 'course-detail',
-      component: () => import('../views/CourseDetailView.vue'),
-      beforeEnter: courseAccessGuard,
-    },
-    {
-      path: '/courses/:courseId/content',
-      name: 'course-content',
-      component: () => import('../views/CourseContentView.vue'),
-      beforeEnter: courseAccessGuard,
-    },
-    {
-      path: '/articles',
-      name: 'articles',
-      component: ArticlesView,
-    },
-    { path: '/articles/:articleId', name: 'article-detail', component: () => import('../views/ArticleDetailView.vue') },
   ],
+})
+
+router.beforeEach((to) => {
+  if (to.meta.requiresAuth && !isSignedIn.value) {
+    return { name: 'auth', query: { mode: 'login', redirect: to.fullPath } }
+  }
+})
+
+router.afterEach((to, from) => {
+  // Query-only changes (e.g. switching lessons) keep the page's own title.
+  if (to.path === from.path) return
+  document.title = to.meta.title ? `${to.meta.title} · BashMobarmeg Academy` : 'BashMobarmeg Academy — learn programming by building'
 })
 
 export default router

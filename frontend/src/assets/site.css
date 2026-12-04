@@ -1,0 +1,83 @@
+/* Public site design kit. Dark, purple-glow brand; quiet motion; built for speed (no blur filters,
+   no animation loops). Pages compose these classes and add small scoped styles. */
+
+.s-container { width: min(76rem, 100% - 2.5rem); margin-inline: auto; }
+.s-narrow { width: min(46rem, 100% - 2.5rem); margin-inline: auto; }
+.s-section { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+
+.s-kicker { margin: 0; font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--color-accent); }
+.s-h1 { margin: .9rem 0 0; font-family: var(--font-serif); font-weight: 700; font-size: clamp(2.6rem, 6.5vw, 5rem); line-height: .98; letter-spacing: -.045em; }
+.s-h2 { margin: .7rem 0 0; font-family: var(--font-serif); font-weight: 700; font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.02; letter-spacing: -.04em; }
+.s-h3 { margin: 0; font-family: var(--font-serif); font-weight: 700; font-size: 1.35rem; line-height: 1.2; letter-spacing: -.02em; }
+.s-lead { margin: 1.2rem 0 0; max-width: 38rem; font-size: clamp(1rem, 1.6vw, 1.15rem); line-height: 1.7; color: var(--color-muted-ink); }
+.s-muted { color: var(--color-muted-ink); }
+.s-small { font-size: .85rem; }
+.s-accent { color: var(--color-accent); }
+.s-gradient-text { background: linear-gradient(100deg, #fff 10%, var(--color-accent) 60%, var(--color-primary)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.s-head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
+
+.s-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  padding: .8rem 1.25rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+  background: transparent; color: var(--color-ink); font-weight: 650; font-size: .95rem; line-height: 1; cursor: pointer;
+  text-decoration: none; transition: border-color .2s, background-color .2s, color .2s, transform .2s; white-space: nowrap;
+}
+.s-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.s-btn:disabled { opacity: .55; cursor: not-allowed; }
+.s-btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; box-shadow: 0 10px 30px -12px var(--color-primary); }
+.s-btn-primary:hover { background: var(--color-accent); border-color: var(--color-accent); color: #fff; transform: translateY(-1px); }
+.s-btn-sm { padding: .55rem .9rem; font-size: .85rem; }
+.s-btn-block { width: 100%; }
+
+.s-card { background: var(--color-surface); border: 1px solid color-mix(in srgb, var(--color-ink) 11%, transparent); border-radius: 1.25rem; }
+.s-card-pad { padding: clamp(1.1rem, 2.5vw, 1.6rem); }
+.s-card-link { display: block; color: inherit; text-decoration: none; transition: border-color .2s, transform .2s; }
+.s-card-link:hover { border-color: color-mix(in srgb, var(--color-accent) 60%, transparent); transform: translateY(-3px); }
+
+.s-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 650; background: color-mix(in srgb, var(--color-primary) 16%, transparent); color: var(--color-accent); border: 1px solid transparent; }
+.s-chip-plain { background: transparent; color: var(--color-muted-ink); border-color: color-mix(in srgb, var(--color-ink) 15%, transparent); }
+.s-chip-ok { background: color-mix(in srgb, #34d399 12%, transparent); color: #6ee7b7; }
+.s-chip-warn { background: color-mix(in srgb, #fbbf24 12%, transparent); color: #fcd34d; }
+.s-chip-danger { background: color-mix(in srgb, #f87171 12%, transparent); color: #fca5a5; }
+button.s-chip { cursor: pointer; }
+button.s-chip[aria-pressed='true'] { background: var(--color-primary); color: #fff; }
+
+.s-input, .s-textarea, .s-select {
+  width: 100%; box-sizing: border-box; padding: .8rem 1rem; border-radius: .85rem; font-size: .95rem;
+  background: var(--color-canvas); color: var(--color-ink); border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent); outline: none;
+}
+.s-input:focus, .s-textarea:focus, .s-select:focus { border-color: var(--color-accent); }
+.s-textarea { min-height: 6rem; resize: vertical; line-height: 1.5; }
+.s-field { display: block; }
+.s-field + .s-field { margin-top: 1rem; }
+.s-label { display: block; margin-bottom: .4rem; font-size: .85rem; font-weight: 650; color: var(--color-muted-ink); }
+.s-hint { margin: .35rem 0 0; font-size: .8rem; color: var(--color-muted-ink); }
+.s-error { margin: .75rem 0 0; color: #fca5a5; font-size: .9rem; }
+
+.s-grid-cards { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr)); }
+
+.s-progress { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 10%, transparent); overflow: hidden; }
+.s-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-primary), var(--color-accent)); }
+
+.s-skeleton { border-radius: 1rem; background: linear-gradient(90deg, var(--color-surface), var(--color-surface-raised), var(--color-surface)); background-size: 200% 100%; animation: s-shimmer 1.3s infinite; }
+@keyframes s-shimmer { to { background-position: -200% 0; } }
+
+.s-empty { padding: 3rem 1.5rem; text-align: center; color: var(--color-muted-ink); }
+.s-empty b { display: block; margin-bottom: .4rem; color: var(--color-ink); font-size: 1.05rem; }
+
+.s-prose { font-size: 1.08rem; line-height: 1.8; color: color-mix(in srgb, var(--color-ink) 82%, transparent); }
+.s-prose :where(h1, h2, h3, h4) { margin: 2.2rem 0 .8rem; color: var(--color-ink); font-family: var(--font-serif); line-height: 1.2; letter-spacing: -.02em; }
+.s-prose h1 { font-size: 2.2rem; } .s-prose h2 { font-size: 1.75rem; } .s-prose h3 { font-size: 1.35rem; }
+.s-prose :where(p, ul, ol, blockquote, pre, table) { margin: 1.1rem 0 0; }
+.s-prose :where(ul, ol) { padding-left: 1.4rem; }
+.s-prose ul { list-style: disc; } .s-prose ol { list-style: decimal; }
+.s-prose li + li { margin-top: .35rem; }
+.s-prose blockquote { border-left: 3px solid var(--color-primary); padding-left: 1rem; color: var(--color-ink); font-style: italic; }
+.s-prose code { border-radius: .3rem; background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)); padding: .1rem .35rem; font-size: .9em; color: var(--color-ink); }
+.s-prose pre { overflow-x: auto; border-radius: 1rem; background: #0b0613; border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); padding: 1.1rem 1.25rem; font-size: .92rem; line-height: 1.6; }
+.s-prose pre code { background: none; padding: 0; }
+.s-prose a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+.s-prose img { max-width: 100%; border-radius: .8rem; }
+
+.s-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

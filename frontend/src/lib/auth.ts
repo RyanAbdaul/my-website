@@ -5,7 +5,8 @@ function readToken() {
 }
 
 export const authToken = ref(readToken())
-export const currentUser = ref<{ email: string; role: string } | null>(null)
+export type CurrentUser = { studentId?: string | null; name?: string | null; email: string; role: string }
+export const currentUser = ref<CurrentUser | null>(null)
 export const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
 export const isSignedIn = computed(() => Boolean(authToken.value))
 

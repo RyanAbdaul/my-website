@@ -1,0 +1,67 @@
+// Shapes returned by the public / student API.
+
+export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
+export type Course = {
+  id: string
+  title: string
+  description: string
+  createTime: string | null
+  thumbnailLink: string | null
+  price: number
+  status: CourseStatus
+  lessonCount: number
+  totalMinutes: number
+}
+export type Lesson = {
+  id: string
+  courseId: string
+  unitId: string | null
+  title: string
+  videoLink: string | null
+  durationMinutes: number | null
+  freePreview: boolean
+  orderIndex: number | null
+  locked: boolean
+}
+export type Unit = { id: string; title: string; description: string | null; orderIndex: number; lessons: Lesson[] }
+export type Section = { id: string; title: string; description: string | null; orderIndex: number; units: Unit[] }
+export type Review = { id: string; studentName: string; courseId: string; rating: number; comment: string | null; createTime: string }
+export type CourseProgress = { completedLessonIds: string[]; lastLessonId: string | null }
+export type MyCourse = {
+  course: Course
+  source: 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
+  enrolledAt: string
+  completedLessons: number
+  lastLessonId: string | null
+}
+export type PaymentMethod = 'INSTAPAY' | 'VODAFONE_CASH'
+export type PaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'
+export type MyPayment = {
+  id: string
+  courseId: string | null
+  courseTitle: string
+  amount: number
+  currency: string
+  method: PaymentMethod
+  status: PaymentStatus
+  adminNote: string | null
+  createdAt: string
+  reviewedAt: string | null
+}
+export type PaymentMethodInfo = {
+  method: PaymentMethod
+  label: string
+  receiver: string | null
+  receiverPhone: string | null
+  accountName: string | null
+  senderAccountLabel: string
+  senderAccountHint: string
+  instructions: string
+}
+export type PaymentOptions = { currency: string; reviewTime: string; methods: PaymentMethodInfo[] }
+export type Article = { id: string; title: string; content: string; createTime: string; tags: string[] }
+export type Tag = { id: string; name: string }
+export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null }
+export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string }
+export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string }
+export type WorkExperience = { id: string; company: string; role: string; startDate: string; endDate: string | null; summary: string; highlights: string[] }

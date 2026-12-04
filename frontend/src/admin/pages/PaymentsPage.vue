@@ -219,11 +219,11 @@ function senderLabel(payment: AdminPayment) {
           </template>
 
           <div v-if="mode === 'reject'" class="a-card a-card-pad a-stack">
-            <label class="a-label">Why are you rejecting it? The student will see this.</label>
+            <label class="a-label" for="reject-reason">Why are you rejecting it? The student will see this.</label>
             <div class="a-row">
               <button v-for="reason in rejectReasons" :key="reason" class="a-btn a-btn-sm" @click="note = reason">{{ reason }}</button>
             </div>
-            <textarea v-model="note" class="a-textarea" placeholder="Reason" />
+            <textarea id="reject-reason" v-model="note" class="a-textarea" placeholder="Reason" />
             <div class="a-row">
               <button class="a-btn a-btn-danger" :disabled="busy || !note.trim()" @click="reject">Reject payment</button>
               <button class="a-btn a-btn-ghost" @click="mode = 'view'">Cancel</button>
@@ -240,8 +240,8 @@ function senderLabel(payment: AdminPayment) {
           </template>
 
           <div v-if="mode === 'refund'" class="a-card a-card-pad a-stack">
-            <label class="a-label">Transaction reference (optional)</label>
-            <input v-model="note" class="a-input" placeholder="e.g. the reference from your Vodafone Cash / InstaPay app" />
+            <label class="a-label" for="paymentspage-f1">Transaction reference (optional)</label>
+            <input id="paymentspage-f1" v-model="note" class="a-input" placeholder="e.g. the reference from your Vodafone Cash / InstaPay app" />
             <div class="a-row">
               <button class="a-btn a-btn-primary" :disabled="busy" @click="refund">Mark as refunded</button>
               <button class="a-btn a-btn-ghost" @click="mode = 'view'">Cancel</button>

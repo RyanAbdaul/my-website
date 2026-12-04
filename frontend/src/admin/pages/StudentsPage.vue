@@ -187,9 +187,9 @@ async function create() {
 
     <AModal v-if="creating" title="Add a student" @close="creating = false">
       <form id="create-student" @submit.prevent="create">
-        <div class="a-field"><label class="a-label">Name</label><input v-model="form.name" class="a-input" required /></div>
-        <div class="a-field"><label class="a-label">Email</label><input v-model="form.email" class="a-input" type="email" required /></div>
-        <div class="a-field"><label class="a-label">Temporary password</label><input v-model="form.password" class="a-input" minlength="8" required /><p class="a-hint">At least 8 characters. Share it with the student; they can change it later.</p></div>
+        <div class="a-field"><label class="a-label" for="studentspage-f1">Name</label><input id="studentspage-f1" v-model="form.name" class="a-input" required /></div>
+        <div class="a-field"><label class="a-label" for="studentspage-f2">Email</label><input id="studentspage-f2" v-model="form.email" class="a-input" type="email" required /></div>
+        <div class="a-field"><label class="a-label" for="studentspage-f3">Temporary password</label><input id="studentspage-f3" v-model="form.password" class="a-input" minlength="8" required /><p class="a-hint">At least 8 characters. Share it with the student; they can change it later.</p></div>
       </form>
       <template #footer>
         <button class="a-btn" @click="creating = false">Cancel</button>

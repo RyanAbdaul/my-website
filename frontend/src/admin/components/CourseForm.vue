@@ -33,24 +33,24 @@ function submit() {
 
 <template>
   <form @submit.prevent="submit">
-    <div class="a-field"><label class="a-label">Title</label><input v-model="form.title" class="a-input" required maxlength="255" /></div>
-    <div class="a-field"><label class="a-label">Description</label><textarea v-model="form.description" class="a-textarea" required /></div>
+    <div class="a-field"><label class="a-label" for="courseform-f1">Title</label><input id="courseform-f1" v-model="form.title" class="a-input" required maxlength="255" /></div>
+    <div class="a-field"><label class="a-label" for="courseform-f2">Description</label><textarea id="courseform-f2" v-model="form.description" class="a-textarea" required /></div>
     <div class="a-grid-2 a-field">
       <div>
-        <label class="a-label">Price (EGP)</label>
-        <input v-model="form.price" class="a-input" type="number" min="0" step="1" required />
+        <label class="a-label" for="courseform-f3">Price (EGP)</label>
+        <input id="courseform-f3" v-model="form.price" class="a-input" type="number" min="0" step="1" required />
         <p class="a-hint">0 makes the course free.</p>
       </div>
       <div>
-        <label class="a-label">Visibility</label>
-        <select v-model="form.status" class="a-select">
+        <label class="a-label" for="courseform-f4">Visibility</label>
+        <select id="courseform-f4" v-model="form.status" class="a-select">
           <option v-for="status in statuses" :key="status.id" :value="status.id">{{ courseStatusLabel[status.id] }} — {{ status.hint }}</option>
         </select>
       </div>
     </div>
     <div class="a-field">
-      <label class="a-label">Thumbnail image link (optional)</label>
-      <input v-model="form.thumbnailLink" class="a-input" type="url" placeholder="https://…" />
+      <label class="a-label" for="courseform-f5">Thumbnail image link (optional)</label>
+      <input id="courseform-f5" v-model="form.thumbnailLink" class="a-input" type="url" placeholder="https://…" />
       <img v-if="form.thumbnailLink" :src="form.thumbnailLink" alt="" class="thumb" />
     </div>
     <div class="a-row" style="margin-top: 18px; justify-content: flex-end">

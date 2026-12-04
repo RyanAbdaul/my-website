@@ -106,16 +106,16 @@ async function save() {
   <AModal title="Add videos" width="min(860px, 100vw)" @close="emit('close')">
     <div class="a-grid-2">
       <div>
-        <label class="a-label">1. Section</label>
-        <select v-model="sectionId" class="a-select">
+        <label class="a-label" for="addvideosmodal-f1">1. Section</label>
+        <select id="addvideosmodal-f1" v-model="sectionId" class="a-select">
           <option v-for="item in curriculum.sections" :key="item.id" :value="item.id">{{ item.orderIndex }}. {{ item.title }}</option>
           <option value="__new">+ New section…</option>
         </select>
         <input v-if="sectionId === '__new'" v-model="newSectionTitle" class="a-input" style="margin-top: 8px" placeholder="New section title" />
       </div>
       <div>
-        <label class="a-label">2. Unit</label>
-        <select v-model="unitId" class="a-select">
+        <label class="a-label" for="addvideosmodal-f2">2. Unit</label>
+        <select id="addvideosmodal-f2" v-model="unitId" class="a-select">
           <option v-for="item in units" :key="item.id" :value="item.id">{{ item.orderIndex }}. {{ item.title }} ({{ item.lessons.length }} videos)</option>
           <option value="__new">+ New unit…</option>
         </select>
@@ -124,8 +124,8 @@ async function save() {
     </div>
 
     <div class="a-field" style="margin-top: 18px">
-      <label class="a-label">3. Paste links — one per line (optionally “Title | link | minutes”)</label>
-      <textarea v-model="pasted" class="a-textarea a-mono" rows="4" placeholder="Introduction | https://youtu.be/xxxx | 8&#10;https://vimeo.com/123456" @paste="onPaste" />
+      <label class="a-label" for="addvideosmodal-f3">3. Paste links — one per line (optionally “Title | link | minutes”)</label>
+      <textarea id="addvideosmodal-f3" v-model="pasted" class="a-textarea a-mono" rows="4" placeholder="Introduction | https://youtu.be/xxxx | 8&#10;https://vimeo.com/123456" @paste="onPaste" />
       <div class="a-row" style="margin-top: 8px"><button class="a-btn a-btn-sm" :disabled="!pasted.trim()" @click="parsePasted">Add these lines ↓</button><span class="a-hint">Pasting adds them automatically.</span></div>
     </div>
 
@@ -133,9 +133,9 @@ async function save() {
     <div class="rows">
       <div v-for="(row, index) in rows" :key="index" class="row">
         <span class="a-muted a-small num">{{ (unit?.lessons.length ?? 0) + index + 1 }}</span>
-        <input v-model="row.title" class="a-input" placeholder="Title" />
-        <input v-model="row.videoLink" class="a-input" :style="invalidLink(row) ? { borderColor: 'var(--a-danger)' } : {}" placeholder="https://video link" />
-        <input v-model="row.durationMinutes" class="a-input min" type="number" min="0" placeholder="min" />
+        <input v-model="row.title" class="a-input" placeholder="Title" :aria-label="`Video ${index + 1} title`" />
+        <input v-model="row.videoLink" :aria-label="`Video ${index + 1} link`" class="a-input" :style="invalidLink(row) ? { borderColor: 'var(--a-danger)' } : {}" placeholder="https://video link" />
+        <input v-model="row.durationMinutes" :aria-label="`Video ${index + 1} minutes`" class="a-input min" type="number" min="0" placeholder="min" />
         <label class="a-check" title="Free preview: anyone can watch this video"><input v-model="row.freePreview" type="checkbox" />Preview</label>
         <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Remove row" @click="rows.splice(index, 1)">✕</button>
       </div>

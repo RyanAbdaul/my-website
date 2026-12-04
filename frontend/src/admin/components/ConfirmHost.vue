@@ -18,8 +18,8 @@ function finish(value: boolean) {
   <AModal v-if="request" :title="request.title" width="440px" @close="finish(false)">
     <p v-if="request.message" class="a-muted" style="margin: 0 0 12px; line-height: 1.5">{{ request.message }}</p>
     <div v-if="request.typeToConfirm" class="a-field">
-      <label class="a-label">Type <b class="a-mono">{{ request.typeToConfirm }}</b> to confirm</label>
-      <input v-model="typed" class="a-input" autofocus @keydown.enter="canConfirm && finish(true)" />
+      <label class="a-label" for="confirmhost-f1">Type <b class="a-mono">{{ request.typeToConfirm }}</b> to confirm</label>
+      <input id="confirmhost-f1" v-model="typed" class="a-input" autofocus @keydown.enter="canConfirm && finish(true)" />
     </div>
     <template #footer>
       <button class="a-btn" @click="finish(false)">Cancel</button>
