@@ -11,18 +11,20 @@
 # backend imports it via Spring's `optional:file:.env[.properties]` mechanism,
 # so the container must mount that file (or receive the values as env vars).
 
+name: bashmobarmeg
+
 services:
   # ---------------------------------------------------------------- postgres
   postgres:
     image: postgres:17-alpine
-    container_name: postgres
+    container_name: bashmobarmeg-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
-      - "${POSTGRES_HOST_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -39,7 +41,7 @@ services:
     build:
       context: ./personal-website-backend
       dockerfile: Dockerfile
-    container_name: backend
+    container_name: bashmobarmeg-backend
     restart: unless-stopped
     depends_on:
       postgres:
@@ -52,10 +54,11 @@ services:
       DB_USERNAME: ${DB_USERNAME:-${POSTGRES_USER:-postgres}}
       DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:-postgres}}
       SERVER_PORT: ${SERVER_PORT:-8080}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
       UPLOAD_DIR: /app/uploads
       PRIVATE_UPLOAD_DIR: /app/private-uploads
     ports:
-      - "${BACKEND_HOST_PORT:-8080}:8080"
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8080}:8080"
     volumes:
       # Persist uploaded member photos across restarts.
       - uploads:/app/uploads
