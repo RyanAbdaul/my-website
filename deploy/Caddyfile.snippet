@@ -1,0 +1,11 @@
+# Append to /opt/velox/deploy/Caddyfile, then:
+#   docker exec velox-prod-web-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+
+bashmobarmeg.77-216-215-217.sslip.io {
+	encode zstd gzip
+	header -Server
+	request_body {
+		max_size 22MB
+	}
+	reverse_proxy bashmobarmeg-backend:8080
+}

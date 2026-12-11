@@ -1,1 +1,3 @@
 backups/
+deploy/.env
+deploy/backups/
