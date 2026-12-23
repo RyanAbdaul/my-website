@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import CourseCard from '@/components/site/CourseCard.vue'
+import BugFight from '@/components/pixel/BugFight.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
@@ -46,6 +47,8 @@ const steps = [
           <a v-else href="#how" class="s-btn">How it works</a>
         </div>
       </div>
+      <!-- Before the art, so the bugs come out from behind the big character. -->
+      <BugFight class="bug-fight" />
       <div class="art" aria-hidden="true">
         <HeroArt v-if="hero" :hero="hero" />
       </div>
@@ -129,14 +132,20 @@ const steps = [
 
 <style scoped>
 .hero { position: relative; overflow: hidden; background: var(--color-canvas) url('@/assets/pixel/sky.png') center bottom 48px / 2560px 760px repeat-x; image-rendering: pixelated; }
-.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem; min-height: min(46rem, calc(100svh - 4.5rem)); padding-bottom: 64px; }
-.copy { position: relative; z-index: 2; align-self: center; padding-block: 3rem; }
+.hero-grid { position: relative; display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem; min-height: min(46rem, calc(100svh - 4.5rem)); padding-bottom: 64px; }
+.copy { position: relative; z-index: 2; align-self: center; padding-block: 2.5rem 9.5rem; }
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0 -4px; }
 /* The boy stands behind the ground, so his picture's cut edge never shows. */
 .art { position: relative; align-self: end; justify-self: end; aspect-ratio: 1; max-width: 560px; width: 100%; }
+.bug-fight { position: absolute; left: 0; bottom: 64px; width: 720px; }
 .hero-ground { position: absolute; z-index: 1; inset: auto 0 0; height: 64px; border-bottom: 4px solid var(--color-line); }
 @media (max-width: 860px) {
-  .hero-grid { grid-template-columns: 1fr; gap: 0; min-height: 0; }
+  /* Phones: the big character fills the ground, so the fight gets a tunnel underneath it. */
+  .hero { --tunnel: 168px; background-position: center bottom calc(48px + var(--tunnel)); }
+  .hero::after { content: ''; position: absolute; inset: auto 0 0; height: var(--tunnel); background: linear-gradient(var(--color-line) 0 4px, transparent 4px), url('@/assets/pixel/edge.png') 0 100% / 64px 16px repeat-x, var(--color-well); image-rendering: pixelated; }
+  .hero-ground { bottom: var(--tunnel); }
+  .bug-fight { z-index: 1; left: -16px; bottom: 16px; width: 540px; }
+  .hero-grid { grid-template-columns: 1fr; gap: 0; min-height: 0; padding-bottom: calc(64px + var(--tunnel)); }
   .copy { padding-block: 2.5rem 1rem; }
   .art { justify-self: center; max-width: min(300px, 74vw); margin-top: 3.5rem; }
 }
