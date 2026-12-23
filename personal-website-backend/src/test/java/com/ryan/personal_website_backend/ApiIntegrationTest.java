@@ -285,7 +285,60 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.fields.email").exists());
     }
 
+    @Test
+    void ownerProfileHasCvAndLinks() throws Exception {
+        String links = """
+                {"name":"Test Admin","headline":"Engineer","linkedinUrl":"%s","githubUrl":"https://github.com/test"}""";
+        as(admin, put("/admin/profile")).content(links.formatted("https://www.linkedin.com/in/test"))
+                .andExpect(status().isOk());
+        as(admin, put("/admin/profile")).content(links.formatted("javascript:alert(1)")).andExpect(status().isBadRequest());
+
+        String first = JsonPath.read(body(uploadCv("%PDF-1.7 first")), "$.cvUrl");
+        assertThat(first).startsWith("/api/uploads/cv/").endsWith(".pdf");
+        mvc.perform(get(first.substring("/api".length()))).andExpect(status().isOk());
+
+        // Saving the text fields leaves the CV alone.
+        as(admin, put("/admin/profile")).content(links.formatted("https://www.linkedin.com/in/test"))
+                .andExpect(jsonPath("$.cvUrl").value(first))
+                .andExpect(jsonPath("$.linkedinUrl").value("https://www.linkedin.com/in/test"))
+                .andExpect(jsonPath("$.githubUrl").value("https://github.com/test"));
+
+        uploadCv("not really a pdf").andExpect(status().isBadRequest());
+
+        // An old CV must stop being reachable once it is replaced or removed.
+        String second = JsonPath.read(body(uploadCv("%PDF-1.7 second")), "$.cvUrl");
+        mvc.perform(get(first.substring("/api".length()))).andExpect(status().isNotFound());
+        as(admin, delete("/admin/profile/cv")).andExpect(jsonPath("$.cvUrl").isEmpty());
+        mvc.perform(get(second.substring("/api".length()))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void projectsHaveLiveAndCodeLinks() throws Exception {
+        String id = JsonPath.read(body(as(admin, post("/admin/projects")).content("""
+                {"title":"Shop API","repoUrl":"https://github.com/test/shop","technologies":["Java"," Spring Boot ",""]}""")), "$.id");
+        as(admin, put("/admin/projects/" + id)).content("""
+                {"title":"Shop API","projectUrl":"https://shop.example","repoUrl":"https://github.com/test/shop","technologies":["Java"," Spring Boot ",""]}""")
+                .andExpect(status().isOk());
+
+        String mine = "$[?(@.id=='" + id + "')]";
+        mvc.perform(get("/projects")).andExpect(status().isOk())
+                .andExpect(jsonPath(mine + ".projectUrl").value("https://shop.example"))
+                .andExpect(jsonPath(mine + ".repoUrl").value("https://github.com/test/shop"))
+                .andExpect(jsonPath(mine + ".technologies[*]").value(org.hamcrest.Matchers.contains("Java", "Spring Boot")));
+
+        as(admin, post("/admin/projects")).content("{\"title\":\"No links\"}").andExpect(status().isBadRequest());
+        as(admin, post("/admin/projects")).content("{\"title\":\"Bad\",\"projectUrl\":\"javascript:alert(1)\"}")
+                .andExpect(status().isBadRequest());
+        as(admin, delete("/admin/projects/" + id)).andExpect(status().isNoContent());
+    }
+
     // ------------------------------------------------------------ helpers
+
+    private ResultActions uploadCv(String content) throws Exception {
+        return mvc.perform(multipart("/admin/profile/cv")
+                .file(new MockMultipartFile("cv", "cv.pdf", "application/pdf", content.getBytes()))
+                .header("Authorization", "Bearer " + admin));
+    }
 
     private String createCourse(String title, String price) throws Exception {
         return JsonPath.read(body(as(admin, post("/admin/courses")).content(

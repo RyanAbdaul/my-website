@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PixelSprite from '@/components/pixel/PixelSprite.vue'
+import { EMAIL, WHATSAPP } from '@/lib/contact'
 import { LOGO } from '@/lib/sprites'
 </script>
 
@@ -25,8 +26,8 @@ import { LOGO } from '@/lib/sprites'
       </nav>
       <div>
         <p class="col-title">Contact</p>
-        <a href="mailto:ryanabdaul@gmail.com">ryanabdaul@gmail.com</a>
-        <a href="https://wa.me/201040828330" target="_blank" rel="noopener">WhatsApp +20 104 082 8330</a>
+        <a :href="`mailto:${EMAIL}`">{{ EMAIL }}</a>
+        <a :href="WHATSAPP.url" target="_blank" rel="noopener">WhatsApp {{ WHATSAPP.label }}</a>
       </div>
     </div>
     <div class="s-container bottom s-small s-muted">

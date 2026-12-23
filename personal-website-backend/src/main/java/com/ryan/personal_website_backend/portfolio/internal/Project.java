@@ -17,6 +17,9 @@ public class Project {
     @Column(nullable = false) private String title;
     @Column(columnDefinition = "TEXT") private String description;
     @Column(name = "image_path") private String imagePath;
-    @Column(name = "project_url", nullable = false) private String projectUrl;
+    /** The live site. A project has this, {@link #repoUrl}, or both. */
+    @Column(name = "project_url") private String projectUrl;
+    @Column(name = "repo_url") private String repoUrl;
+    @Column(nullable = false, columnDefinition = "TEXT[]") private String[] technologies = {};
     @Column(name = "display_order", nullable = false) private Integer displayOrder;
 }

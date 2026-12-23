@@ -1,7 +1,9 @@
 package com.ryan.personal_website_backend.identity.internal;
 
+import com.ryan.personal_website_backend.shared.WebLink;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
@@ -31,8 +33,13 @@ record ChangePasswordRequest(
 ) {
 }
 
-record OwnerProfileResponse(UUID id, String name, String headline, String biography, String photoUrl) {
+record OwnerProfileResponse(UUID id, String name, String headline, String biography, String photoUrl,
+                            String cvUrl, String linkedinUrl, String githubUrl) {
 }
 
-record UpdateOwnerProfileRequest(@NotBlank String name, String headline, String biography, String photoUrl) {
+/** The CV is not here: it changes only through its own upload and delete endpoints. */
+record UpdateOwnerProfileRequest(
+        @NotBlank String name, String headline, String biography, String photoUrl,
+        @Pattern(regexp = WebLink.PATTERN, message = WebLink.MESSAGE) String linkedinUrl,
+        @Pattern(regexp = WebLink.PATTERN, message = WebLink.MESSAGE) String githubUrl) {
 }

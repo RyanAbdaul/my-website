@@ -31,7 +31,7 @@ function open(kind: Kind, item?: Project | WorkExperience | Certificate) {
   const v = (item ?? {}) as Record<string, unknown>
   const str = (key: string) => (v[key] == null ? '' : String(v[key]))
   const forms: Record<Kind, Record<string, string>> = {
-    projects: { title: str('title'), description: str('description'), projectUrl: str('projectUrl'), imagePath: str('imagePath'), displayOrder: str('displayOrder') || '0' },
+    projects: { title: str('title'), description: str('description'), projectUrl: str('projectUrl'), repoUrl: str('repoUrl'), technologies: Array.isArray(v.technologies) ? (v.technologies as string[]).join(', ') : '', imagePath: str('imagePath'), displayOrder: str('displayOrder') || '0' },
     'work-experiences': {
       company: str('company'), role: str('role'), startDate: str('startDate'), endDate: str('endDate'), summary: str('summary'),
       highlights: Array.isArray(v.highlights) ? (v.highlights as string[]).join('\n') : '', displayOrder: str('displayOrder') || '0',
@@ -44,7 +44,7 @@ function open(kind: Kind, item?: Project | WorkExperience | Certificate) {
 function body(kind: Kind, f: Record<string, string>) {
   const blank = (value: string | undefined) => (value?.trim() ? value.trim() : null)
   const order = Number(f.displayOrder) || 0
-  if (kind === 'projects') return { title: f.title, description: blank(f.description), projectUrl: f.projectUrl, imagePath: blank(f.imagePath), displayOrder: order }
+  if (kind === 'projects') return { title: f.title, description: blank(f.description), projectUrl: blank(f.projectUrl), repoUrl: blank(f.repoUrl), technologies: (f.technologies ?? '').split(',').map((name) => name.trim()).filter(Boolean), imagePath: blank(f.imagePath), displayOrder: order }
   if (kind === 'certificates') return { title: f.title, issuer: blank(f.issuer), issuedDate: blank(f.issuedDate), imagePath: f.imagePath, displayOrder: order }
   return {
     company: f.company, role: f.role, startDate: f.startDate, endDate: blank(f.endDate), summary: f.summary,
@@ -57,6 +57,7 @@ async function save() {
   if (!item) return
   const missingImage = fields[item.kind].find((field) => field.type === 'image' && field.required && !item.form[field.key])
   if (missingImage) return void toast(`Please upload the ${missingImage.label.toLowerCase()}.`, 'error')
+  if (item.kind === 'projects' && !item.form.projectUrl?.trim() && !item.form.repoUrl?.trim()) return void toast('Add a live link, a code link, or both.', 'error')
   const path = item.id ? `/admin/${item.kind}/${item.id}` : `/admin/${item.kind}`
   const ok = await run(() => api(path, { method: item.id ? 'PUT' : 'POST', body: JSON.stringify(body(item.kind, item.form)) }).then(() => true), `${labels[item.kind]} saved.`)
   if (ok) {
@@ -70,13 +71,15 @@ async function remove(kind: Kind, id: string, name: string) {
   await load()
 }
 
-const fields: Record<Kind, { key: string; label: string; type?: string; required?: boolean; area?: boolean; hint?: string }[]> = {
+const fields: Record<Kind, { key: string; label: string; type?: string; required?: boolean; area?: boolean; hint?: string; placeholder?: string }[]> = {
   projects: [
     { key: 'title', label: 'Title', required: true },
-    { key: 'projectUrl', label: 'Link', type: 'url', required: true },
-    { key: 'description', label: 'Description', area: true },
+    { key: 'projectUrl', label: 'Live site link', type: 'url', placeholder: 'https://…', hint: 'Where people can try it. Leave empty if it isn’t online.' },
+    { key: 'repoUrl', label: 'Code link', type: 'url', placeholder: 'https://github.com/…', hint: 'The repository. You need at least one of the two links.' },
+    { key: 'description', label: 'Description', area: true, hint: 'What it does and what you built, in one or two sentences.' },
+    { key: 'technologies', label: 'Technologies', placeholder: 'Java, Spring Boot, PostgreSQL', hint: 'Separate them with commas.' },
     { key: 'imagePath', label: 'Image', type: 'image' },
-    { key: 'displayOrder', label: 'Order (lower shows first)', type: 'number' },
+    { key: 'displayOrder', label: 'Order (lower shows first)', type: 'number', hint: 'The first project gets the big spot on the About page.' },
   ],
   'work-experiences': [
     { key: 'company', label: 'Company', required: true },
@@ -113,7 +116,7 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
       <template v-if="tab === 'projects'">
         <div v-if="!projects.length" class="a-empty"><b>No projects</b></div>
         <div v-for="item in projects" :key="item.id" class="line">
-          <div><b>{{ item.title }}</b><div class="a-small a-muted">{{ item.projectUrl }}</div></div>
+          <div><b>{{ item.title }}</b><div class="a-small a-muted">{{ [item.projectUrl, item.repoUrl].filter(Boolean).join(' · ') }}</div></div>
           <button class="a-btn a-btn-ghost a-btn-sm" @click="open('projects', item)">Edit</button>
           <button class="a-btn a-btn-ghost a-btn-sm" @click="remove('projects', item.id, item.title)">Delete</button>
         </div>
@@ -143,7 +146,7 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
           <template v-else>
           <label class="a-label" :for="`pf-${field.key}`">{{ field.label }}</label>
           <textarea v-if="field.area" :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-textarea" :required="field.required" />
-          <input v-else :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-input" :type="field.type ?? 'text'" :required="field.required" />
+          <input v-else :id="`pf-${field.key}`" v-model="editing.form[field.key]" class="a-input" :type="field.type ?? 'text'" :placeholder="field.placeholder" :required="field.required" />
           </template>
           <p v-if="field.hint" class="a-hint">{{ field.hint }}</p>
         </div>
@@ -159,5 +162,6 @@ const fields: Record<Kind, { key: string; label: string; type?: string; required
 <style scoped>
 .line { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--a-border); }
 .line > :first-child { flex: 1; min-width: 0; }
+.line > :first-child .a-small { overflow-wrap: anywhere; }
 .line:last-child { border-bottom: 0; }
 </style>

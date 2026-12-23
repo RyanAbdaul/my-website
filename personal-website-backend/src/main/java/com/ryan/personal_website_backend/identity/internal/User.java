@@ -73,6 +73,15 @@ public class User implements UserDetails {
     @Column(name = "photo_url", columnDefinition = "TEXT")
     private String photoUrl;
 
+    @Column(name = "cv_url", columnDefinition = "TEXT")
+    private String cvUrl;
+
+    @Column(name = "linkedin_url", columnDefinition = "TEXT")
+    private String linkedinUrl;
+
+    @Column(name = "github_url", columnDefinition = "TEXT")
+    private String githubUrl;
+
     User(String email, String encodedPassword, Role role) {
         this.email = email;
         this.password = encodedPassword;

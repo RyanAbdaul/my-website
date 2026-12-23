@@ -143,7 +143,7 @@ export type Tag = { id: string; name: string }
 export type LinkedInConnection = { configured: boolean; connected: boolean; personUrn: string | null; expiresAt: string | null }
 export type LinkedInPublication = { articleId: string; status: string; linkedInPostUrn: string | null; failureMessage: string | null; publishedAt: string | null }
 
-export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string; displayOrder: number }
+export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[]; displayOrder: number }
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string; displayOrder: number }
 export type WorkExperience = {
   id: string
@@ -155,7 +155,7 @@ export type WorkExperience = {
   highlights: string[]
   displayOrder?: number
 }
-export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null }
+export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
 
 export type ResourceItem = { id: string; title: string; url: string | null; fileName: string | null; fileSize: number | null; downloadUrl: string | null }
 export type AdminAssignment = {

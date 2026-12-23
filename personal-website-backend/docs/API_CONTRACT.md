@@ -47,7 +47,7 @@ Public registration creates only student accounts. Admin accounts are provisione
 
 The public about profile belongs to Ryan alone. It is not a member resource.
 
-`AdminProfile`: `{ "id", "name", "headline", "biography", "photoUrl" }`
+`AdminProfile`: `{ "id", "name", "headline", "biography", "photoUrl", "cvUrl", "linkedinUrl", "githubUrl" }`
 
 | Method | Path | Access | Request | Response |
 | --- | --- | --- | --- | --- |
@@ -55,9 +55,11 @@ The public about profile belongs to Ryan alone. It is not a member resource.
 | `GET` | `/admin/profile` | `ADMIN` | — | `200 AdminProfile` |
 | `PUT` | `/admin/profile` | `ADMIN` | `UpdateAdminProfile` | `200 AdminProfile` |
 | `POST` | `/admin/profile/photo` | `ADMIN` | Multipart field `photo` | `200 AdminProfile` |
+| `POST` | `/admin/profile/cv` | `ADMIN` | Multipart field `cv` (PDF, up to 10 MB; replaces the old file) | `200 AdminProfile` |
+| `DELETE` | `/admin/profile/cv` | `ADMIN` | — | `200 AdminProfile` |
 
 ```json
-{ "name": "Ryan Abdulaziz", "headline": "optional", "biography": "optional", "photoUrl": "optional" }
+{ "name": "Ryan Abdulaziz", "headline": "optional", "biography": "optional", "photoUrl": "optional", "linkedinUrl": "optional", "githubUrl": "optional" }
 ```
 
 Photo uploads accept JPG, PNG, or WebP files up to 5 MB. The returned `photoUrl` is publicly readable below `/uploads/admin-profile/`.
@@ -199,8 +201,8 @@ Pass multiple article-tag filters as repeated query parameters, for example `?ta
 | `GET` | `/admin/about` | `ADMIN` | — | `200` empty body |
 
 ```json
-// ProjectRequest and Project
-{ "title": "required", "description": "optional", "imagePath": "optional", "projectUrl": "required", "displayOrder": 1 }
+// ProjectRequest and Project. At least one of projectUrl (live site) and repoUrl (code) is required.
+{ "title": "required", "description": "optional", "imagePath": "optional", "projectUrl": "https://...", "repoUrl": "https://...", "technologies": ["Java"], "displayOrder": 1 }
 
 // WorkExperienceRequest; response additionally includes id
 { "company": "required", "role": "required", "startDate": "YYYY-MM-DD", "endDate": null, "summary": "required", "highlights": ["..."], "displayOrder": 1 }

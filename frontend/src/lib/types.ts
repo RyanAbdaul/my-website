@@ -76,8 +76,8 @@ export type PaymentMethodInfo = {
 export type PaymentOptions = { currency: string; reviewTime: string; methods: PaymentMethodInfo[] }
 export type Article = { id: string; title: string; content: string; createTime: string; tags: string[] }
 export type Tag = { id: string; name: string }
-export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null }
-export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string }
+export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
+export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[] }
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string }
 export type WorkExperience = { id: string; company: string; role: string; startDate: string; endDate: string | null; summary: string; highlights: string[] }
 

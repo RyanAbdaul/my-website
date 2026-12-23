@@ -8,8 +8,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 
@@ -62,7 +64,41 @@ public class FileStorage {
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to save the uploaded file.", exception);
         }
-        return visibility == Visibility.PUBLIC ? "/api/uploads/" + key : key;
+        return visibility == Visibility.PUBLIC ? PUBLIC_URL + key : key;
+    }
+
+    private static final String PUBLIC_URL = "/api/uploads/";
+    private static final long MAX_PDF_BYTES = 10 * 1024 * 1024;
+    private static final byte[] PDF_SIGNATURE = {'%', 'P', 'D', 'F', '-'};
+
+    /** Stores a PDF anyone may open and returns its URL. The content is checked, not just the file name. */
+    public String storePublicPdf(MultipartFile file, String folder) {
+        if (file == null || file.isEmpty()) throw new BadRequestException("Please choose a PDF file.");
+        if (file.getSize() > MAX_PDF_BYTES) throw new BadRequestException("The PDF must be 10 MB or smaller.");
+        String key = folder + "/" + UUID.randomUUID() + ".pdf";
+        Path target = resolveInside(publicRoot, key);
+        try {
+            try (InputStream content = file.getInputStream()) {
+                if (!Arrays.equals(content.readNBytes(PDF_SIGNATURE.length), PDF_SIGNATURE)) {
+                    throw new BadRequestException("This file isn't a PDF.");
+                }
+            }
+            Files.createDirectories(target.getParent());
+            file.transferTo(target);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Unable to save the uploaded file.", exception);
+        }
+        return PUBLIC_URL + key;
+    }
+
+    /** Deletes a file previously stored as public, given its URL. Other URLs and null are ignored. */
+    public void deletePublic(String url) {
+        if (url == null || !url.startsWith(PUBLIC_URL)) return;
+        try {
+            Files.deleteIfExists(resolveInside(publicRoot, url.substring(PUBLIC_URL.length())));
+        } catch (IOException ignored) {
+            // Best effort, as for private files.
+        }
     }
 
     private static final long MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
