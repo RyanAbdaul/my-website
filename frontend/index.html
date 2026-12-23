@@ -12,6 +12,35 @@
     <meta property="og:description" content="Beginner-friendly, project-first programming courses." />
     <meta property="og:type" content="website" />
     <!-- share:end -->
+    <script>
+      // Right after an update, a page can ask for a file of the previous version that is gone. Loading the page again
+      // gets the new version. It tries a few times, further apart each time, because the switch takes some minutes.
+      ;(function () {
+        var KEY = 'update-reloads', MAX = 4, WITHIN = 3 * 60 * 1000
+        /** Opens `path` (or this page) again. Returns false when it has tried often enough, or there is no internet. */
+        window.reloadForUpdate = function (path) {
+          try {
+            var now = Date.now()
+            var recent = JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(function (time) { return now - time < WITHIN })
+            if (recent.length >= MAX || navigator.onLine === false) return false
+            sessionStorage.setItem(KEY, JSON.stringify(recent.concat(now)))
+            setTimeout(function () { path ? location.assign(path) : location.reload() }, 400 * Math.pow(3, recent.length))
+            return true
+          } catch (blocked) {
+            return false // Without storage the tries can't be counted, so don't risk a loop.
+          }
+        }
+        // The app's own files, before it has started. Errors of scripts and styles don't bubble, hence the capture.
+        window.addEventListener('error', function (event) {
+          var file = event.target
+          if (!file || !/^(SCRIPT|LINK)$/.test(file.tagName || '') || !/\/assets\//.test(file.src || file.href || '')) return
+          var app = document.getElementById('app')
+          if ((app && app.childElementCount) || window.reloadForUpdate() || !app) return
+          app.innerHTML = '<div style="padding:4rem 1.5rem;text-align:center;font:1.1rem/1.8 system-ui,sans-serif;color:#fff;background:#1c0f3a;min-height:100vh;box-sizing:border-box">' +
+            '<p>The page could not be loaded. Please refresh it in a minute.</p><p dir="rtl">لم نتمكن من تحميل الصفحة. حدّثها بعد دقيقة من فضلك.</p></div>'
+        }, true)
+      })()
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Fonts load in parallel with the app instead of blocking it from inside the CSS. -->

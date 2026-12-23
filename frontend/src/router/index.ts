@@ -80,6 +80,13 @@ router.beforeEach((to) => {
   }
 })
 
+// The file of the next page is gone after an update (or didn't arrive): open that page fresh, in the new version.
+let missingFile: unknown
+window.addEventListener('vite:preloadError', (event) => (missingFile = event.payload))
+router.onError((error, to) => {
+  if (error === missingFile) window.reloadForUpdate?.(to.fullPath)
+})
+
 router.afterEach((to, from) => {
   // Query-only changes (e.g. switching lessons) keep the page's own title.
   if (to.path === from.path) return
