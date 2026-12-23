@@ -54,8 +54,8 @@ function onDrop(event: DragEvent) {
 <style scoped>
 .upload { display: grid; gap: 6px; justify-items: start; }
 .upload .a-label { margin: 0; }
-.box { position: relative; width: 100%; max-width: 360px; display: grid; place-items: center; overflow: hidden; cursor: pointer; border-radius: 12px; border: 1.5px dashed var(--a-border-strong); background: var(--a-bg); text-align: center; transition: border-color .15s, background .15s; }
-.box.round { max-width: 140px; border-radius: 50%; }
+.box { position: relative; width: 100%; max-width: 360px; display: grid; place-items: center; overflow: hidden; cursor: var(--cursor-pointer); border: 1.5px dashed var(--a-border-strong); background: var(--a-bg); text-align: center; transition: border-color .15s, background .15s; }
+.box.round { max-width: 140px; }
 .box:hover, .box.over { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-primary) 8%, var(--a-bg)); }
 .box:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .box.filled { border-style: solid; }
@@ -63,7 +63,7 @@ function onDrop(event: DragEvent) {
 .box.round img { object-fit: cover; }
 .state { position: relative; display: grid; gap: 4px; padding: 10px; color: var(--a-muted); font-size: 13px; }
 .state b { color: var(--color-ink); }
-.busy .state { background: rgb(0 0 0 / 60%); border-radius: 8px; color: var(--color-ink); }
+.busy .state { background: rgb(0 0 0 / 60%); color: var(--color-ink); }
 .hover { position: absolute; inset: auto 0 0; padding: 6px; font-size: 12px; background: rgb(0 0 0 / 65%); opacity: 0; transition: opacity .15s; }
 .box:hover .hover { opacity: 1; }
 .hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; }

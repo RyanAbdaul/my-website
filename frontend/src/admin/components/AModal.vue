@@ -27,10 +27,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </template>
 
 <style scoped>
-.a-overlay { position: fixed; inset: 0; z-index: 60; min-height: 0; background: rgb(0 0 0 / 65%); display: grid; place-items: center; padding: 16px; backdrop-filter: blur(2px); }
-.a-dialog { max-width: 100%; max-height: calc(100svh - 32px); display: flex; flex-direction: column; box-shadow: 0 24px 80px rgb(0 0 0 / 60%); }
+.a-overlay { position: fixed; inset: 0; z-index: 60; min-height: 0; background: rgb(10 4 24 / 82%); display: grid; place-items: center; padding: 16px; }
+.a-dialog { max-width: 100%; max-height: calc(100svh - 32px); display: flex; flex-direction: column; }
 .a-dialog-body { padding: 18px; overflow: auto; }
 .a-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--a-border); }
 .side { place-items: stretch end; padding: 0; }
-.side .a-dialog { height: 100svh; max-height: 100svh; border-radius: 0; border-width: 0 0 0 1px; }
+.side .a-dialog { height: 100svh; max-height: 100svh; border-width: 0 0 0 3px; }
 </style>

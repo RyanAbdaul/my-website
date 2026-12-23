@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CourseCover from '@/components/pixel/CourseCover.vue'
 import { api } from '@/lib/api'
 import AModal from '../components/AModal.vue'
 import CourseForm from '../components/CourseForm.vue'
@@ -51,7 +52,8 @@ const statusClass = (status: AdminCourse['status']) =>
     <div v-else-if="!courses.length" class="a-card a-empty"><b>No courses yet</b>Create your first course to start adding videos.</div>
     <div v-else class="grid">
       <RouterLink v-for="course in visible" :key="course.id" :to="`/admin/courses/${course.id}`" class="a-card course">
-        <div class="cover" :style="course.thumbnailLink ? { backgroundImage: `url(${course.thumbnailLink})` } : {}">
+        <div class="cover-box">
+          <CourseCover :title="course.title" :image="course.thumbnailLink" />
           <span class="a-badge" :class="statusClass(course.status)">{{ courseStatusLabel[course.status] }}</span>
         </div>
         <div class="a-card-pad">
@@ -66,7 +68,7 @@ const statusClass = (status: AdminCourse['status']) =>
       </RouterLink>
     </div>
 
-    <AModal v-if="creating" title="New course" width="600px" @close="creating = false">
+    <AModal v-if="creating" title="New course" width="680px" @close="creating = false">
       <CourseForm submit-label="Create and add content" :busy="busy" @submit="create" />
     </AModal>
   </div>
@@ -76,7 +78,7 @@ const statusClass = (status: AdminCourse['status']) =>
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .course { overflow: hidden; transition: border-color .15s, transform .15s; }
 .course:hover { border-color: var(--color-accent); transform: translateY(-2px); }
-.cover { height: 120px; background: linear-gradient(135deg, var(--color-tertiary), var(--color-secondary)); background-size: cover; background-position: center; padding: 10px; display: flex; justify-content: flex-end; align-items: flex-start; }
-.cover .a-badge { background: rgb(0 0 0 / 70%); }
+.cover-box { position: relative; border-bottom: 2px solid #000; }
+.cover-box .a-badge { position: absolute; top: 10px; right: 10px; background: rgb(0 0 0 / 80%); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--a-muted); font-size: 13px; }
 </style>

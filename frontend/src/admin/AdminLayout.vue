@@ -138,19 +138,19 @@ onBeforeUnmount(stopNotifications)
 .center { min-height: 100svh; display: grid; place-items: center; padding: 16px; }
 .login { width: min(400px, 100%); padding: 28px; }
 .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100svh; }
-.sidebar { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px; border-right: 1px solid var(--a-border); background: #05030a; }
-.brand { font-weight: 800; font-size: 15px; padding: 4px 10px; }
+.sidebar { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px; border-right: 3px solid var(--color-line); background: var(--color-well); }
+.brand { font-family: var(--font-pixel); font-weight: 600; font-size: 24px; line-height: 1; padding: 4px 10px; }
 .brand span { margin-left: 6px; color: var(--color-accent); font-weight: 700; }
 nav { display: grid; gap: 2px; }
-.nav-item { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 9px; color: var(--a-muted); font-weight: 550; }
+.nav-item { display: flex; align-items: center; gap: 11px; padding: 9px 10px; color: var(--a-muted); font-weight: 550; }
 .nav-item:hover { color: var(--color-ink); background: var(--a-raised); }
-.nav-item.active { color: var(--color-ink); background: color-mix(in srgb, var(--color-primary) 18%, transparent); }
-.nav-item.active svg { color: var(--color-accent); }
+.nav-item.active { color: var(--color-ink); background: var(--a-raised); box-shadow: inset 4px 0 0 var(--color-gold); }
+.nav-item.active svg { color: var(--color-gold); }
 .nav-item .a-count { margin-left: auto; }
 .sidebar-foot { margin-top: auto; display: grid; gap: 6px; }
 .who { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
 .main { min-width: 0; }
-.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px clamp(16px, 3vw, 40px); border-bottom: 1px solid var(--a-border); background: color-mix(in srgb, var(--a-bg) 88%, transparent); backdrop-filter: blur(8px); }
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px clamp(16px, 3vw, 40px); border-bottom: 3px solid var(--color-line); background: var(--a-bg); }
 .menu-btn { display: none; }
 .scrim { display: none; }
 @media (max-width: 900px) {

@@ -1,72 +1,71 @@
 @import 'tailwindcss';
 
+/* Handjet's zero has a dot in it and reads as an 8, which is no good in a price. This one-glyph font
+   (Handjet's own capital O, SIL Open Font License) replaces just that digit. */
+@font-face {
+  font-family: 'Plain Zero';
+  src: url('./pixel/zero.woff') format('woff');
+  unicode-range: U+30;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
-  --font-serif: 'Cairo', system-ui, Arial, sans-serif;
+  /* Pixel type for headings and controls; a plain reading face for everything longer. Both cover Arabic. */
+  --font-pixel: 'Plain Zero', 'Handjet', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --font-code: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 
-  /* Brand palette (BashMobarmeg Academy logo) */
-  --color-primary: #8328e6; /* vivid purple */
-  --color-secondary: #481c75; /* deep purple — fills/borders/gradients only, never text */
-  --color-accent: #a855f7; /* lighter purple — hovers/highlights/glows/text emphasis */
-  --color-tertiary: #2a1244; /* deepest purple — gradient depth */
+  /* Brand purple on a violet night. The canvas is never black: black is the outline colour. */
+  --color-primary: #8328e6;
+  --color-primary-light: #9a45f5; /* hover fill */
+  --color-primary-dark: #5a1aa8; /* bottom edge of raised controls */
+  --color-secondary: #5a2cb0;
+  --color-accent: #c9a6ff; /* links and highlighted text */
+  --color-tertiary: #42228a;
+  --color-gold: #ffc540; /* sword hilt: progress, prices, focus */
+  --color-steel: #4db5ff; /* sword blade: information */
+  --color-ok: #6fe09c;
+  --color-danger: #ff9c9c;
 
-  /* Surfaces & neutrals */
-  --color-canvas: #000000; /* pure black */
-  --color-ink: #ffffff; /* primary text */
-  --color-muted-ink: #b8a9cc; /* muted lavender-gray text */
-  --color-surface: #0d0715; /* near-black purple card */
-  --color-surface-raised: #150b22; /* raised card / hover surface */
+  --color-canvas: #1c0f3a;
+  --color-well: #130929; /* sunken: inputs, tracks */
+  --color-surface: #2b1759;
+  --color-surface-raised: #3a2176;
+  --color-ink: #ffffff;
+  --color-muted-ink: #c5b8e2;
+  --color-line: #000000;
+}
+
+:root {
+  --px: 4px; /* one art pixel in the interface */
+  --cursor-default: image-set(url('./pixel/cursor.png') 1x, url('./pixel/cursor@2x.png') 2x) 1 1, auto;
+  --cursor-pointer: image-set(url('./pixel/pointer.png') 1x, url('./pixel/pointer@2x.png') 2x) 9 1, pointer;
+}
+
+/* Four offset shadows draw an outline with notched pixel corners. Declared on every element, not on :root,
+   so each one can pick its own --px and --line-color. */
+*, ::before, ::after {
+  --outline: 0 calc(var(--px) * -1) 0 var(--line-color, #000), 0 var(--px) 0 var(--line-color, #000),
+    calc(var(--px) * -1) 0 0 var(--line-color, #000), var(--px) 0 0 var(--line-color, #000);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    cursor: var(--cursor-default);
+    scrollbar-color: var(--color-primary) var(--color-well);
   }
   body {
     @apply m-0 min-w-80 bg-canvas text-ink antialiased;
-    background-image:
-      radial-gradient(
-        circle at 12% 0%,
-        color-mix(in srgb, var(--color-primary) 18%, transparent),
-        transparent 29rem
-      ),
-      radial-gradient(
-        circle at 88% 18%,
-        color-mix(in srgb, var(--color-accent) 12%, transparent),
-        transparent 32rem
-      );
     font-family: var(--font-sans);
   }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: 'Cairo', Arial, sans-serif;
-  }
-  button,
-  input,
-  textarea,
-  select {
-    font: inherit;
-  }
-  ::selection { background: color-mix(in srgb, var(--color-accent) 40%, transparent); color: var(--color-ink); }
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
-}
-
-/* Surfaces use a near-black purple derived from the brand palette. */
-.bg-white {
-  background-color: var(--color-surface) !important;
+  h1, h2, h3, h4, h5, h6 { font-family: var(--font-pixel); }
+  button, input, textarea, select { font: inherit; }
+  a, button, summary, select, [role='button'] { cursor: var(--cursor-pointer); }
+  ::selection { background: var(--color-gold); color: #000; }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
-
-/* Custom cursor (public site, mouse users): hide the native cursor while the glow is active,
-   but keep the text caret on text fields. */
-html.custom-cursor,
-html.custom-cursor * { cursor: none !important; }
-html.custom-cursor input,
-html.custom-cursor textarea { cursor: text !important; }

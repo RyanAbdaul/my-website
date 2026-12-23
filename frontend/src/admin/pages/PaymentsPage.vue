@@ -19,6 +19,7 @@ const tabs: { id: Filter; label: string }[] = [
 ]
 const rejectReasons = [
   "The amount doesn't match the course price.",
+  "The screenshot doesn't show the date and the amount.",
   'The receipt screenshot is unclear or incomplete.',
   "We couldn't find this transfer on our side.",
 ]
@@ -181,6 +182,7 @@ function senderLabel(payment: AdminPayment) {
         <div>
           <p class="a-label">Receipt screenshot</p>
           <AuthImage :src="selected.receiptUrl" alt="Payment receipt" />
+          <p v-if="selected.status === 'PENDING'" class="a-hint">Check that it shows <b>{{ money(selected.amount, selected.currency) }}</b> and a date close to {{ formatDateTime(selected.createdAt) }}.</p>
         </div>
         <div class="a-stack">
           <div class="a-row">
@@ -258,5 +260,5 @@ function senderLabel(payment: AdminPayment) {
 @media (max-width: 860px) { .review { grid-template-columns: 1fr; } }
 .amount { font-size: 2rem; font-weight: 750; letter-spacing: -0.02em; }
 .big { width: 100%; padding: 12px; font-size: 15px; }
-.callout { padding: 12px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--a-warn) 40%, transparent); background: color-mix(in srgb, var(--a-warn) 8%, transparent); line-height: 1.5; }
+.callout { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--a-warn) 40%, transparent); background: color-mix(in srgb, var(--a-warn) 8%, transparent); line-height: 1.5; }
 </style>

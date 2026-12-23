@@ -14,14 +14,14 @@ const embed = computed(() => embedUrl(props.link))
     <div v-else class="fallback">
       <p v-if="link">This video opens on its own site.</p>
       <p v-else>This video isn't available yet.</p>
-      <a v-if="link" :href="link" target="_blank" rel="noopener" class="s-btn s-btn-primary">Open video ↗</a>
+      <a v-if="link" :href="link" target="_blank" rel="noopener" class="s-btn s-btn-primary">Open video</a>
     </div>
   </div>
 </template>
 
 <style scoped>
-.frame { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 1rem; overflow: hidden; background: #000; border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.frame { position: relative; aspect-ratio: 16 / 9; width: 100%; background: #000; box-shadow: var(--outline); --line-color: var(--color-secondary); }
 iframe, video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; color: var(--color-muted-ink); text-align: center; padding: 1rem; }
+.fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; color: var(--color-muted-ink); text-align: center; padding: 1rem; --line-color: #000; }
 .fallback p { margin: 0; }
 </style>

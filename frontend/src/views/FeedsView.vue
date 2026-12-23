@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import PixelIcon from '@/components/pixel/PixelIcon.vue'
+import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
@@ -343,6 +345,7 @@ onBeforeUnmount(() => {
       <div v-if="shorts === null" class="card card-state"><div class="frame s-skeleton" /></div>
       <div v-else-if="!shorts.length" class="card card-state">
         <div class="s-card s-empty empty">
+          <PixelMascot />
           <b>No shorts here yet</b>
           <template v-if="selected.length">Try another tag. <button class="s-btn s-btn-sm" style="margin-top: 1rem" @click="clearTags">Show all</button></template>
           <template v-else>Check back soon.</template>
@@ -356,12 +359,12 @@ onBeforeUnmount(() => {
         :aria-label="short.title"
       >
         <div class="info">
-          <h2 class="title">{{ short.title }}</h2>
+          <h2 class="title" dir="auto">{{ short.title }}</h2>
           <div v-if="short.tags.length" class="chips">
             <button v-for="tag in short.tags" :key="tag" class="tag" @click="!selected.includes(tag) && toggle(tag)">#{{ tag }}</button>
           </div>
           <RouterLink v-if="short.course" :to="`/courses/${short.course.id}`" class="s-btn s-btn-sm s-btn-primary course">
-            Watch the full course →
+            Watch the full course
             <span class="s-sr-only">: {{ short.course.title }}</span>
           </RouterLink>
         </div>
@@ -376,20 +379,20 @@ onBeforeUnmount(() => {
             allowfullscreen
           />
           <img v-else :src="thumb(short.youtubeId)" :alt="''" :loading="Math.abs(index - active) <= 1 ? 'eager' : 'lazy'" decoding="async" />
-          <button v-if="index === active && !canPlaySound && !userMuted" class="tap-sound" @click="markInteracted">🔇 Tap for sound</button>
+          <button v-if="index === active && !canPlaySound && !userMuted" class="tap-sound" @click="markInteracted"><PixelIcon name="mute" />Tap for sound</button>
         </div>
 
         <div class="actions">
           <button class="action" :aria-label="`Comments (${short.commentCount})`" @click="active === index ? openComments() : scrollToIndex(index)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" /></svg>
+            <PixelIcon name="chat" />
             <span>{{ short.commentCount }}</span>
           </button>
           <button class="action" :aria-label="muted ? 'Turn sound on' : 'Mute'" :aria-pressed="!muted" @click="toggleSound">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" /><path v-if="muted" d="M16 9l5 6M21 9l-5 6" /><path v-else d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
+            <PixelIcon :name="muted ? 'mute' : 'sound'" />
             <span>{{ muted ? 'Sound off' : 'Sound on' }}</span>
           </button>
           <button class="action" aria-label="Share" @click="share(short)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" /></svg>
+            <PixelIcon name="share" />
             <span>{{ copiedId === short.id ? 'Copied!' : 'Share' }}</span>
           </button>
           <span class="s-small s-muted date">{{ formatDate(short.publishedAt) }}</span>
@@ -401,10 +404,10 @@ onBeforeUnmount(() => {
 
     <div class="nav-buttons" aria-hidden="false">
       <button class="action" aria-label="Previous short" :disabled="active === 0" @click="step(-1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+        <PixelIcon name="up" />
       </button>
       <button class="action" aria-label="Next short" :disabled="!shorts || active >= shorts.length - 1" @click="step(1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <PixelIcon name="down" />
       </button>
     </div>
 
@@ -413,7 +416,7 @@ onBeforeUnmount(() => {
         <header class="drawer-head">
           <h2 class="s-h3">Comments <span class="s-muted s-small">({{ current.commentCount }})</span></h2>
           <button class="action close" aria-label="Close comments" @click="commentsOpen = false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            <PixelIcon name="close" />
           </button>
         </header>
         <div class="drawer-body">
@@ -442,34 +445,33 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.feeds { position: relative; display: flex; flex-direction: column; height: calc(100svh - 4.25rem - 1px); }
-.tagbar { display: flex; gap: .45rem; overflow-x: auto; padding: .7rem 1.25rem; scrollbar-width: none; flex: none; justify-content: safe center; }
+.feeds { position: relative; display: flex; flex-direction: column; height: calc(100svh - 4.5rem); }
+.tagbar { display: flex; gap: .3rem; overflow-x: auto; padding: .7rem 1.25rem; scrollbar-width: none; flex: none; justify-content: safe center; }
 .tagbar::-webkit-scrollbar { display: none; }
-.tagbar .s-chip { flex: none; cursor: pointer; }
+.tagbar .s-chip { flex: none; }
 
 .scroller { flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; outline: none; }
 .scroller::-webkit-scrollbar { display: none; }
-.card { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .5rem 1rem 1rem; }
-
-.frame { position: relative; height: 100%; max-height: 52rem; aspect-ratio: 9 / 16; max-width: 100%; border-radius: 1.25rem; overflow: hidden; background: #0b0613; border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); box-shadow: 0 30px 80px -40px var(--color-primary); }
-.frame iframe, .frame img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
 /* Desktop: the caption sits beside the video so it never covers YouTube's own controls. */
-.card { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; }
-.info { justify-self: end; align-self: end; width: min(17rem, 100%); padding-bottom: 1rem; display: grid; gap: .6rem; }
-.title { margin: 0; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.25; }
-.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
-.tag { border: 0; background: color-mix(in srgb, var(--color-primary) 16%, transparent); color: var(--color-accent); font: inherit; font-size: .8rem; font-weight: 650; padding: .2rem .55rem; border-radius: 999px; cursor: pointer; }
-.tag:hover { color: #fff; }
-.course { justify-self: start; }
-.frame { align-self: center; }
+.card { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; justify-content: center; gap: 1.5rem; padding: .75rem 1rem 1.25rem; }
 
-.actions { display: flex; flex-direction: column; align-items: center; gap: 1rem; justify-self: start; align-self: end; padding-bottom: 1rem; }
-.tap-sound { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); z-index: 2; padding: .55rem 1rem; border-radius: 999px; border: 0; background: rgb(0 0 0 / 72%); color: #fff; font: inherit; font-weight: 650; font-size: .9rem; cursor: pointer; backdrop-filter: blur(6px); }
-.action { display: grid; justify-items: center; gap: .25rem; border: 0; background: none; color: var(--color-ink); font: inherit; font-size: .75rem; font-weight: 650; cursor: pointer; }
-.action svg { width: 2.9rem; height: 2.9rem; padding: .7rem; border-radius: 999px; background: var(--color-surface-raised); border: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: border-color .2s, color .2s; }
-.action:hover svg { border-color: var(--color-accent); color: var(--color-accent); }
-.action:disabled { opacity: .35; cursor: default; }
-.date { writing-mode: vertical-rl; transform: rotate(180deg); }
+.frame { position: relative; align-self: center; height: 100%; max-height: 52rem; aspect-ratio: 9 / 16; max-width: 100%; overflow: hidden; background-color: var(--color-well); box-shadow: var(--outline); }
+.frame iframe, .frame img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.info { justify-self: end; align-self: end; width: min(18rem, 100%); padding-bottom: 1rem; display: grid; gap: .8rem; }
+.title { margin: 0; font-family: var(--font-pixel); font-weight: 500; font-size: 1.9rem; line-height: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tag { border: 0; background: var(--color-tertiary); color: #e4d4ff; font-family: var(--font-pixel); font-size: 1.15rem; font-weight: 450; line-height: 1.1; padding: .15rem .5rem .25rem; }
+.tag:hover { background: var(--color-gold); color: #000; }
+.course { justify-self: start; }
+
+.actions { display: flex; flex-direction: column; align-items: center; gap: 1.1rem; justify-self: start; align-self: end; padding-bottom: 1rem; }
+.tap-sound { --px: 3px; position: absolute; left: 50%; top: 1.1rem; transform: translateX(-50%); z-index: 2; display: inline-flex; align-items: center; gap: .6rem; padding: .5rem .9rem .6rem; border: 0; background: var(--color-gold); box-shadow: var(--outline); color: #000; font-family: var(--font-pixel); font-weight: 500; font-size: 1.3rem; line-height: 1; white-space: nowrap; }
+.action { --px: 3px; display: grid; justify-items: center; gap: .5rem; border: 0; background: none; color: var(--color-ink); font-family: var(--font-pixel); font-size: 1.1rem; font-weight: 450; line-height: 1; }
+.action svg { box-sizing: border-box; width: 46px; height: 46px; padding: 13px; margin: 3px; background: var(--color-surface-raised); box-shadow: var(--outline), inset 0 -3px 0 #23124a; }
+.action:hover svg { background: var(--color-gold); color: #000; }
+.action:active svg { transform: translateY(2px); }
+.action:disabled { opacity: .4; cursor: default; }
+.date { display: none; }
 .more { text-align: center; padding: 1rem; }
 /* Loading and empty states are a single centred box, not the three-column short layout. */
 .card.card-state { display: flex; align-items: center; justify-content: center; }
@@ -477,34 +479,32 @@ onBeforeUnmount(() => {
 
 .nav-buttons { position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%); display: grid; gap: .6rem; }
 
-.drawer { position: absolute; z-index: 5; right: 1rem; top: 1rem; bottom: 1rem; width: min(24rem, calc(100% - 2rem)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 80px -30px rgb(0 0 0 / .9); }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1rem; border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
-.close svg { width: 2.2rem; height: 2.2rem; padding: .5rem; }
-.drawer-body { flex: 1; overflow-y: auto; padding: 1rem; display: grid; align-content: start; gap: 1rem; }
-.comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
-.who { margin: 0; display: flex; gap: .5rem; align-items: baseline; font-size: .85rem; }
-.who span { font-size: .75rem; }
+.drawer { position: absolute; z-index: 5; right: 1.25rem; top: 1.25rem; bottom: 1.25rem; width: min(24rem, calc(100% - 2.5rem)); display: flex; flex-direction: column; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: .7rem .8rem .7rem 1.1rem; border-bottom: 3px solid var(--color-line); }
+.close svg { width: 34px; height: 34px; padding: 8px; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 1.1rem; display: grid; align-content: start; gap: 1rem; }
+.comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.who { margin: 0; display: flex; gap: .6rem; align-items: baseline; font-size: .9rem; }
+.who span { font-size: .8rem; }
 .body { margin: .25rem 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.drawer-form { margin: 0; padding: .9rem 1rem; border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); display: grid; gap: .5rem; }
+.drawer-form { margin: 0; padding: .9rem 1rem 1.1rem; border-top: 3px solid var(--color-line); display: grid; gap: .6rem; }
 .drawer-form .s-btn { justify-self: end; }
 .drawer-form .s-error { margin: 0; }
-.drawer-enter-active, .drawer-leave-active { transition: transform .25s ease, opacity .25s ease; }
-.drawer-enter-from, .drawer-leave-to { transform: translateX(1.5rem); opacity: 0; }
+.drawer-enter-active, .drawer-leave-active { transition: transform .2s steps(5), opacity .2s steps(5); }
+.drawer-enter-from, .drawer-leave-to { transform: translateX(2rem); opacity: 0; }
 
 @media (max-width: 760px) {
-  /* Phones: full-screen video with the caption overlaid at the bottom, TikTok style. */
+  /* Phones: full-screen video with the caption overlaid at the bottom. */
   .card { display: flex; padding: 0; gap: 0; }
-  .frame { border-radius: 0; border: 0; width: 100%; aspect-ratio: auto; max-height: none; }
-  .info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; justify-self: stretch; padding: 3rem 4.5rem 1rem 1rem; background: linear-gradient(transparent, rgb(0 0 0 / .85)); pointer-events: none; }
+  .frame { box-shadow: none; width: 100%; aspect-ratio: auto; max-height: none; }
+  .info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; justify-self: stretch; padding: 3.5rem 5rem 1rem 1rem; background: linear-gradient(transparent 0 12%, rgb(19 9 41 / .35) 12% 30%, rgb(19 9 41 / .65) 30%); pointer-events: none; }
   .info > * { pointer-events: auto; }
   .card:has(iframe) .info { padding-bottom: 4rem; }
-  .title { font-size: 1.1rem; text-shadow: 0 1px 8px rgb(0 0 0 / .6); }
-  .tag { background: rgb(0 0 0 / .35); }
-  .actions { position: absolute; right: .6rem; bottom: 9rem; z-index: 3; padding: 0; }
+  .title { font-size: 1.7rem; }
+  .actions { position: absolute; right: .6rem; bottom: 9rem; z-index: 3; padding: 0; text-shadow: 0 2px 0 #000; }
   .card:has(iframe) .actions { bottom: 11rem; }
-  .date { display: none; }
   .nav-buttons { display: none; }
-  .drawer { left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: 70%; border-radius: 1.25rem 1.25rem 0 0; }
+  .drawer { left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: 70%; }
   .drawer-enter-from, .drawer-leave-to { transform: translateY(2rem); }
 }
 @media (prefers-reduced-motion: reduce) {

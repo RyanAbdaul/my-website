@@ -30,5 +30,5 @@ onBeforeUnmount(() => url.value && URL.revokeObjectURL(url.value))
 </template>
 
 <style scoped>
-img { display: block; width: 100%; max-height: 70svh; object-fit: contain; border-radius: 10px; background: #000; border: 1px solid var(--a-border); }
+img { display: block; width: 100%; max-height: 70svh; object-fit: contain; background: #000; border: 1px solid var(--a-border); }
 </style>

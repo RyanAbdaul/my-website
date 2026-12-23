@@ -78,5 +78,5 @@ async function save() {
 </template>
 
 <style scoped>
-.preview { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--a-border); border-radius: 10px; margin-top: 12px; background: #000; }
+.preview { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--a-border); margin-top: 12px; background: #000; }
 </style>

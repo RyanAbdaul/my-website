@@ -8,8 +8,6 @@ declare module 'vue-router' {
     admin?: boolean
     requiresAuth?: boolean
     title?: string
-    /** Show the system mouse cursor instead of the site's glow cursor. */
-    nativeCursor?: boolean
   }
 }
 
@@ -36,7 +34,7 @@ const router = createRouter({
         },
         { path: 'articles', name: 'articles', component: () => import('../views/ArticlesView.vue'), meta: { title: 'Articles' } },
         { path: 'articles/:articleId', name: 'article-detail', component: () => import('../views/ArticleDetailView.vue') },
-        { path: 'feeds/:shortId?', name: 'feeds', component: () => import('../views/FeedsView.vue'), meta: { title: 'Feeds', nativeCursor: true } },
+        { path: 'feeds/:shortId?', name: 'feeds', component: () => import('../views/FeedsView.vue'), meta: { title: 'Feeds' } },
         { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: 'About' } },
         { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: 'My learning' } },
         { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { title: 'Sign in' } },

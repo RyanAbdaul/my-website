@@ -48,17 +48,17 @@ async function build() {
       extensions: [
         basicSetup,
         keymap.of([indentWithTab]),
-        oneDark,
         await languageSupport(props.language),
         EditorState.readOnly.of(props.readonly),
         View.editable.of(!props.readonly),
         View.contentAttributes.of({ 'aria-label': props.label }),
         View.theme({
-          '&': { minHeight: props.minHeight, fontSize: '14px', backgroundColor: '#1e2127' },
-          '.cm-scroller': { fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, Menlo, monospace", lineHeight: '1.6' },
+          '&': { minHeight: props.minHeight, fontSize: '14px', backgroundColor: '#130929' },
+          '.cm-scroller': { fontFamily: 'var(--font-code)', lineHeight: '1.6' },
           '.cm-content': { minHeight: props.minHeight },
-          '.cm-gutters': { backgroundColor: '#1a1d23', borderRight: '1px solid #2c313a' },
+          '.cm-gutters': { backgroundColor: '#1c0f3a', borderRight: '3px solid #000' },
         }),
+        oneDark, // after our own theme, which wins where both set a value
         View.updateListener.of((update) => {
           if (update.docChanged) model.value = update.state.doc.toString()
         }),
@@ -91,15 +91,14 @@ watch(model, (value) => {
 </template>
 
 <style scoped>
-.ide { border-radius: 12px; overflow: hidden; border: 1px solid #2c313a; background: #1e2127; box-shadow: 0 18px 40px -20px rgb(0 0 0 / 80%); text-align: left; }
-.ide-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #21252b; border-bottom: 1px solid #181a1f; font: 12px ui-monospace, Menlo, monospace; color: #9da5b4; }
+.ide { margin: 4px; min-width: 0; background: var(--color-well); box-shadow: var(--outline); text-align: left; direction: ltr; }
+.ide-bar { display: flex; align-items: center; gap: 12px; padding: 7px 12px 9px; background: var(--color-tertiary); border-bottom: 4px solid var(--color-line); font-family: var(--font-pixel); font-size: 1.2rem; font-weight: 450; line-height: 1; color: #d9c9f5; }
 .dots { display: inline-flex; gap: 6px; }
-.dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f56; }
-.dots i:nth-child(2) { background: #ffbd2e; }
-.dots i:nth-child(3) { background: #27c93f; }
-.file { color: #d7dae0; padding: 2px 8px; border-radius: 6px; background: #282c34; }
-.lang { margin-left: auto; color: #61afef; }
-.ro { color: #e5c07b; }
+.dots i { width: 9px; height: 9px; background: #ff6b6b; }
+.dots i:nth-child(2) { background: var(--color-gold); }
+.dots i:nth-child(3) { background: var(--color-ok); }
+.file { color: #fff; }
+.lang { margin-left: auto; color: #a9dcff; }
 .ide-body :deep(.cm-editor) { outline: none; }
-.ide-body :deep(.cm-editor.cm-focused) { outline: none; }
+.ide:has(.cm-focused) { --line-color: var(--color-gold); }
 </style>

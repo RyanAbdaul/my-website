@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { currentUser, isAdmin, isSignedIn, signOut } from '@/lib/auth'
-import logo from '@/assets/logo-160.webp'
+import PixelIcon from '@/components/pixel/PixelIcon.vue'
+import PixelSprite from '@/components/pixel/PixelSprite.vue'
+import { LOGO } from '@/lib/sprites'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,25 +30,37 @@ function logOut() {
 function onDocumentClick(event: MouseEvent) {
   if (accountOpen.value && account.value && !account.value.contains(event.target as Node)) accountOpen.value = false
 }
+function onKey(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  menuOpen.value = false
+  accountOpen.value = false
+}
 watch(() => route.fullPath, () => {
   menuOpen.value = false
   accountOpen.value = false
 })
-onMounted(() => document.addEventListener('mousedown', onDocumentClick))
-onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick))
+onMounted(() => {
+  document.addEventListener('mousedown', onDocumentClick)
+  document.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocumentClick)
+  document.removeEventListener('keydown', onKey)
+})
 </script>
 
 <template>
   <header class="site-header">
     <div class="s-container bar">
       <RouterLink to="/" class="brand" aria-label="BashMobarmeg Academy home">
-        <img :src="logo" alt="" width="36" height="36" />
+        <PixelSprite :sprite="LOGO" :scale="3" />
         <span>BashMobarmeg <span class="s-accent">Academy</span></span>
       </RouterLink>
 
       <nav class="nav" :class="{ open: menuOpen }" aria-label="Main">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to" :class="{ active: isActive(link.to) }">{{ link.label }}</RouterLink>
         <RouterLink v-if="isSignedIn" to="/learn" class="mobile-only" :class="{ active: isActive('/learn') }">My learning</RouterLink>
+        <RouterLink v-if="!isSignedIn" :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="mobile-only">Sign up</RouterLink>
       </nav>
 
       <div class="actions">
@@ -72,7 +86,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick)
           <RouterLink :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="s-btn s-btn-sm s-btn-primary desktop-only">Sign up</RouterLink>
         </template>
         <button class="menu-btn" :aria-expanded="menuOpen" aria-label="Menu" @click="menuOpen = !menuOpen">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path :d="menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'" /></svg>
+          <PixelIcon :name="menuOpen ? 'close' : 'menu'" />
         </button>
       </div>
     </div>
@@ -80,32 +94,34 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick)
 </template>
 
 <style scoped>
-.site-header { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent); background: color-mix(in srgb, var(--color-canvas) 86%, transparent); backdrop-filter: saturate(140%) blur(10px); }
+.site-header { position: sticky; top: 0; z-index: 40; border-bottom: 4px solid var(--color-line); background: var(--color-canvas); }
 .bar { display: flex; align-items: center; gap: 1.5rem; height: 4.25rem; }
-.brand { display: flex; align-items: center; gap: .65rem; color: inherit; text-decoration: none; font-family: var(--font-serif); font-weight: 700; font-size: 1.15rem; letter-spacing: -.03em; white-space: nowrap; }
-.brand img { border-radius: .7rem; }
-.nav { display: flex; gap: 1.75rem; margin-left: 1rem; }
-.nav a { position: relative; color: var(--color-muted-ink); text-decoration: none; font-weight: 600; font-size: .95rem; transition: color .2s; }
+.brand { display: flex; align-items: center; gap: .8rem; color: inherit; text-decoration: none; font-family: var(--font-pixel); font-weight: 700; font-size: 1.75rem; line-height: 1; white-space: nowrap; }
+.nav { display: flex; gap: 1.75rem; margin-left: .75rem; align-self: stretch; }
+.nav a { position: relative; display: flex; align-items: center; color: var(--color-muted-ink); text-decoration: none; font-family: var(--font-pixel); font-weight: 450; font-size: 1.45rem; line-height: 1; }
 .nav a:hover, .nav a.active { color: var(--color-ink); }
-.nav a.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -.55rem; height: 2px; border-radius: 2px; background: var(--color-primary); box-shadow: 0 0 10px var(--color-primary); }
+.nav a.active::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--color-gold); }
 .actions { margin-left: auto; display: flex; align-items: center; gap: .6rem; }
 .account { position: relative; }
-.avatar { width: 2.3rem; height: 2.3rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--color-accent) 50%, transparent); background: linear-gradient(135deg, var(--color-secondary), var(--color-primary)); color: #fff; font-weight: 700; cursor: pointer; }
-.menu { position: absolute; right: 0; top: calc(100% + .6rem); min-width: 14rem; padding: .4rem; display: grid; box-shadow: 0 20px 50px rgb(0 0 0 / 55%); }
-.menu a, .menu button { padding: .6rem .75rem; border-radius: .6rem; color: var(--color-ink); text-decoration: none; text-align: left; background: none; border: 0; font-size: .92rem; cursor: pointer; }
-.menu a:hover, .menu button:hover { background: var(--color-surface-raised); }
-.who { margin: 0 0 .3rem; padding: .6rem .75rem; border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); display: grid; font-size: .85rem; }
+.avatar { --px: 3px; width: 2.4rem; height: 2.4rem; margin: 3px; border: 0; background: var(--color-primary); box-shadow: var(--outline), inset 0 -3px 0 var(--color-primary-dark); color: #fff; font-family: var(--font-pixel); font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.avatar:hover { background: var(--color-primary-light); }
+.menu { position: absolute; right: 4px; top: calc(100% + 1.1rem); min-width: 15rem; padding: .5rem .5rem .75rem; display: grid; }
+.menu a, .menu button { padding: .55rem .75rem; color: var(--color-ink); text-decoration: none; text-align: left; background: none; border: 0; font-family: var(--font-pixel); font-weight: 450; font-size: 1.3rem; line-height: 1.1; }
+.menu a:hover, .menu button:hover { background: var(--color-gold); color: #000; }
+.who { margin: 0 0 .4rem; padding: .4rem .75rem .8rem; border-bottom: 3px solid var(--color-line); display: grid; font-size: .875rem; }
+.who b { font-size: 1rem; }
 .who span { color: var(--color-muted-ink); overflow: hidden; text-overflow: ellipsis; }
-.menu-btn { display: none; background: none; border: 0; color: var(--color-ink); padding: .4rem; cursor: pointer; }
-.mobile-only { display: none; }
-@media (max-width: 760px) {
-  .brand > span { display: none; }
+.menu-btn { display: none; place-items: center; width: 2.75rem; height: 2.75rem; background: none; border: 0; color: var(--color-ink); }
+.nav .mobile-only { display: none; }
+@media (max-width: 860px) {
   .desktop-only { display: none; }
-  .menu-btn { display: inline-flex; }
-  .mobile-only { display: block; }
-  .nav { display: none; position: absolute; top: 4.25rem; left: 0; right: 0; flex-direction: column; gap: 0; margin: 0; padding: .5rem 1.25rem 1rem; background: var(--color-canvas); border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+  .menu-btn { display: grid; }
+  .nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; margin: 0; padding: .5rem 1.25rem 1rem; background: var(--color-canvas); border-block: 4px solid var(--color-line); }
   .nav.open { display: flex; }
-  .nav a { padding: .85rem 0; font-size: 1.05rem; }
+  .nav a, .nav .mobile-only { display: flex; padding: .85rem 0; font-size: 1.6rem; }
+  .nav a.active { color: var(--color-gold); }
   .nav a.active::after { display: none; }
 }
+@media (max-width: 480px) { .brand > span > span { display: none; } .brand { font-size: 1.5rem; } .bar { gap: .5rem; } }
+@media (max-width: 380px) { .brand { gap: .5rem; font-size: 1.3rem; } .actions { gap: .15rem; } .menu-btn { width: 2.25rem; } }
 </style>

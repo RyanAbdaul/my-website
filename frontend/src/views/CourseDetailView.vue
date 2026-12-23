@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CurriculumList from '@/components/site/CurriculumList.vue'
 import VideoFrame from '@/components/site/VideoFrame.vue'
+import CourseCover from '@/components/pixel/CourseCover.vue'
+import PixelIcon from '@/components/pixel/PixelIcon.vue'
+import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { currentUser, isAdmin, isSignedIn } from '@/lib/auth'
 import { duration, formatDate, price } from '@/lib/format'
@@ -63,6 +66,12 @@ onMounted(async () => {
   }
 })
 
+const onKey = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') preview.value = null
+}
+onMounted(() => document.addEventListener('keydown', onKey))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+
 async function enrollFree() {
   busy.value = true
   actionError.value = ''
@@ -103,7 +112,8 @@ async function submitReview() {
 
 <template>
   <div v-if="notFound" class="s-narrow s-section s-empty">
-    <b>This course doesn't exist (anymore)</b>
+    <PixelMascot />
+    <b>This course doesn't exist anymore</b>
     <RouterLink to="/courses" class="s-btn" style="margin-top: 1rem">Browse courses</RouterLink>
   </div>
 
@@ -111,47 +121,47 @@ async function submitReview() {
     <section class="top">
       <div class="s-container layout">
         <div class="intro">
-          <RouterLink to="/courses" class="s-small s-muted back">← All courses</RouterLink>
+          <RouterLink to="/courses" class="s-back"><PixelIcon name="left" />All courses</RouterLink>
           <div v-if="!course" class="s-skeleton" style="height: 220px; margin-top: 1rem" />
           <template v-else>
-            <h1 class="s-h1">{{ course.title }}</h1>
-            <p class="s-lead" style="white-space: pre-line">{{ course.description }}</p>
+            <h1 class="s-h1" dir="auto">{{ course.title }}</h1>
+            <p class="s-lead" dir="auto" style="white-space: pre-line">{{ course.description }}</p>
             <div class="facts">
-              <span v-if="course.lessonCount">▶ {{ course.lessonCount }} video{{ course.lessonCount === 1 ? '' : 's' }}</span>
-              <span v-if="course.totalMinutes">◷ {{ duration(course.totalMinutes) }} total</span>
-              <span v-if="sectionCount">☰ {{ sectionCount }} section{{ sectionCount === 1 ? '' : 's' }}</span>
-              <span v-if="reviews.length">★ {{ rating.toFixed(1) }} ({{ reviews.length }})</span>
+              <span v-if="course.lessonCount"><PixelIcon name="play" />{{ course.lessonCount }} video{{ course.lessonCount === 1 ? '' : 's' }}</span>
+              <span v-if="course.totalMinutes"><PixelIcon name="clock" />{{ duration(course.totalMinutes) }} total</span>
+              <span v-if="sectionCount"><PixelIcon name="list" />{{ sectionCount }} section{{ sectionCount === 1 ? '' : 's' }}</span>
+              <span v-if="reviews.length"><PixelIcon name="star" />{{ rating.toFixed(1) }} ({{ reviews.length }})</span>
             </div>
           </template>
         </div>
 
         <aside v-if="course" class="s-card buy">
-          <img v-if="course.thumbnailLink" :src="course.thumbnailLink" alt="" class="thumb" />
+          <CourseCover :title="course.title" :image="course.thumbnailLink" class="thumb" />
           <div class="s-card-pad">
-            <p v-if="enrolled" class="amount owned">✓ You're enrolled</p>
+            <p v-if="enrolled" class="amount owned"><PixelIcon name="check" :scale="3" />You're enrolled</p>
             <p v-else class="amount" :class="{ free }">{{ price(course.price) }}</p>
 
             <template v-if="enrolled || isAdmin">
-              <RouterLink :to="{ name: 'course-content', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ enrolled ? 'Continue learning →' : 'Open course (admin)' }}</RouterLink>
+              <RouterLink :to="{ name: 'course-content', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ enrolled ? 'Continue learning' : 'Open course (admin)' }}</RouterLink>
             </template>
             <template v-else-if="pending">
-              <div class="notice warn"><b>Payment under review</b>We received your {{ pending.method === 'INSTAPAY' ? 'InstaPay' : 'Vodafone Cash' }} payment on {{ formatDate(pending.createdAt) }}. You'll get access within 24–48 hours.</div>
-              <RouterLink to="/learn#payments" class="s-btn s-btn-block">See my payments</RouterLink>
+              <div class="s-notice s-notice-warn notice"><b>Payment under review</b>We received your {{ pending.method === 'INSTAPAY' ? 'InstaPay' : 'Vodafone Cash' }} payment on {{ formatDate(pending.createdAt) }}. You'll get access within 24–48 hours.</div>
+              <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-block">Check the status</RouterLink>
             </template>
             <template v-else-if="!isSignedIn">
               <RouterLink :to="signInLink" class="s-btn s-btn-primary s-btn-block">{{ free ? 'Sign up to start free' : 'Sign up to buy' }}</RouterLink>
               <p class="s-hint" style="text-align: center">Already have an account? <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: route.fullPath } }" class="s-accent">Log in</RouterLink></p>
             </template>
             <template v-else-if="free">
-              <button class="s-btn s-btn-primary s-btn-block" :disabled="busy" @click="enrollFree">{{ busy ? 'Enrolling…' : 'Start learning — free' }}</button>
+              <button class="s-btn s-btn-primary s-btn-block" :disabled="busy" @click="enrollFree">{{ busy ? 'Enrolling…' : 'Start learning for free' }}</button>
             </template>
             <template v-else>
-              <div v-if="rejected" class="notice danger"><b>Your last payment wasn't accepted</b>{{ rejected.adminNote }}</div>
+              <div v-if="rejected" class="s-notice s-notice-danger notice"><b>Your last payment wasn't accepted</b>{{ rejected.adminNote }}</div>
               <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">Buy course</RouterLink>
-              <p class="s-hint" style="text-align: center">Pay with InstaPay or Vodafone Cash</p>
+              <p class="s-hint">Transfer the price with InstaPay or Vodafone Cash, upload a screenshot, and the course opens once we approve it.</p>
             </template>
 
-            <button v-if="firstPreview && !enrolled" class="s-btn s-btn-block" style="margin-top: .6rem" @click="preview = firstPreview">▶ Watch a free preview</button>
+            <button v-if="firstPreview && !enrolled" class="s-btn s-btn-block" style="margin-top: .75rem" @click="preview = firstPreview"><PixelIcon name="play" />Watch a free preview</button>
 
             <div v-if="isSignedIn && !enrolled && !free && !pending" class="code">
               <button v-if="!showCode" class="link" @click="showCode = true">Have an access code?</button>
@@ -168,16 +178,16 @@ async function submitReview() {
     </section>
 
     <section v-if="sections.length" class="s-container content">
-      <h2 class="s-h2" style="font-size: 2rem">What you'll watch</h2>
+      <h2 class="s-h2">What you'll watch</h2>
       <CurriculumList :sections="sections" style="margin-top: 1.25rem" @preview="(lesson) => (preview = lesson)" />
     </section>
 
     <section id="reviews" class="s-container content">
-      <h2 class="s-h2" style="font-size: 2rem">Reviews</h2>
+      <h2 class="s-h2">Reviews</h2>
       <form v-if="enrolled && !reviewDone && !alreadyReviewed" class="s-card s-card-pad review-form" @submit.prevent="submitReview">
         <p class="s-label">Rate this course</p>
         <div class="stars" role="radiogroup" aria-label="Rating">
-          <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="review.rating === n" :aria-label="`${n} stars`" :class="{ on: n <= review.rating }" @click="review.rating = n">★</button>
+          <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="review.rating === n" :aria-label="`${n} stars`" :class="{ on: n <= review.rating }" @click="review.rating = n"><PixelIcon name="star" :scale="3" /></button>
         </div>
         <label class="s-field" style="margin-top: .75rem"><span class="s-label">What did you think? (optional)</span><textarea v-model="review.comment" class="s-textarea" maxlength="4000" /></label>
         <button class="s-btn s-btn-sm s-btn-primary" style="margin-top: .75rem">Post review</button>
@@ -185,16 +195,16 @@ async function submitReview() {
       <p v-if="!reviews.length" class="s-muted">No reviews yet.</p>
       <div class="reviews">
         <article v-for="item in reviews" :key="item.id" class="s-card s-card-pad">
-          <div class="stars small" :aria-label="`${item.rating} out of 5`"><span v-for="n in 5" :key="n" :class="{ on: n <= item.rating }">★</span></div>
-          <p v-if="item.comment" style="margin: .6rem 0 0; line-height: 1.6">{{ item.comment }}</p>
-          <p class="s-small s-muted" style="margin: .75rem 0 0">{{ item.studentName }} · {{ formatDate(item.createTime) }}</p>
+          <div class="stars small" :aria-label="`${item.rating} out of 5`"><span v-for="n in 5" :key="n" :class="{ on: n <= item.rating }"><PixelIcon name="star" /></span></div>
+          <p v-if="item.comment" dir="auto" style="margin: .6rem 0 0; line-height: 1.6">{{ item.comment }}</p>
+          <p class="s-small s-muted" style="margin: .75rem 0 0">{{ item.studentName }}, {{ formatDate(item.createTime) }}</p>
         </article>
       </div>
     </section>
 
     <div v-if="preview" class="modal" role="dialog" aria-modal="true" :aria-label="preview.title" @click.self="preview = null">
       <div class="modal-box">
-        <div class="modal-head"><b>{{ preview.title }}</b><button class="s-btn s-btn-sm" @click="preview = null">Close</button></div>
+        <div class="modal-head"><b dir="auto">{{ preview.title }}</b><button class="s-btn s-btn-sm" @click="preview = null">Close</button></div>
         <VideoFrame :link="preview.videoLink" :title="preview.title" />
       </div>
     </div>
@@ -202,32 +212,32 @@ async function submitReview() {
 </template>
 
 <style scoped>
-.top { border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 8%, transparent); background: radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--color-primary) 20%, transparent), transparent 40rem); }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 3rem; padding-block: 2.5rem 3.5rem; align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.back { text-decoration: none; }
-.facts { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; margin-top: 1.5rem; color: var(--color-muted-ink); font-size: .95rem; }
-.buy { position: sticky; top: 5.5rem; overflow: hidden; }
-.thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
-.amount { margin: 0 0 1rem; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
-.amount.free, .amount.owned { color: #6ee7b7; }
-.amount.owned { font-size: 1.4rem; }
-.notice { display: grid; gap: .3rem; padding: .85rem 1rem; margin-bottom: .8rem; border-radius: .9rem; font-size: .9rem; line-height: 1.5; }
-.notice.warn { background: color-mix(in srgb, #fbbf24 10%, transparent); color: #fde68a; }
-.notice.danger { background: color-mix(in srgb, #f87171 10%, transparent); color: #fecaca; }
-.code { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent); }
-.link { background: none; border: 0; padding: 0; color: var(--color-accent); cursor: pointer; font-size: .9rem; }
-.code-form { display: flex; gap: .5rem; }
-.code-form .s-input { padding: .6rem .8rem; text-transform: uppercase; }
-.content { margin-top: 3.5rem; }
+.top { border-bottom: 4px solid var(--color-line); background: var(--color-well); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; gap: 3.5rem; padding-block: 2.5rem 4rem; align-items: start; }
+.intro .s-h1 { margin-top: 1.5rem; font-size: clamp(3rem, 6vw, 4.75rem); }
+.facts { display: flex; flex-wrap: wrap; gap: .8rem 1.75rem; margin-top: 1.75rem; font-family: var(--font-pixel); font-weight: 450; font-size: 1.4rem; line-height: 1; }
+.facts span { display: inline-flex; align-items: center; gap: .55rem; }
+.facts svg { color: var(--color-gold); }
+.buy { position: sticky; top: 6.25rem; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; gap: 2.5rem; } .buy { position: static; } }
+.thumb { border-bottom: 4px solid var(--color-line); }
+.amount { display: flex; align-items: center; gap: .8rem; margin: 0 0 1rem; font-family: var(--font-pixel); font-size: 3rem; font-weight: 600; line-height: 1; color: var(--color-gold); }
+.amount.free, .amount.owned { color: var(--color-ok); }
+.amount.owned { font-size: 2.1rem; }
+.notice { margin-bottom: 1rem; }
+.code { margin-top: 1.25rem; padding-top: 1.1rem; border-top: 3px solid var(--color-line); }
+.link { background: none; border: 0; padding: 0; color: var(--color-accent); font-size: .95rem; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.link:hover { color: var(--color-gold); }
+.code-form { display: flex; gap: .5rem; align-items: center; }
+.code-form .s-input { min-width: 0; padding: .6rem .8rem; text-transform: uppercase; }
+.content { margin-top: 4rem; }
 .content > * { max-width: 52rem; }
-.review-form { margin: 1.25rem 0; }
-.reviews { display: grid; gap: .9rem; margin-top: 1.25rem; }
-.stars { display: flex; gap: .2rem; }
-.stars button, .stars span { background: none; border: 0; padding: 0; font-size: 1.6rem; line-height: 1; color: color-mix(in srgb, var(--color-ink) 22%, transparent); cursor: pointer; }
-.stars.small span { font-size: 1rem; cursor: default; }
-.stars .on { color: #fbbf24; }
-.modal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 75%); }
+.review-form { margin: 1.5rem 0; }
+.reviews { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
+.stars { display: flex; gap: .35rem; color: #6d55a3; }
+.stars button { background: none; border: 0; padding: .25rem; color: inherit; line-height: 0; }
+.stars .on { color: var(--color-gold); }
+.modal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 1.25rem; background: rgb(10 4 24 / 88%); }
 .modal-box { width: min(60rem, 100%); }
-.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .75rem; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .9rem; font-family: var(--font-pixel); font-size: 1.6rem; }
 </style>

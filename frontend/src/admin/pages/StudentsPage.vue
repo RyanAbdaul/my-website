@@ -204,6 +204,6 @@ async function create() {
 .line { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--a-border); }
 .line > :first-child { flex: 1; }
 .link:hover { background: var(--a-raised); }
-.progress { height: 4px; border-radius: 4px; background: var(--a-border); margin-top: 7px; max-width: 240px; overflow: hidden; }
+.progress { height: 4px; background: var(--a-border); margin-top: 7px; max-width: 240px; overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--color-primary); }
 </style>

@@ -337,7 +337,7 @@ async function deleteCourse() {
 .section.over { border-color: var(--color-accent); }
 .section-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--a-border); }
 .units { padding: 12px; display: grid; gap: 10px; }
-.unit { border: 1px solid var(--a-border); border-radius: 11px; background: var(--a-bg); overflow: hidden; }
+.unit { border: 1px solid var(--a-border); background: var(--a-bg); overflow: hidden; }
 .unit.over { box-shadow: inset 0 3px 0 var(--color-accent); }
 .unit-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--a-border); background: var(--a-card); }
 .lesson { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--a-border); cursor: grab; }
@@ -350,12 +350,12 @@ async function deleteCourse() {
 .lesson:hover .tools, .lesson:focus-within .tools { opacity: 1; }
 @media (hover: none) { .tools { opacity: 1; } }
 .handle { cursor: grab; color: var(--a-muted); letter-spacing: -3px; user-select: none; padding: 0 4px; }
-.dropzone { padding: 9px 12px; color: var(--a-muted); font-size: 12.5px; cursor: pointer; }
+.dropzone { padding: 9px 12px; color: var(--a-muted); font-size: 12.5px; cursor: var(--cursor-pointer); }
 .dropzone:hover { color: var(--color-ink); }
-.dropzone.active { border: 1px dashed var(--a-border-strong); margin: 6px; border-radius: 8px; text-align: center; }
+.dropzone.active { border: 1px dashed var(--a-border-strong); margin: 6px; text-align: center; }
 .dropzone.over { border-color: var(--color-accent); color: var(--color-accent); }
 .add-unit { display: flex; gap: 8px; align-items: center; }
 .unassigned { margin-bottom: 14px; border-color: color-mix(in srgb, var(--a-warn) 40%, transparent); }
 .danger:hover { color: var(--a-danger); }
-.extra { cursor: pointer; background: transparent; }
+.extra { cursor: var(--cursor-pointer); background: transparent; }
 </style>

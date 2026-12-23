@@ -154,9 +154,9 @@ async function shareOnLinkedIn() {
 .title { font-size: 1.3rem; font-weight: 650; margin-bottom: 10px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: text; }
 .tags input { flex: 1; min-width: 120px; border: 0; background: transparent; color: inherit; outline: none; }
-.x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; }
+.x { border: 0; background: none; color: inherit; cursor: var(--cursor-pointer); padding: 0 0 0 4px; }
 .content { min-height: 55svh; font-size: 14px; }
 .prose { line-height: 1.7; min-height: 55svh; }
-.prose :deep(pre) { background: #000; padding: 12px; border-radius: 8px; overflow: auto; }
+.prose :deep(pre) { background: #000; padding: 12px; overflow: auto; }
 .prose :deep(a) { color: var(--color-accent); }
 </style>

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import CourseCard from '@/components/site/CourseCard.vue'
+import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
+import { isSignedIn } from '@/lib/auth'
 import { excerpt, formatDate } from '@/lib/format'
 import type { Article, Course, OwnerProfile } from '@/lib/types'
 import HeroArt from '@/components/site/HeroArt.vue'
 import { cachedHero, DEFAULT_HERO, loadHero, type HeroSettings } from '@/lib/hero'
 
 const courses = ref<Course[] | null>(null)
+const coursesFailed = ref(false)
 const articles = ref<Article[]>([])
 const profile = ref<OwnerProfile | null>(null)
 // Show the last known art instantly; first-time visitors wait briefly so custom art doesn't flash.
@@ -15,7 +18,10 @@ const hero = ref<HeroSettings | null>(cachedHero())
 
 onMounted(() => {
   // Independent requests: each section shows as soon as its own data arrives.
-  api<Course[]>('/courses/featured').then((list) => (courses.value = list)).catch(() => (courses.value = []))
+  api<Course[]>('/courses/featured').then((list) => (courses.value = list)).catch(() => {
+    courses.value = []
+    coursesFailed.value = true
+  })
   api<Article[]>('/articles').then((list) => (articles.value = list.slice(0, 3))).catch(() => undefined)
   loadHero().then((h) => (hero.value = h)).catch(() => (hero.value ??= DEFAULT_HERO))
   api<OwnerProfile>('/profile').then((p) => (profile.value = p)).catch(() => undefined)
@@ -32,41 +38,42 @@ const steps = [
   <section class="hero">
     <div class="s-container hero-grid">
       <div class="copy">
-        <p class="s-kicker">✦ BashMobarmeg Academy</p>
-        <h1 class="s-h1">Code. <span class="s-gradient-text">Learn.</span><br />Build the future.</h1>
-        <p class="s-lead">Project-first programming courses that take you from your first line of code to real, working applications — explained simply.</p>
+        <h1 class="s-h1">Code. Learn.<br />Build the future.</h1>
+        <p class="s-lead">Project-first programming courses that take you from your first line of code to real, working applications, explained simply.</p>
         <div class="cta">
-          <RouterLink to="/courses" class="s-btn s-btn-primary">Browse courses →</RouterLink>
-          <a href="#how" class="s-btn">How it works</a>
+          <RouterLink to="/courses" class="s-btn s-btn-primary">Browse courses</RouterLink>
+          <RouterLink v-if="isSignedIn" to="/learn" class="s-btn">Continue learning</RouterLink>
+          <a v-else href="#how" class="s-btn">How it works</a>
         </div>
       </div>
       <div class="art" aria-hidden="true">
         <HeroArt v-if="hero" :hero="hero" />
       </div>
     </div>
+    <div class="s-ground hero-ground" aria-hidden="true" />
   </section>
 
   <section class="s-section">
     <div class="s-container">
       <div class="s-head-row">
-        <div><p class="s-kicker">Start here</p><h2 class="s-h2">Popular courses.</h2></div>
-        <RouterLink to="/courses" class="s-btn s-btn-sm">All courses →</RouterLink>
+        <h2 class="s-h2">Popular courses</h2>
+        <RouterLink to="/courses" class="s-btn s-btn-sm">All courses</RouterLink>
       </div>
       <div class="s-grid-cards" style="margin-top: 2rem">
         <template v-if="courses === null"><div v-for="n in 3" :key="n" class="s-skeleton" style="height: 330px" /></template>
         <CourseCard v-for="course in courses" v-else :key="course.id" :course="course" />
       </div>
-      <p v-if="courses && !courses.length" class="s-muted">New courses are on the way.</p>
+      <p v-if="coursesFailed" class="s-muted">The courses couldn't be loaded. Refresh the page to try again.</p>
+      <p v-else-if="courses && !courses.length" class="s-muted">New courses are on the way.</p>
     </div>
   </section>
 
   <section id="how" class="s-section how">
     <div class="s-container">
-      <p class="s-kicker">How it works</p>
-      <h2 class="s-h2">Three steps to your first project.</h2>
+      <h2 class="s-h2">Three steps to your first project</h2>
       <ol class="steps">
-        <li v-for="(step, index) in steps" :key="step.title" class="s-card s-card-pad">
-          <span class="num">{{ index + 1 }}</span>
+        <li v-for="(step, index) in steps" :key="step.title">
+          <span class="num" aria-hidden="true">{{ index + 1 }}</span>
           <h3 class="s-h3">{{ step.title }}</h3>
           <p class="s-muted">{{ step.text }}</p>
         </li>
@@ -75,64 +82,93 @@ const steps = [
   </section>
 
   <section v-if="profile" class="s-section">
-    <div class="s-container teacher s-card">
-      <img v-if="profile.photoUrl" :src="profile.photoUrl" :alt="profile.name" loading="lazy" decoding="async" />
-      <div>
-        <p class="s-kicker">Your teacher</p>
-        <h2 class="s-h2">Hi, I'm {{ profile.name }}.</h2>
-        <p v-if="profile.headline" class="s-lead">{{ profile.headline }}</p>
-        <RouterLink to="/about" class="s-btn" style="margin-top: 1.5rem">More about me →</RouterLink>
+    <div class="s-container">
+      <div class="teacher s-card">
+        <div class="portrait">
+          <img v-if="profile.photoUrl" :src="profile.photoUrl" :alt="profile.name" loading="lazy" decoding="async" />
+          <template v-else><div class="s-ground" aria-hidden="true" /><PixelMascot pose="read" :scale="6" /></template>
+        </div>
+        <div class="teacher-text">
+          <h2 class="s-h2">Hi, I'm {{ profile.name }}, your teacher</h2>
+          <p v-if="profile.headline" class="s-lead">{{ profile.headline }}</p>
+          <RouterLink to="/about" class="s-btn" style="margin: 1.5rem 0 0 4px">More about me</RouterLink>
+        </div>
       </div>
     </div>
   </section>
 
-  <section v-if="articles.length" class="s-section">
+  <section v-if="articles.length" class="s-section" style="padding-top: 1rem">
     <div class="s-container">
       <div class="s-head-row">
-        <div><p class="s-kicker">Writing</p><h2 class="s-h2">Latest articles.</h2></div>
-        <RouterLink to="/articles" class="s-btn s-btn-sm">All articles →</RouterLink>
+        <h2 class="s-h2">Latest articles</h2>
+        <RouterLink to="/articles" class="s-btn s-btn-sm">All articles</RouterLink>
       </div>
-      <div class="s-grid-cards" style="margin-top: 2rem">
+      <div class="s-grid-cards articles">
         <RouterLink v-for="article in articles" :key="article.id" :to="`/articles/${article.id}`" class="s-card s-card-link s-card-pad article">
+          <h3 class="s-h3" dir="auto">{{ article.title }}</h3>
+          <p class="s-muted" dir="auto">{{ excerpt(article.content, 140) }}</p>
           <span class="s-small s-muted">{{ formatDate(article.createTime) }}</span>
-          <h3 class="s-h3">{{ article.title }}</h3>
-          <p class="s-muted">{{ excerpt(article.content, 140) }}</p>
         </RouterLink>
       </div>
     </div>
   </section>
 
-  <section class="s-section">
-    <div class="s-container final s-card">
-      <h2 class="s-h2">Ready to write your first program?</h2>
-      <p class="s-lead">Free courses are open to everyone. Create an account and start today.</p>
-      <div class="cta" style="justify-content: center">
-        <RouterLink to="/courses" class="s-btn s-btn-primary">Find your course →</RouterLink>
+  <section class="s-section" style="padding-bottom: 1rem">
+    <div class="s-container">
+      <div class="final s-card">
+        <div class="s-perch"><PixelMascot :scale="5" /></div>
+        <h2 class="s-h2">Ready to write your first program?</h2>
+        <p class="s-lead">Free courses are open to everyone. Create an account and start today.</p>
+        <div class="cta">
+          <RouterLink to="/courses" class="s-btn s-btn-primary">Find your course</RouterLink>
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.hero { position: relative; overflow: hidden; border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent); }
-.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; gap: 2rem; min-height: min(46rem, calc(100svh - 4.25rem)); padding-block: 3rem; }
-.cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
-.art { position: relative; aspect-ratio: 1; max-width: 560px; width: 100%; justify-self: end; }
+.hero { position: relative; overflow: hidden; background: var(--color-canvas) url('@/assets/pixel/sky.png') center bottom 48px / 2560px 760px repeat-x; image-rendering: pixelated; }
+.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem; min-height: min(46rem, calc(100svh - 4.5rem)); padding-bottom: 64px; }
+.copy { position: relative; z-index: 2; align-self: center; padding-block: 3rem; }
+.cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0 -4px; }
+/* The boy stands behind the ground, so his picture's cut edge never shows. */
+.art { position: relative; align-self: end; justify-self: end; aspect-ratio: 1; max-width: 560px; width: 100%; }
+.hero-ground { position: absolute; z-index: 1; inset: auto 0 0; height: 64px; border-bottom: 4px solid var(--color-line); }
 @media (max-width: 860px) {
-  .hero-grid { grid-template-columns: 1fr; text-align: center; min-height: 0; padding-block: 2.5rem 1rem; }
-  .copy .s-lead { margin-inline: auto; }
-  .cta { justify-content: center; }
-  .art { justify-self: center; max-width: 420px; }
+  .hero-grid { grid-template-columns: 1fr; gap: 0; min-height: 0; }
+  .copy { padding-block: 2.5rem 1rem; }
+  .art { justify-self: center; max-width: min(300px, 74vw); margin-top: 3.5rem; }
 }
-.how { background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-tertiary) 35%, transparent), transparent); }
-.steps { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
-.steps p { margin: .6rem 0 0; line-height: 1.6; }
-.num { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-bottom: 1rem; border-radius: .8rem; background: color-mix(in srgb, var(--color-primary) 22%, transparent); color: var(--color-accent); font-weight: 800; }
-.teacher { display: grid; grid-template-columns: 220px 1fr; gap: 2rem; align-items: center; padding: clamp(1.25rem, 3vw, 2.25rem); }
-.teacher img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 1rem; }
-@media (max-width: 640px) { .teacher { grid-template-columns: 1fr; } .teacher img { max-width: 220px; } }
-.article { display: grid; gap: .6rem; }
+
+/* The three steps really are a sequence: blocks joined by a dotted trail. */
+.how { background: var(--color-well); border-block: 4px solid var(--color-line); }
+.steps { list-style: none; padding: 0; margin: 2.75rem 0 0; display: grid; gap: 2.5rem; grid-template-columns: repeat(3, 1fr); }
+.steps li { position: relative; }
+.steps p { margin: .6rem 0 0; line-height: 1.65; max-width: 22rem; }
+.num { position: relative; z-index: 1; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin: 4px 4px 1.4rem; background: var(--color-gold); box-shadow: var(--outline), inset 0 -4px 0 #c07a12, inset 0 4px 0 #fff0b8; color: #000; font-family: var(--font-pixel); font-weight: 700; font-size: 2.4rem; line-height: 1; }
+.steps li:not(:last-child)::before { content: ''; position: absolute; top: 1.85rem; left: 4.75rem; right: -1.5rem; height: 6px; background: repeating-linear-gradient(90deg, var(--color-secondary) 0 6px, transparent 6px 18px); }
+@media (max-width: 760px) {
+  .steps { grid-template-columns: 1fr; gap: 2rem; }
+  .steps li { padding-left: 5rem; }
+  .num { position: absolute; left: 0; top: 0; }
+  .steps li:not(:last-child)::before { top: 4.6rem; bottom: -1.4rem; left: 1.7rem; right: auto; width: 6px; height: auto; background: repeating-linear-gradient(var(--color-secondary) 0 6px, transparent 6px 18px); }
+}
+
+.teacher { display: grid; grid-template-columns: 15rem 1fr; }
+.portrait { position: relative; min-height: 15rem; display: grid; align-items: end; justify-items: center; border-right: 4px solid var(--color-line); background: url('@/assets/pixel/sky.png') left 30% bottom 48px / 1280px 380px; image-rendering: pixelated; overflow: hidden; }
+.portrait .s-ground { position: absolute; inset: auto 0 0; height: 48px; }
+.portrait .mascot { margin-bottom: 48px; }
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.teacher-text { padding: clamp(1.5rem, 4vw, 2.75rem); align-self: center; }
+@media (max-width: 640px) { .teacher { grid-template-columns: 1fr; } .portrait { border-right: 0; border-bottom: 4px solid var(--color-line); } }
+
+.articles { margin-top: 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.article { display: grid; gap: .7rem; align-content: start; }
 .article p { margin: 0; line-height: 1.6; font-size: .95rem; }
-.final { text-align: center; padding: clamp(2rem, 5vw, 3.5rem); background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-primary) 28%, transparent), transparent 70%), var(--color-surface); }
+
+.final { position: relative; margin-top: 5rem; text-align: center; padding: clamp(2.25rem, 5vw, 3.5rem) 1.5rem; }
+.final .s-perch { left: 50%; transform: translateX(-50%); }
 .final .s-lead { margin-inline: auto; }
+.final .cta { justify-content: center; margin-left: 0; }
 </style>

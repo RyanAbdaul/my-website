@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import type { CourseInput, CourseStatus } from '../types'
 import { courseStatusLabel } from '../format'
-import ImageUpload from './ImageUpload.vue'
+import CoverPicker from './CoverPicker.vue'
 
 const props = defineProps<{ initial?: Partial<CourseInput>; submitLabel: string; busy?: boolean }>()
 const emit = defineEmits<{ submit: [CourseInput] }>()
@@ -50,8 +50,7 @@ function submit() {
       </div>
     </div>
     <div class="a-field">
-      <ImageUpload v-model="form.thumbnailLink" folder="courses" label="Cover image (optional)" aspect="16 / 9" />
-      <p class="a-hint">Shown on course cards and the course page. Wide pictures (16:9) look best.</p>
+      <CoverPicker v-model="form.thumbnailLink" :title="form.title" />
     </div>
     <div class="a-row" style="margin-top: 18px; justify-content: flex-end">
       <slot name="extra" />

@@ -151,12 +151,12 @@ async function save() {
 
         <template v-if="selected === 'sword'">
           <label class="a-check"><input v-model="draft.swordVisible" type="checkbox" />Show the sword</label>
-          <label class="a-check"><input v-model="draft.swordFloat" type="checkbox" :disabled="!draft.swordVisible" />Gentle floating animation</label>
+          <label class="a-check"><input v-model="draft.swordFloat" type="checkbox" :disabled="!draft.swordVisible" />Animate the sword</label>
         </template>
 
         <div :class="{ off: selected === 'sword' && !draft.swordVisible }" class="a-stack">
           <ImageUpload v-model="imageUrl" folder="site" :label="`${labels[selected]} picture`" aspect="1" :max-dimension="1400" :removable="false" />
-          <button v-if="layer.imageUrl" class="a-btn a-btn-ghost a-btn-sm" @click="layer.imageUrl = null">Use the original {{ labels[selected].toLowerCase() }}</button>
+          <button v-if="layer.imageUrl" class="a-btn a-btn-ghost a-btn-sm" @click="layer.imageUrl = null">Use the original {{ selected === 'sword' ? '3D sword' : 'character' }}</button>
           <p class="a-hint">PNG or WebP with a transparent background looks best.</p>
 
           <div>
@@ -186,13 +186,10 @@ async function save() {
 .editor { display: grid; grid-template-columns: minmax(0, 560px) minmax(280px, 1fr); gap: 22px; align-items: start; }
 @media (max-width: 960px) { .editor { grid-template-columns: 1fr; } }
 .stage {
-  position: relative; overflow: hidden; border-radius: 16px; outline: none; user-select: none; touch-action: none;
+  position: relative; overflow: hidden; outline: none; user-select: none; touch-action: none;
   border: 1px solid var(--a-border-strong);
-  background: radial-gradient(circle at 20% 3%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 60%), #000;
-  background-image: radial-gradient(circle at 20% 3%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 60%),
-    linear-gradient(color-mix(in srgb, var(--color-ink) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 5%, transparent) 1px, transparent 1px);
-  background-size: auto, 10% 10%, 10% 10%;
+  background: linear-gradient(rgb(255 255 255 / 7%) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 7%) 1px, transparent 1px), var(--color-tertiary);
+  background-size: 10% 10%;
 }
 .stage:focus-visible { box-shadow: 0 0 0 2px var(--color-accent); }
 .tips { line-height: 1.6; }

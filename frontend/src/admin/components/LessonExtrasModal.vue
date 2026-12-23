@@ -198,6 +198,6 @@ async function removeAssignment(a: AdminAssignment) {
 
 <style scoped>
 .line { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
-.kind { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--color-primary) 18%, transparent); color: var(--color-accent); flex: none; }
+.kind { display: grid; place-items: center; width: 32px; height: 32px; background: color-mix(in srgb, var(--color-primary) 18%, transparent); color: var(--color-accent); flex: none; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
+import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import { api } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import type { Assignment, Submission } from '@/lib/types'
@@ -59,10 +60,7 @@ const statusClass = { PENDING: 's-chip-warn', APPROVED: 's-chip-ok', NEEDS_WORK:
 <template>
   <article :id="`assignment-${assignment.id}`" class="s-card card">
     <header class="head">
-      <div>
-        <p class="s-kicker">Assignment</p>
-        <h3 class="s-h3">{{ assignment.title }}</h3>
-      </div>
+      <h3 class="s-h3" dir="auto">{{ assignment.title }}</h3>
       <span v-if="latest" class="s-chip" :class="statusClass[latest.status]">{{ statusText[latest.status] }}</span>
     </header>
 
@@ -71,14 +69,14 @@ const statusClass = { PENDING: 's-chip-warn', APPROVED: 's-chip-ok', NEEDS_WORK:
 
     <!-- Waiting for review -->
     <div v-if="latest?.status === 'PENDING' && !writing" class="stack">
-      <div class="notice warn">⏳ Submitted {{ formatDate(latest.submittedAt) }}. You'll get feedback by <b>{{ formatDate(latest.feedbackDueBy) }}</b>.</div>
+      <div class="s-notice s-notice-warn"><span><PixelIcon name="hourglass" class="inline" />Submitted {{ formatDate(latest.submittedAt) }}. You'll get feedback by <strong>{{ formatDate(latest.feedbackDueBy) }}</strong>.</span></div>
       <CodeEditor :model-value="latest.code" :language="assignment.language" readonly filename="your-answer" min-height="120px" label="Your submitted answer" />
     </div>
 
     <!-- Reviewed -->
     <div v-else-if="latest && !writing" class="stack">
-      <div class="feedback" :class="latest.status === 'APPROVED' ? 'ok' : 'bad'">
-        <b>{{ latest.status === 'APPROVED' ? '✓ Approved' : '✗ Not quite yet' }}</b>
+      <div class="s-notice" :class="latest.status === 'APPROVED' ? 's-notice-ok' : 's-notice-danger'">
+        <b>{{ latest.status === 'APPROVED' ? 'Approved' : 'Not quite yet' }}</b>
         <span class="s-small s-muted">reviewed {{ formatDate(latest.reviewedAt) }}</span>
         <!-- eslint-disable-next-line vue/no-v-html -- sanitized -->
         <div class="s-prose" v-html="md(latest.feedback)" />
@@ -104,7 +102,7 @@ const statusClass = { PENDING: 's-chip-warn', APPROVED: 's-chip-ok', NEEDS_WORK:
     <form v-if="writing" class="stack" @submit.prevent="submit">
       <CodeEditor v-model="code" :language="assignment.language" min-height="240px" :label="`Your answer for ${assignment.title}`">
         <template #actions>
-          <button v-if="assignment.starterCode" type="button" class="reset" @click="resetToStarter">reset</button>
+          <button v-if="assignment.starterCode" type="button" class="reset" @click="resetToStarter">Reset to starter code</button>
         </template>
       </CodeEditor>
       <label class="s-field">
@@ -133,27 +131,25 @@ const statusClass = { PENDING: 's-chip-warn', APPROVED: 's-chip-ok', NEEDS_WORK:
 </template>
 
 <style scoped>
-.card { padding: clamp(1rem, 2.5vw, 1.5rem); display: grid; gap: 1rem; }
+.card { padding: clamp(1.15rem, 2.5vw, 1.65rem); display: grid; gap: 1.1rem; }
+.card > * { min-width: 0; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-.head .s-h3 { margin-top: .3rem; }
 .task { font-size: 1rem; }
-.task :deep(ol), .task :deep(ul) { margin-top: .5rem; }
-.stack { display: grid; gap: .9rem; }
+.task :deep(> :first-child), .s-notice :deep(.s-prose > :first-child) { margin-top: 0; }
+.stack { display: grid; gap: 1rem; min-width: 0; }
+.stack > * { min-width: 0; }
+.stack > .s-btn { justify-self: start; }
+.inline { margin-inline-end: .6rem; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.notice { padding: .8rem 1rem; border-radius: .8rem; }
-.notice.warn { background: color-mix(in srgb, #fbbf24 10%, transparent); color: #fde68a; }
-.feedback { display: grid; gap: .35rem; padding: 1rem 1.1rem; border-radius: .9rem; border: 1px solid; }
-.feedback.ok { border-color: color-mix(in srgb, #34d399 40%, transparent); background: color-mix(in srgb, #34d399 8%, transparent); }
-.feedback.ok b { color: #6ee7b7; }
-.feedback.bad { border-color: color-mix(in srgb, #f87171 40%, transparent); background: color-mix(in srgb, #f87171 7%, transparent); }
-.feedback.bad b { color: #fca5a5; }
-.feedback .s-prose { font-size: .98rem; }
-details { display: grid; gap: .5rem; }
-summary { cursor: pointer; font-weight: 650; margin-bottom: .5rem; }
+.s-notice .s-prose { font-size: .98rem; color: inherit; }
+details { min-width: 0; }
+summary { margin-bottom: .6rem; font-family: var(--font-pixel); font-size: 1.35rem; font-weight: 450; line-height: 1; }
+summary:hover { color: var(--color-gold); }
+summary::marker { color: var(--color-gold); }
 .explanation { margin-top: .75rem; font-size: .98rem; }
-.reset { background: none; border: 0; color: #e5c07b; cursor: pointer; font: inherit; }
-.history { border-top: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent); padding-top: .8rem; }
-.link { background: none; border: 0; padding: 0; color: var(--color-accent); cursor: pointer; }
-.attempt { display: grid; gap: .4rem; }
+.reset { background: none; border: 0; color: var(--color-gold); font: inherit; }
+.history { border-top: 3px solid var(--color-line); padding-top: 1rem; }
+.link { background: none; border: 0; padding: 0; color: var(--color-accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.attempt { display: grid; gap: .5rem; margin-top: .75rem; }
 .attempt p { margin: 0; }
 </style>

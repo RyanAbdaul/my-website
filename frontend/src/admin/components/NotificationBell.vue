@@ -47,8 +47,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick)
 <style scoped>
 .bell { position: relative; }
 .panel { position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 24px)); max-height: 70svh; overflow: auto; z-index: 50; box-shadow: 0 20px 60px rgb(0 0 0 / 55%); }
-.item { display: grid; gap: 3px; width: 100%; text-align: left; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--a-border); background: transparent; color: inherit; cursor: pointer; }
+.item { display: grid; gap: 3px; width: 100%; text-align: left; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--a-border); background: transparent; color: inherit; cursor: var(--cursor-pointer); }
 .item:hover { background: var(--a-raised); }
 .item.unread { box-shadow: inset 3px 0 0 var(--color-primary); }
-.item.unread strong::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent); margin-left: 8px; vertical-align: middle; }
+.item.unread strong::after { content: ''; display: inline-block; width: 7px; height: 7px; background: var(--color-accent); margin-left: 8px; vertical-align: middle; }
 </style>

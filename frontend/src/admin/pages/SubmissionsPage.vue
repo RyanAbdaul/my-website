@@ -185,5 +185,5 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
 .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 @media (max-width: 960px) { .review { grid-template-columns: 1fr; } }
 .task { line-height: 1.6; margin-top: 8px; }
-summary { cursor: pointer; }
+summary { cursor: var(--cursor-pointer); }
 </style>

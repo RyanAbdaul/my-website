@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { excerpt, formatDate, readingMinutes } from '@/lib/format'
 import type { Article, Tag } from '@/lib/types'
@@ -44,8 +45,7 @@ const others = computed(() => (lead.value ? articles.value!.slice(1) : articles.
 <template>
   <section class="s-section" style="padding-bottom: 2rem">
     <div class="s-container">
-      <p class="s-kicker">Writing</p>
-      <h1 class="s-h1">Notes from the work.</h1>
+      <h1 class="s-h1">Notes from the work</h1>
       <p class="s-lead">Lessons learned while building software and teaching it.</p>
       <div class="toolbar">
         <label class="search"><span class="s-sr-only">Search articles</span><input v-model="query" class="s-input" type="search" placeholder="Search articles…" /></label>
@@ -58,20 +58,19 @@ const others = computed(() => (lead.value ? articles.value!.slice(1) : articles.
 
   <section class="s-container">
     <div v-if="articles === null" class="s-grid-cards"><div v-for="n in 3" :key="n" class="s-skeleton" style="height: 220px" /></div>
-    <div v-else-if="!articles.length" class="s-card s-empty"><b>No articles found</b>Try another search or tag.</div>
+    <div v-else-if="!articles.length" class="s-card s-empty"><PixelMascot pose="read" /><b>No articles found</b>Try another search or tag.</div>
     <template v-else>
       <RouterLink v-if="lead" :to="`/articles/${lead.id}`" class="s-card s-card-link lead">
-        <span class="s-chip">Latest</span>
-        <h2 class="s-h2">{{ lead.title }}</h2>
-        <p class="s-lead">{{ excerpt(lead.content, 260) }}</p>
-        <p class="s-small s-muted meta">{{ formatDate(lead.createTime) }} · {{ readingMinutes(lead.content) }} min read</p>
+        <h2 class="s-h2" dir="auto">{{ lead.title }}</h2>
+        <p class="s-lead" dir="auto">{{ excerpt(lead.content, 260) }}</p>
+        <p class="s-small s-muted meta">{{ formatDate(lead.createTime) }}, {{ readingMinutes(lead.content) }} min read</p>
       </RouterLink>
       <div class="s-grid-cards">
         <RouterLink v-for="article in others" :key="article.id" :to="`/articles/${article.id}`" class="s-card s-card-link s-card-pad card">
           <div class="chips"><span v-for="tag in article.tags.slice(0, 3)" :key="tag" class="s-chip">{{ tag }}</span></div>
-          <h2 class="s-h3">{{ article.title }}</h2>
-          <p class="s-muted">{{ excerpt(article.content) }}</p>
-          <p class="s-small s-muted meta">{{ formatDate(article.createTime) }} · {{ readingMinutes(article.content) }} min read</p>
+          <h2 class="s-h3" dir="auto">{{ article.title }}</h2>
+          <p class="s-muted" dir="auto">{{ excerpt(article.content) }}</p>
+          <p class="s-small s-muted meta">{{ formatDate(article.createTime) }}, {{ readingMinutes(article.content) }} min read</p>
         </RouterLink>
       </div>
     </template>
@@ -81,11 +80,11 @@ const others = computed(() => (lead.value ? articles.value!.slice(1) : articles.
 <style scoped>
 .toolbar { display: grid; gap: 1rem; margin-top: 2rem; }
 .search { max-width: 28rem; }
-.tags { display: flex; flex-wrap: wrap; gap: .5rem; }
-.lead { display: grid; gap: .5rem; padding: clamp(1.5rem, 4vw, 2.5rem); margin-bottom: 1.1rem; background: radial-gradient(circle at 90% 0%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 60%), var(--color-surface); }
-.lead .s-chip { justify-self: start; }
-.card { display: flex; flex-direction: column; gap: .7rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+.lead { display: grid; gap: .4rem; padding: clamp(1.5rem, 4vw, 2.5rem); margin: 0 0 1.75rem; }
+.card { display: flex; flex-direction: column; gap: .75rem; }
 .card p { margin: 0; line-height: 1.6; font-size: .95rem; }
-.chips { display: flex; flex-wrap: wrap; gap: .35rem; min-height: 1.6rem; }
-.meta { margin: auto 0 0 !important; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.lead .meta { margin-top: 1rem; }
+.card .meta { margin-top: auto; }
 </style>

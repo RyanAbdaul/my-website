@@ -264,12 +264,12 @@ const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 <style scoped>
 .editor { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 18px; margin-bottom: 14px; align-items: start; }
 @media (max-width: 760px) { .editor { grid-template-columns: 1fr; } .preview { max-width: 180px; } }
-.preview { aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: var(--a-raised); border: 1px solid var(--a-border); display: grid; place-items: center; text-align: center; padding: 0; }
+.preview { aspect-ratio: 9 / 16; overflow: hidden; background: var(--a-raised); border: 1px solid var(--a-border); display: grid; place-items: center; text-align: center; padding: 0; }
 .preview span { padding: 12px; }
 .preview img { width: 100%; height: 100%; object-fit: cover; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: text; }
 .tags input { flex: 1; min-width: 120px; border: 0; background: transparent; color: inherit; outline: none; }
-.x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; }
-.thumb { width: 40px; height: 54px; object-fit: cover; border-radius: 6px; display: block; }
+.x { border: 0; background: none; color: inherit; cursor: var(--cursor-pointer); padding: 0 0 0 4px; }
+.thumb { width: 40px; height: 54px; object-fit: cover; display: block; }
 .comment { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 520px; }
 </style>

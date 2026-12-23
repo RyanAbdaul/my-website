@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import CourseCover from '@/components/pixel/CourseCover.vue'
+import PixelMascot from '@/components/pixel/PixelMascot.vue'
+import ProgressTrail from '@/components/pixel/ProgressTrail.vue'
 import { api } from '@/lib/api'
 import { currentUser, verifyAdminAccess } from '@/lib/auth'
 import { formatDate, price } from '@/lib/format'
@@ -79,29 +82,29 @@ async function changePassword() {
 </script>
 
 <template>
-  <section class="s-section" style="padding-bottom: 1rem">
+  <section class="s-section" style="padding-bottom: 2.25rem">
     <div class="s-container">
-      <p class="s-kicker">My learning</p>
-      <h1 class="s-h1" style="font-size: clamp(2.2rem, 5vw, 3.6rem)">Welcome back{{ currentUser?.name ? `, ${currentUser.name.split(' ')[0]}` : '' }}.</h1>
+      <h1 class="s-h1">Welcome back{{ currentUser?.name ? `, ${currentUser.name.split(' ')[0]}` : '' }}</h1>
     </div>
   </section>
 
   <section class="s-container">
     <div v-if="courses === null" class="list"><div v-for="n in 2" :key="n" class="s-skeleton" style="height: 120px" /></div>
     <div v-else-if="!courses.length" class="s-card s-empty">
-      <b>You haven't started a course yet</b>Pick one — free courses open instantly.
+      <PixelMascot />
+      <b>You haven't started a course yet</b>Pick one to begin. Free courses open instantly.
       <div style="margin-top: 1rem"><RouterLink to="/courses" class="s-btn s-btn-primary">Browse courses</RouterLink></div>
     </div>
     <div v-else class="list">
       <article v-for="item in courses" :key="item.course.id" class="s-card mine">
-        <div class="cover"><img v-if="item.course.thumbnailLink" :src="item.course.thumbnailLink" alt="" loading="lazy" /></div>
+        <CourseCover class="cover" :title="item.course.title" :image="item.course.thumbnailLink" />
         <div class="info">
-          <h2 class="s-h3">{{ item.course.title }}</h2>
-          <div class="s-progress" style="margin-top: .8rem; max-width: 26rem"><span :style="{ width: `${percent(item)}%` }" /></div>
-          <p class="s-small s-muted" style="margin: .5rem 0 0">{{ item.completedLessons }} of {{ item.course.lessonCount }} videos · {{ percent(item) }}% complete</p>
+          <h2 class="s-h3" dir="auto">{{ item.course.title }}</h2>
+          <ProgressTrail class="trail" :percent="percent(item)" :label="`${percent(item)}% complete`" />
+          <p class="s-small s-muted" style="margin: .5rem 0 0">{{ item.completedLessons }} of {{ item.course.lessonCount }} videos done</p>
         </div>
         <RouterLink :to="{ name: 'course-content', params: { courseId: item.course.id } }" class="s-btn s-btn-primary">
-          {{ item.completedLessons ? 'Continue' : 'Start' }} →
+          {{ item.completedLessons ? 'Continue' : 'Start' }}
         </RouterLink>
       </article>
     </div>
@@ -122,7 +125,7 @@ async function changePassword() {
         <li v-for="item in visibleAssignments" :key="item.assignmentId">
           <div>
             <RouterLink :to="{ name: 'course-content', params: { courseId: item.courseId }, query: { lesson: item.lessonId, tab: 'assignments' } }" class="assignment-link"><b>{{ item.assignmentTitle }}</b></RouterLink>
-            <span class="s-small s-muted">{{ item.courseTitle }} › {{ item.lessonTitle }} · attempt {{ item.attempts }}</span>
+            <span class="s-small s-muted">{{ item.courseTitle }} / {{ item.lessonTitle }}, attempt {{ item.attempts }}</span>
             <span v-if="item.latest.status === 'PENDING'" class="s-small s-muted">Feedback by {{ formatDate(item.latest.feedbackDueBy) }}</span>
             <span v-else-if="item.latest.feedback" class="s-small feedback-line">“{{ item.latest.feedback.slice(0, 160) }}{{ item.latest.feedback.length > 160 ? '…' : '' }}”</span>
           </div>
@@ -139,9 +142,9 @@ async function changePassword() {
       <ul class="payments">
         <li v-for="payment in payments" :key="payment.id">
           <div>
-            <b>{{ payment.courseTitle }}</b>
-            <span class="s-small s-muted">{{ price(payment.amount, payment.currency) }} · {{ payment.method === 'INSTAPAY' ? 'InstaPay' : 'Vodafone Cash' }} · {{ formatDate(payment.createdAt) }}</span>
-            <span v-if="payment.status === 'PENDING'" class="s-small s-muted">We'll open the course within 24–48 hours.</span>
+            <b dir="auto">{{ payment.courseTitle }}</b>
+            <span class="s-small s-muted">{{ price(payment.amount, payment.currency) }} with {{ payment.method === 'INSTAPAY' ? 'InstaPay' : 'Vodafone Cash' }}, {{ formatDate(payment.createdAt) }}</span>
+            <span v-if="payment.status === 'PENDING'" class="s-small s-muted">We'll open the course within 24–48 hours. <RouterLink v-if="payment.courseId" :to="{ name: 'checkout', params: { courseId: payment.courseId } }" class="s-accent">Check the status</RouterLink></span>
             <span v-if="payment.adminNote && payment.status !== 'APPROVED'" class="s-small note">“{{ payment.adminNote }}”</span>
           </div>
           <span class="s-chip" :class="statusClass[payment.status]">{{ statusText[payment.status] }}</span>
@@ -159,7 +162,7 @@ async function changePassword() {
           <button class="s-btn" :disabled="!code.trim()">Unlock</button>
         </div>
         <p v-if="codeError" class="s-error" role="alert">{{ codeError }}</p>
-        <p v-if="codeMessage" class="s-hint" style="color: #6ee7b7">{{ codeMessage }}</p>
+        <p v-if="codeMessage" class="s-success" role="status">{{ codeMessage }}</p>
       </form>
 
       <div id="account" class="s-card s-card-pad">
@@ -175,28 +178,30 @@ async function changePassword() {
           <button class="s-btn s-btn-sm" style="margin-top: .6rem">Change password</button>
         </form>
         <p v-if="accountError" class="s-error" role="alert">{{ accountError }}</p>
-        <p v-if="accountMessage" class="s-hint" style="color: #6ee7b7">{{ accountMessage }}</p>
+        <p v-if="accountMessage" class="s-success" role="status">{{ accountMessage }}</p>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.list { display: grid; gap: .9rem; }
-.mine { display: grid; grid-template-columns: 9rem 1fr auto; gap: 1.25rem; align-items: center; padding: .9rem 1.2rem .9rem .9rem; }
-.cover { aspect-ratio: 16 / 9; border-radius: .8rem; overflow: hidden; background: linear-gradient(135deg, var(--color-tertiary), var(--color-secondary)); }
-.cover img { width: 100%; height: 100%; object-fit: cover; }
-@media (max-width: 640px) { .mine { grid-template-columns: 1fr; } .cover { display: none; } }
-.two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; margin-top: 2.5rem; align-items: start; }
+.list { display: grid; gap: 1.75rem; }
+.mine { display: grid; grid-template-columns: 13rem 1fr auto; gap: 1.75rem; align-items: center; padding-right: 1.5rem; }
+.cover { align-self: stretch; aspect-ratio: auto; min-height: 9rem; border-right: 4px solid var(--color-line); }
+.info { padding-block: 1.25rem 1.4rem; min-width: 0; }
+.trail { max-width: 30rem; margin-top: .5rem; }
+@media (max-width: 760px) { .mine { grid-template-columns: 1fr; gap: 0; padding: 0 1.25rem 1.4rem; } .cover { display: none; } }
+.two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.75rem; margin-top: 3rem; align-items: start; }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
-.side { display: grid; gap: 1rem; }
-.payments { list-style: none; margin: 1rem 0 0; padding: 0; }
-.payments li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .9rem 0; border-top: 1px solid color-mix(in srgb, var(--color-ink) 8%, transparent); }
-.payments li > div { display: grid; gap: .25rem; }
-.note { color: #fecaca; }
-.filters { display: flex; flex-wrap: wrap; gap: .4rem; }
+.side { display: grid; gap: 1.75rem; }
+.payments { list-style: none; margin: 1.1rem 0 0; padding: 0; }
+.payments li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1rem 0; border-top: 3px solid var(--color-line); }
+.payments li > div { display: grid; gap: .25rem; min-width: 0; }
+.note { color: var(--color-danger); }
+.filters { display: flex; flex-wrap: wrap; gap: .3rem; }
 .assignment-link { color: inherit; text-decoration: none; }
-.assignment-link:hover { color: var(--color-accent); }
-.feedback-line { color: color-mix(in srgb, var(--color-ink) 75%, transparent); }
-.code-row { display: flex; gap: .5rem; margin-top: .75rem; }
+.assignment-link:hover { color: var(--color-gold); }
+.feedback-line { color: #e6def5; }
+.code-row { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; }
+.code-row .s-input { min-width: 0; }
 </style>

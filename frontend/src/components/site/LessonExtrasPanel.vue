@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import { api } from '@/lib/api'
 import { downloadWithAuth, fileSize } from '@/lib/download'
 import type { LessonExtras, Submission } from '@/lib/types'
@@ -40,8 +41,8 @@ async function download(url: string, name: string) {
 <template>
   <section v-if="hasAny" class="extras">
     <div class="tabs" role="tablist">
-      <button role="tab" :aria-selected="tab === 'resources'" @click="tab = 'resources'">📎 Resources <span>{{ extras!.resources.length }}</span></button>
-      <button role="tab" :aria-selected="tab === 'assignments'" @click="tab = 'assignments'">📝 Assignments <span>{{ extras!.assignments.length }}</span></button>
+      <button role="tab" :aria-selected="tab === 'resources'" @click="tab = 'resources'"><PixelIcon name="clip" />Resources <span>{{ extras!.resources.length }}</span></button>
+      <button role="tab" :aria-selected="tab === 'assignments'" @click="tab = 'assignments'"><PixelIcon name="pencil" />Assignments <span>{{ extras!.assignments.length }}</span></button>
     </div>
 
     <div v-if="tab === 'resources'">
@@ -49,10 +50,10 @@ async function download(url: string, name: string) {
       <ul class="resources">
         <li v-for="item in extras!.resources" :key="item.id">
           <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="s-card resource">
-            <span class="icon" aria-hidden="true">↗</span><span><b>{{ item.title }}</b><small class="s-muted">{{ item.url.replace(/^https?:\/\//, '').slice(0, 60) }}</small></span>
+            <span class="icon"><PixelIcon name="external" /></span><span><b>{{ item.title }}</b><small class="s-muted">{{ item.url.replace(/^https?:\/\//, '').slice(0, 60) }}</small></span>
           </a>
           <button v-else class="s-card resource" @click="download(item.downloadUrl!, item.fileName!)">
-            <span class="icon" aria-hidden="true">⤓</span><span><b>{{ item.title }}</b><small class="s-muted">{{ item.fileName }} · {{ fileSize(item.fileSize) }}</small></span>
+            <span class="icon"><PixelIcon name="download" /></span><span><b>{{ item.title }}</b><small class="s-muted">{{ item.fileName }}, {{ fileSize(item.fileSize) }}</small></span>
           </button>
         </li>
       </ul>
@@ -67,16 +68,18 @@ async function download(url: string, name: string) {
 </template>
 
 <style scoped>
-.extras { margin-top: 2rem; }
-.tabs { display: flex; gap: .4rem; border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); margin-bottom: 1.25rem; }
-.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--color-muted-ink); padding: .7rem .9rem; font-weight: 650; cursor: pointer; margin-bottom: -1px; }
-.tabs button[aria-selected='true'] { color: var(--color-ink); border-bottom-color: var(--color-primary); }
-.tabs span { margin-left: .3rem; padding: 0 .45rem; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 10%, transparent); font-size: .8rem; }
-.resources { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-.resource { display: flex; align-items: center; gap: .9rem; width: 100%; padding: .85rem 1rem; color: inherit; text-decoration: none; text-align: left; cursor: pointer; font: inherit; }
-.resource:hover { border-color: var(--color-accent); }
+.extras { margin-top: 2.25rem; }
+.tabs { display: flex; gap: .25rem; border-bottom: 4px solid var(--color-line); margin-bottom: 1.5rem; }
+.tabs button { display: inline-flex; align-items: center; gap: .55rem; background: none; border: 0; color: var(--color-muted-ink); padding: .7rem 1rem .8rem; font-family: var(--font-pixel); font-weight: 450; font-size: 1.4rem; line-height: 1; }
+.tabs button:hover { color: var(--color-ink); }
+.tabs button[aria-selected='true'] { color: var(--color-ink); background: var(--color-surface-raised); box-shadow: inset 0 4px 0 var(--color-gold); }
+.tabs button > span { color: var(--color-gold); }
+.resources { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.resource { display: flex; align-items: center; gap: 1rem; width: 100%; padding: .85rem 1rem 1rem; border: 0; color: inherit; text-decoration: none; text-align: start; }
+.resource:hover { --line-color: var(--color-gold); }
 .resource > span:last-child { display: grid; gap: .15rem; min-width: 0; }
 .resource small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.icon { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: .7rem; background: color-mix(in srgb, var(--color-primary) 18%, transparent); color: var(--color-accent); flex: none; }
-.assignments { display: grid; gap: 1.25rem; }
+.icon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; background: var(--color-tertiary); color: var(--color-gold); flex: none; }
+.assignments { display: grid; gap: 1.5rem; }
+@media (max-width: 480px) { .tabs button { padding-inline: .6rem; font-size: 1.25rem; } }
 </style>
