@@ -169,9 +169,11 @@ class FeedIntegrationTest {
         as(admin, delete("/admin/feeds/comments/" + commentId)).andExpect(status().isNotFound());
         mvc.perform(get("/feeds/" + shortId + "/comments")).andExpect(jsonPath("$.totalItems").value(1));
 
-        // Deleting the short removes its comments.
+        // Deleting the short hides its comments; an undo brings them back with it.
         as(admin, delete("/admin/feeds/" + shortId)).andExpect(status().isNoContent());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM short_comments", Integer.class)).isZero();
+        mvc.perform(get("/feeds/" + shortId + "/comments")).andExpect(status().isNotFound());
+        as(admin, post("/admin/trash/short/" + shortId + "/restore")).andExpect(status().isNoContent());
+        mvc.perform(get("/feeds/" + shortId + "/comments")).andExpect(jsonPath("$.totalItems").value(1));
     }
 
     // ------------------------------------------------------------ helpers

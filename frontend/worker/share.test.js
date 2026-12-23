@@ -98,3 +98,16 @@ test('summary drops markdown and shortens', () => {
   assert.equal(summary('## Hi\n\n[link](https://x.y) ```code```'), 'Hi link')
   assert.equal(summary('a'.repeat(300)).length, 181)
 })
+
+test('video reflections and events', async () => {
+  api({
+    [`/api/articles/${ID}`]: { title: 'Looking back at my SQL video', content: 'I would start with **joins**.', youtubeId: 'abcdefghijk' },
+    [`/api/events/${ID}`]: { title: 'Ask me anything', description: 'Bring questions.', startsAt: '2027-07-01T17:00:00Z' },
+  })
+  const video = await visit(`/videos/${ID}`)
+  assert.equal(tag(video, 'og:title'), 'Looking back at my SQL video')
+  assert.equal(tag(video, 'og:image'), 'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg')
+  const event = await visit(`/events/${ID}`)
+  assert.match(tag(event, 'og:description'), /^Thursday,? 1 July.* 8:00 pm, Cairo time\. Bring questions\.$/)
+  assert.equal(tag(event, 'og:image'), `${SITE}/share/rocket-violet.png`)
+})

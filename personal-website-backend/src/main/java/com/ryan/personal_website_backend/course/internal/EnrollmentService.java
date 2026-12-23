@@ -73,7 +73,7 @@ class EnrollmentService implements CourseAccess {
 
     @Override
     public long totalEnrollments() {
-        return enrollmentRepo.count();
+        return enrollmentRepo.countInExistingCourses();
     }
 
     // ------------------------------------------------------------ student self-service
@@ -97,9 +97,7 @@ class EnrollmentService implements CourseAccess {
         Map<UUID, Long> completed = completedByCourse(studentId);
         return enrollments.stream().map(e -> {
             UUID courseId = e.getCourse().getId();
-            UUID lastLessonId = courseProgressRepo.findByStudentIdAndCourseId(studentId, courseId)
-                    .map(progress -> progress.getLastLesson() == null ? null : progress.getLastLesson().getId())
-                    .orElse(null);
+            UUID lastLessonId = courseProgressRepo.lastLessonId(studentId, courseId).orElse(null);
             return new MyCourseResponse(
                     CatalogService.toResponse(e.getCourse(), stats.getOrDefault(courseId, new long[2])),
                     e.getSource(), e.getEnrolledAt() == null ? null : e.getEnrolledAt().toInstant(),

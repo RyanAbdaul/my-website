@@ -1,6 +1,4 @@
-package com.ryan.personal_website_backend.feed.internal;
-
-import com.ryan.personal_website_backend.shared.BadRequestException;
+package com.ryan.personal_website_backend.shared;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -9,16 +7,16 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Extracts the 11-character video id from a YouTube link; anything that is not YouTube is rejected. */
-final class YouTubeLinks {
+public final class YouTubeLinks {
 
     private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
     private static final Set<String> YOUTUBE_HOSTS = Set.of("youtube.com", "www.youtube.com", "m.youtube.com");
-    private static final String INVALID = "Paste a YouTube Shorts link, e.g. https://youtube.com/shorts/VIDEO_ID or https://youtu.be/VIDEO_ID.";
+    private static final String INVALID = "Paste a YouTube link, e.g. https://youtu.be/VIDEO_ID or https://youtube.com/shorts/VIDEO_ID.";
 
     private YouTubeLinks() {
     }
 
-    static String videoId(String link) {
+    public static String videoId(String link) {
         if (link == null || link.isBlank()) throw new BadRequestException(INVALID);
         String trimmed = link.trim();
         if (!trimmed.contains("://")) trimmed = "https://" + trimmed;

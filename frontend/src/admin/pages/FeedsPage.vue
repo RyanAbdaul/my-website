@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { api } from '@/lib/api'
 import type { FeedShort, FeedTag } from '@/lib/types'
 import { formatDate, timeAgo } from '../format'
 import type { AdminCourse, Page } from '../types'
-import { confirm, run } from '../ui'
+import PinButton from '../components/PinButton.vue'
+import { confirm, deletedToast, run } from '../ui'
 
 type AdminComment = { id: string; shortId: string; authorName: string; authorEmail: string | null; body: string; createdAt: string }
-type Form = { url: string; title: string; tags: string[]; courseId: string; publishedAt: string }
+type Form = { url: string; title: string; tags: string[]; courseId: string; publishedAt: string; draft: boolean }
+type AdminShort = FeedShort & { draft: boolean }
 
-const shorts = ref<Page<FeedShort>>()
+const shorts = ref<Page<AdminShort>>()
 const page = ref(0)
 const query = ref('')
 const courses = ref<AdminCourse[]>([])
 const knownTags = ref<FeedTag[]>([])
 
-const editing = ref<FeedShort | 'new' | null>(null)
+const route = useRoute()
+const editing = ref<AdminShort | 'new' | null>(null)
 const form = ref<Form>(emptyForm())
 const tagInput = ref('')
 const busy = ref(false)
@@ -24,7 +28,7 @@ const commentsFor = ref<FeedShort | null>(null)
 const comments = ref<Page<AdminComment>>()
 
 function emptyForm(): Form {
-  return { url: '', title: '', tags: [], courseId: '', publishedAt: '' }
+  return { url: '', title: '', tags: [], courseId: '', publishedAt: '', draft: false }
 }
 
 /** Same rules as the backend: only YouTube links (shorts, youtu.be, watch, embed). */
@@ -42,7 +46,7 @@ const suggestions = computed(() => {
 async function load() {
   const params = new URLSearchParams({ page: String(page.value) })
   if (query.value.trim()) params.set('q', query.value.trim())
-  shorts.value = await run(() => api<Page<FeedShort>>(`/admin/feeds?${params}`))
+  shorts.value = await run(() => api<Page<AdminShort>>(`/admin/feeds?${params}`))
 }
 async function loadTags() {
   knownTags.value = await api<FeedTag[]>('/feeds/tags').catch(() => [])
@@ -50,6 +54,10 @@ async function loadTags() {
 onMounted(async () => {
   await load()
   void loadTags()
+  if (route.query.edit) {
+    const wanted = await run(() => api<AdminShort>(`/admin/feeds/${String(route.query.edit)}`))
+    if (wanted) openEdit(wanted)
+  }
   courses.value = (await run(() => api<AdminCourse[]>('/admin/courses'))) ?? []
 })
 let timer: ReturnType<typeof setTimeout>
@@ -72,7 +80,7 @@ function openNew() {
   form.value = emptyForm()
   tagInput.value = ''
 }
-function openEdit(short: FeedShort) {
+function openEdit(short: AdminShort) {
   editing.value = short
   form.value = {
     url: `https://youtube.com/shorts/${short.youtubeId}`,
@@ -80,6 +88,7 @@ function openEdit(short: FeedShort) {
     tags: [...short.tags],
     courseId: short.course?.id ?? '',
     publishedAt: toLocalInput(short.publishedAt),
+    draft: short.draft,
   }
   tagInput.value = ''
 }
@@ -104,11 +113,12 @@ async function save() {
     tags: form.value.tags,
     courseId: form.value.courseId || null,
     publishedAt: form.value.publishedAt ? new Date(form.value.publishedAt).toISOString() : null,
+    draft: form.value.draft,
   }
   busy.value = true
   const saved = await run(
     () => api<FeedShort>(existing ? `/admin/feeds/${existing.id}` : '/admin/feeds', { method: existing ? 'PUT' : 'POST', body: JSON.stringify(body) }),
-    existing ? 'Short updated.' : 'Short added to the feed.',
+    form.value.draft ? 'Draft saved.' : existing ? 'Short updated.' : 'Short added to the feed.',
   )
   busy.value = false
   if (!saved) return
@@ -118,12 +128,12 @@ async function save() {
 async function remove(short: FeedShort) {
   const ok = await confirm({
     title: `Delete “${short.title}”?`,
-    message: `It leaves the feed along with its ${short.commentCount} comment(s). The YouTube video itself is not touched.`,
+    message: `It leaves the feed along with its ${short.commentCount} comment(s). You can bring it back from the trash for 30 days. The YouTube video itself is not touched.`,
     confirmLabel: 'Delete short',
     danger: true,
   })
   if (!ok) return
-  await run(() => api(`/admin/feeds/${short.id}`, { method: 'DELETE' }), 'Short deleted.')
+  if (await run(() => api(`/admin/feeds/${short.id}`, { method: 'DELETE' }).then(() => true))) deletedToast('Short deleted.', 'short', short.id, load)
   if (commentsFor.value?.id === short.id) commentsFor.value = null
   if (editing.value !== 'new' && editing.value?.id === short.id) editing.value = null
   await Promise.all([load(), loadTags()])
@@ -198,8 +208,10 @@ const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
             <p class="a-hint">Orders the feed. Leave empty for “now”.</p>
           </div>
         </div>
+        <label class="a-check"><input v-model="form.draft" type="checkbox" />Draft: not in the feed yet</label>
         <div class="a-row">
-          <button class="a-btn a-btn-primary" :disabled="busy || !previewId || !form.title.trim()">{{ editing === 'new' ? 'Add to feed' : 'Save changes' }}</button>
+          <button class="a-btn a-btn-primary" :disabled="busy || !previewId || !form.title.trim()">{{ form.draft ? 'Save draft' : editing === 'new' || editing.draft ? 'Add to feed' : 'Save changes' }}</button>
+          <PinButton v-if="editing !== 'new' && !editing.draft" :key="editing.id" kind="SHORT" :target-id="editing.id" where="the Feeds tab" />
           <button type="button" class="a-btn a-btn-ghost" @click="editing = null">Cancel</button>
         </div>
       </form>
@@ -214,7 +226,7 @@ const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
           <tbody>
             <tr v-for="short in shorts.items" :key="short.id" class="a-clickable" @click="openEdit(short)">
               <td style="width: 54px"><img class="thumb" :src="thumb(short.youtubeId)" alt="" loading="lazy" /></td>
-              <td><b>{{ short.title }}</b><div class="a-small a-muted a-mono">{{ short.youtubeId }}</div></td>
+              <td><b>{{ short.title }}</b><div class="a-small a-muted a-mono">{{ short.youtubeId }} <span v-if="short.draft" class="a-badge a-badge-warn">Draft</span></div></td>
               <td><span v-for="tag in short.tags" :key="tag" class="a-badge" style="margin: 2px">#{{ tag }}</span></td>
               <td class="a-muted">{{ short.course?.title ?? '—' }}</td>
               <td class="a-muted">{{ formatDate(short.publishedAt) }}</td>

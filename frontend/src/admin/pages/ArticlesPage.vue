@@ -5,15 +5,19 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { api } from '@/lib/api'
 import { formatDate } from '../format'
-import type { Article, LinkedInPublication, Tag } from '../types'
-import { confirm, run } from '../ui'
+import PinButton from '../components/PinButton.vue'
+import type { AdminCourse, Article, LinkedInPublication, Tag } from '../types'
+import { confirm, deletedToast, run } from '../ui'
 
 const route = useRoute()
 const router = useRouter()
 const articles = ref<Article[]>()
 const tags = ref<Tag[]>([])
 const query = ref('')
-const form = ref({ title: '', content: '', tags: [] as string[] })
+const form = ref({ title: '', content: '', tags: [] as string[], videoUrl: '', courseId: '' })
+/** The article as it was last saved; undefined for a new one. */
+const saved = ref<Article>()
+const courses = ref<AdminCourse[]>([])
 const tagInput = ref('')
 const preview = ref(false)
 const busy = ref(false)
@@ -29,18 +33,22 @@ const suggestions = computed(() => {
 })
 
 async function load() {
-  articles.value = (await run(() => api<Article[]>('/articles'))) ?? []
+  articles.value = (await run(() => api<Article[]>('/admin/articles'))) ?? []
 }
 async function openEditor() {
   preview.value = false
   linkedIn.value = undefined
   const existing = articleId.value ? articles.value?.find((a) => a.id === articleId.value) ?? (await run(() => api<Article>(`/articles/${articleId.value}`))) : undefined
-  form.value = existing ? { title: existing.title, content: existing.content, tags: [...existing.tags] } : { title: '', content: '', tags: [] }
-  if (existing) linkedIn.value = await api<LinkedInPublication>(`/linkedin/articles/${existing.id}`).catch(() => undefined)
+  saved.value = existing
+  form.value = existing
+    ? { title: existing.title, content: existing.content, tags: [...existing.tags], videoUrl: existing.youtubeId ? `https://youtu.be/${existing.youtubeId}` : '', courseId: existing.courseId ?? '' }
+    : { title: '', content: '', tags: [], videoUrl: '', courseId: '' }
+  if (existing && !existing.draft) linkedIn.value = await api<LinkedInPublication>(`/linkedin/articles/${existing.id}`).catch(() => undefined)
 }
 onMounted(async () => {
   await load()
   tags.value = await api<Tag[]>('/tags').catch(() => [])
+  courses.value = await api<AdminCourse[]>('/admin/courses').catch(() => [])
   if (editing.value) await openEditor()
 })
 watch(() => route.fullPath, () => editing.value && openEditor())
@@ -57,20 +65,26 @@ function onTagKey(event: KeyboardEvent) {
   } else if (event.key === 'Backspace' && !tagInput.value) form.value.tags.pop()
 }
 
-async function save() {
+const publicPath = (article: Article) => `${article.youtubeId ? '/videos' : '/articles'}/${article.id}`
+
+/** `draft`: keep it to yourself. The first time it is published, it is also shared on LinkedIn. */
+async function save(draft: boolean) {
   busy.value = true
-  const saved = await run(
-    () => api<Article>(articleId.value ? `/admin/articles/${articleId.value}` : '/admin/articles', { method: articleId.value ? 'PUT' : 'POST', body: JSON.stringify(form.value) }),
-    articleId.value ? 'Article updated.' : 'Article published. It will be shared on LinkedIn if connected.',
+  const wasPublic = saved.value && !saved.value.draft
+  const result = await run(
+    () => api<Article>(articleId.value ? `/admin/articles/${articleId.value}` : '/admin/articles', { method: articleId.value ? 'PUT' : 'POST', body: JSON.stringify({ ...form.value, videoUrl: form.value.videoUrl.trim() || null, courseId: form.value.courseId || null, draft }) }),
+    draft ? (wasPublic ? 'Taken off the site. It is a draft again.' : 'Draft saved.') : wasPublic ? 'Changes are live.' : 'Published. It is shared on LinkedIn if connected.',
   )
   busy.value = false
-  if (!saved) return
+  if (!result) return
+  saved.value = result
   await load()
-  void router.push(`/admin/articles/${saved.id}`)
+  if (articleId.value) await openEditor()
+  else void router.push(`/admin/articles/${result.id}`)
 }
 async function remove(article: Article) {
-  if (!(await confirm({ title: `Delete “${article.title}”?`, confirmLabel: 'Delete article', danger: true }))) return
-  await run(() => api(`/admin/articles/${article.id}`, { method: 'DELETE' }), 'Article deleted.')
+  if (!(await confirm({ title: `Delete “${article.title}”?`, message: 'You can bring it back from the trash for 30 days.', confirmLabel: 'Delete article', danger: true }))) return
+  if (await run(() => api(`/admin/articles/${article.id}`, { method: 'DELETE' }).then(() => true))) deletedToast('Article deleted.', 'article', article.id, load)
   await load()
   if (articleId.value === article.id) void router.push('/admin/articles')
 }
@@ -84,7 +98,7 @@ async function shareOnLinkedIn() {
   <div class="a-page">
     <template v-if="!editing">
       <div class="a-page-head">
-        <div><h1>Articles</h1><p>Write in Markdown. New articles are shared on LinkedIn automatically when it's connected.</p></div>
+        <div><h1>Articles</h1><p>Articles and video reflections, written in Markdown. Publishing shares them on LinkedIn when it's connected.</p></div>
         <div class="a-row">
           <input v-model="query" class="a-input" type="search" placeholder="Filter…" style="width: 220px" />
           <RouterLink to="/admin/articles/new" class="a-btn a-btn-primary">+ New article</RouterLink>
@@ -97,9 +111,9 @@ async function shareOnLinkedIn() {
           <thead><tr><th>Title</th><th>Tags</th><th>Published</th><th /></tr></thead>
           <tbody>
             <tr v-for="article in visible" :key="article.id" class="a-clickable" @click="router.push(`/admin/articles/${article.id}`)">
-              <td><b>{{ article.title }}</b></td>
+              <td><b dir="auto">{{ article.title }}</b><div class="a-small a-muted">{{ article.youtubeId ? 'Video reflection' : 'Article' }}</div></td>
               <td><span v-for="tag in article.tags" :key="tag" class="a-badge" style="margin: 2px">{{ tag }}</span></td>
-              <td class="a-muted">{{ formatDate(article.createTime) }}</td>
+              <td class="a-muted"><span v-if="article.draft" class="a-badge a-badge-warn">Draft</span><template v-else>{{ formatDate(article.createTime) }}</template></td>
               <td style="text-align: right"><button class="a-btn a-btn-ghost a-btn-sm" @click.stop="remove(article)">Delete</button></td>
             </tr>
           </tbody>
@@ -110,10 +124,14 @@ async function shareOnLinkedIn() {
     <template v-else>
       <RouterLink to="/admin/articles" class="a-small a-muted">← All articles</RouterLink>
       <div class="a-page-head" style="margin-top: 8px">
-        <h1>{{ articleId ? 'Edit article' : 'New article' }}</h1>
+        <h1>{{ articleId ? 'Edit' : 'New' }} {{ form.videoUrl ? 'reflection' : 'article' }} <span v-if="saved?.draft" class="a-badge a-badge-warn" style="vertical-align: middle">Draft</span></h1>
         <div class="a-row">
-          <a v-if="articleId" :href="`/articles/${articleId}`" target="_blank" rel="noopener" class="a-btn">View ↗</a>
-          <button class="a-btn a-btn-primary" :disabled="busy || !form.title.trim() || !form.content.trim()" @click="save">{{ articleId ? 'Save changes' : 'Publish' }}</button>
+          <template v-if="saved && articleId">
+            <PinButton v-if="!saved.draft" :key="saved.id" kind="ARTICLE" :target-id="saved.id" :where="saved.youtubeId ? 'the Videos page' : 'the Articles page'" />
+            <a v-if="!saved.draft" :href="publicPath(saved)" target="_blank" rel="noopener" class="a-btn">View ↗</a>
+          </template>
+          <button class="a-btn" :disabled="busy || !form.title.trim() || !form.content.trim()" @click="save(true)">{{ saved && articleId && !saved.draft ? 'Unpublish' : 'Save draft' }}</button>
+          <button class="a-btn a-btn-primary" :disabled="busy || !form.title.trim() || !form.content.trim()" @click="save(false)">{{ saved && articleId && !saved.draft ? 'Save changes' : 'Publish' }}</button>
         </div>
       </div>
       <div class="editor">
@@ -126,6 +144,19 @@ async function shareOnLinkedIn() {
           <div v-if="suggestions.length" class="a-row" style="margin-top: 6px">
             <button v-for="tag in suggestions" :key="tag.id" class="a-btn a-btn-sm" @mousedown.prevent="addTag(tag.name)">{{ tag.name }}</button>
           </div>
+          <div class="a-grid-2 a-field">
+            <div>
+              <label class="a-label" for="article-video">YouTube video (makes it a video reflection)</label>
+              <input id="article-video" v-model="form.videoUrl" class="a-input" type="url" inputmode="url" placeholder="https://youtu.be/…" />
+            </div>
+            <div>
+              <label class="a-label" for="article-course">Matching course (optional)</label>
+              <select id="article-course" v-model="form.courseId" class="a-select">
+                <option value="">None</option>
+                <option v-for="course in courses" :key="course.id" :value="course.id">{{ course.title }}</option>
+              </select>
+            </div>
+          </div>
           <div class="a-tabs" style="margin: 14px 0 10px">
             <button class="a-tab" :aria-selected="!preview" @click="preview = false">Write</button>
             <button class="a-tab" :aria-selected="preview" @click="preview = true">Preview</button>
@@ -134,7 +165,7 @@ async function shareOnLinkedIn() {
           <!-- eslint-disable-next-line vue/no-v-html -- sanitized with DOMPurify -->
           <article v-else class="prose" v-html="rendered" />
         </div>
-        <aside v-if="articleId" class="a-card a-card-pad a-stack">
+        <aside v-if="saved && articleId && !saved.draft" class="a-card a-card-pad a-stack">
           <h3>LinkedIn</h3>
           <p v-if="!linkedIn" class="a-muted a-small">Loading…</p>
           <template v-else>

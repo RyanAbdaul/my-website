@@ -125,10 +125,16 @@ function handleEvent(raw: string) {
     if (notification.type.startsWith('PAYMENT')) paymentsVersion.value++
     if (notification.type.startsWith('ASSIGNMENT')) submissionsVersion.value++
     void refreshPending()
-    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-      new Notification(notification.title, { body: notification.body ?? undefined, tag: notification.id })
-    }
+    void showWhileHidden(notification)
   }
+}
+
+/** For computers without phone-style alerts; with them, the same news already arrives that way. */
+async function showWhileHidden(notification: AdminNotification) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return
+  const registration = await navigator.serviceWorker?.getRegistration('/admin')
+  if (await registration?.pushManager?.getSubscription()) return
+  new Notification(notification.title, { body: notification.body ?? undefined, tag: notification.id })
 }
 
 function setUnread(count: number) {

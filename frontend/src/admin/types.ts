@@ -39,6 +39,7 @@ export type Lesson = {
   orderIndex: number | null
   resourceCount?: number
   assignmentCount?: number
+  draft?: boolean
 }
 export type Unit = { id: string; sectionId: string; title: string; description: string | null; orderIndex: number; lessons: Lesson[] }
 export type Section = { id: string; courseId: string; title: string; description: string | null; orderIndex: number; units: Unit[] }
@@ -50,6 +51,7 @@ export type LessonInput = {
   durationMinutes: number | null
   freePreview: boolean
   position?: number | null
+  draft?: boolean
 }
 
 export type CourseEnrollment = {
@@ -138,7 +140,46 @@ export type AccessCode = {
 
 export type AdminNotification = { id: string; type: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string }
 
-export type Article = { id: string; title: string; content: string; createTime: string; tags: string[] }
+export type Article = {
+  id: string
+  title: string
+  content: string
+  createTime: string
+  tags: string[]
+  draft: boolean
+  youtubeId: string | null
+  courseId: string | null
+  courseTitle: string | null
+}
+export type TodayItem = { kind: string; title: string; subtitle: string | null; since: string; dueBy: string | null; link: string }
+export type Today = { waiting: TodayItem[]; drafts: TodayItem[]; lastBackup: { finishedAt: string; ok: boolean; detail: string } | null }
+export type SavedReply = { id: string; title: string; body: string }
+export type YouTubeVideo = { youtubeId: string; url: string; title: string | null; isShort: boolean }
+export type PinKind = 'COURSE' | 'ARTICLE' | 'SHORT' | 'EVENT' | 'ANNOUNCEMENT'
+export type Pin = { id: string; kind: PinKind; targetId: string | null; title: string; link: string | null; onHome: boolean; until: string | null; visible: boolean }
+export type TrashedItem = { kind: string; id: string; title: string; deletedAt: string }
+export type ActivityRow = { id: string; at: string; actor: string; action: string; item: string | null }
+export type PushSettings = { publicKey: string; devices: { id: string; endpoint: string; device: string; createdAt: string }[] }
+export type AdminEvent = {
+  id: string
+  title: string
+  description: string | null
+  startsAt: string
+  startsAtCairo: string
+  endsAt: string
+  durationMinutes: number
+  capacity: number | null
+  signups: number
+  cancelled: boolean
+  draft: boolean
+  joinUrl: string | null
+  recordingUrl: string | null
+}
+export type AdminEventDetail = {
+  event: AdminEvent
+  guests: { studentId: string; name: string; email: string; signedUpAt: string; reminded: boolean }[]
+  remindersReady: boolean
+}
 export type Tag = { id: string; name: string }
 export type LinkedInConnection = { configured: boolean; connected: boolean; personUrn: string | null; expiresAt: string | null }
 export type LinkedInPublication = { articleId: string; status: string; linkedInPostUrn: string | null; failureMessage: string | null; publishedAt: string | null }

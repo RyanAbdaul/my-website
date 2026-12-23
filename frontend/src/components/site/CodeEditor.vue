@@ -8,12 +8,13 @@ import { t } from '@/lib/i18n'
  * Language packs load on demand so pages without an editor stay light.
  */
 const model = defineModel<string>({ default: '' })
-const props = withDefaults(defineProps<{ language?: string; readonly?: boolean; filename?: string; minHeight?: string; label?: string }>(), {
+const props = withDefaults(defineProps<{ language?: string; readonly?: boolean; filename?: string; minHeight?: string; label?: string; wrap?: boolean }>(), {
   language: 'text',
   readonly: false,
   filename: '',
   minHeight: '220px',
   label: '',
+  wrap: false,
 })
 
 const host = ref<HTMLElement>()
@@ -52,6 +53,7 @@ async function build() {
         await languageSupport(props.language),
         EditorState.readOnly.of(props.readonly),
         View.editable.of(!props.readonly),
+        props.wrap ? View.lineWrapping : [],
         View.contentAttributes.of({ 'aria-label': props.label || t('Code editor') }),
         View.theme({
           '&': { minHeight: props.minHeight, fontSize: '14px', backgroundColor: '#130929' },
@@ -70,7 +72,7 @@ async function build() {
 
 onMounted(build)
 onBeforeUnmount(() => view.value?.destroy())
-watch(() => [props.language, props.readonly], build)
+watch(() => [props.language, props.readonly, props.wrap], build)
 // Outside changes (e.g. "reset to starter code") flow into the editor.
 watch(model, (value) => {
   const current = view.value?.state.doc.toString()

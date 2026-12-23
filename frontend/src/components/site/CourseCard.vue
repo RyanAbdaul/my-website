@@ -5,7 +5,7 @@ import type { Course } from '@/lib/types'
 import CourseCover from '@/components/pixel/CourseCover.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 
-defineProps<{ course: Course; enrolled?: boolean; progress?: number | null }>()
+defineProps<{ course: Course; enrolled?: boolean; progress?: number | null; pinned?: boolean }>()
 </script>
 
 <template>
@@ -13,6 +13,7 @@ defineProps<{ course: Course; enrolled?: boolean; progress?: number | null }>()
     <div class="cover">
       <CourseCover :title="course.title" :image="course.thumbnailLink" />
       <span v-if="enrolled" class="s-chip s-chip-ok badge">{{ t('Enrolled') }}</span>
+      <span v-else-if="pinned" class="s-chip s-chip-warn badge">{{ t('Pinned') }}</span>
     </div>
     <div class="body">
       <h3 class="s-h3" dir="auto">{{ course.title }}</h3>

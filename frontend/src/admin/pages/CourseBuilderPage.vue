@@ -6,9 +6,10 @@ import AddVideosModal from '../components/AddVideosModal.vue'
 import CourseForm from '../components/CourseForm.vue'
 import LessonExtrasModal from '../components/LessonExtrasModal.vue'
 import LessonModal from '../components/LessonModal.vue'
+import PinButton from '../components/PinButton.vue'
 import { courseStatusLabel, formatDate, minutes, price, sourceLabel } from '../format'
 import type { CourseEnrollment, CourseInput, Curriculum, Lesson, Section, Unit } from '../types'
-import { confirm, run } from '../ui'
+import { confirm, deletedToast, run, type TrashKind } from '../ui'
 
 type CourseDetails = CourseInput & { id: string; lessonCount: number; totalMinutes: number }
 
@@ -47,7 +48,18 @@ async function load() {
   course.value = details
   curriculum.value = outline
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // Coming from “Drafts to finish”: open that video right away.
+  const wanted = route.query.lesson
+  editingLesson.value = curriculum.value?.sections.flatMap((s) => s.units.flatMap((u) => u.lessons)).find((lesson) => lesson.id === wanted) ?? null
+})
+
+const publish = (lesson: Lesson) =>
+  change(`/admin/lessons/${lesson.id}`, 'PUT', { title: lesson.title, videoLink: lesson.videoLink, durationMinutes: lesson.durationMinutes, freePreview: lesson.freePreview, draft: false }, 'Published. Students can see it now.')
+async function trash(path: string, kind: TrashKind, id: string, message: string) {
+  if (await change(path, 'DELETE')) deletedToast(message, kind, id, reloadCurriculum)
+}
 
 async function loadEnrollments() {
   tab.value = 'students'
@@ -84,16 +96,16 @@ async function saveRename() {
 }
 async function removeSection(section: Section) {
   const count = section.units.reduce((sum, unit) => sum + unit.lessons.length, 0)
-  const ok = await confirm({ title: `Delete “${section.title}”?`, message: `This deletes ${section.units.length} unit(s) and ${count} video(s) inside it.`, confirmLabel: 'Delete section', danger: true })
-  if (ok) await change(`/admin/sections/${section.id}`, 'DELETE', undefined, 'Section deleted.')
+  const ok = await confirm({ title: `Delete “${section.title}”?`, message: `This deletes ${section.units.length} unit(s) and ${count} video(s) inside it. You can bring it back from the trash for 30 days.`, confirmLabel: 'Delete section', danger: true })
+  if (ok) await trash(`/admin/sections/${section.id}`, 'section', section.id, 'Section deleted.')
 }
 async function removeUnit(unit: Unit) {
-  const ok = await confirm({ title: `Delete “${unit.title}”?`, message: `This deletes the ${unit.lessons.length} video(s) inside it.`, confirmLabel: 'Delete unit', danger: true })
-  if (ok) await change(`/admin/units/${unit.id}`, 'DELETE', undefined, 'Unit deleted.')
+  const ok = await confirm({ title: `Delete “${unit.title}”?`, message: `This deletes the ${unit.lessons.length} video(s) inside it. You can bring it back from the trash for 30 days.`, confirmLabel: 'Delete unit', danger: true })
+  if (ok) await trash(`/admin/units/${unit.id}`, 'unit', unit.id, 'Unit deleted.')
 }
 async function removeLesson(lesson: Lesson) {
-  const ok = await confirm({ title: `Delete “${lesson.title}”?`, message: "Students' progress for this video is removed too.", confirmLabel: 'Delete video', danger: true })
-  if (ok) await change(`/admin/lessons/${lesson.id}`, 'DELETE', undefined, 'Video deleted.')
+  const ok = await confirm({ title: `Delete “${lesson.title}”?`, message: 'You can bring it back from the trash for 30 days, with everyone’s progress.', confirmLabel: 'Delete video', danger: true })
+  if (ok) await trash(`/admin/lessons/${lesson.id}`, 'lesson', lesson.id, 'Video deleted.')
 }
 
 function reorderSections(dragId: string, targetIndex: number) {
@@ -161,12 +173,13 @@ async function deleteCourse() {
   if (!course.value) return
   const ok = await confirm({
     title: 'Delete this course?',
-    message: 'All sections, videos, enrollments, progress, reviews and access codes for it are deleted permanently. Payment records are kept.',
+    message: 'Students lose access right away. You can bring it back from the trash for 30 days, with its students and their progress; after that it is gone for good. Payment records are kept.',
     confirmLabel: 'Delete course',
     danger: true,
     typeToConfirm: course.value.title,
   })
-  if (ok && (await run(() => api(`/admin/courses/${courseId}`, { method: 'DELETE' }).then(() => true), 'Course deleted.'))) {
+  if (ok && (await run(() => api(`/admin/courses/${courseId}`, { method: 'DELETE' }).then(() => true)))) {
+    deletedToast('Course deleted.', 'course', courseId, () => router.push(`/admin/courses/${courseId}`))
     void router.push('/admin/courses')
   }
 }
@@ -185,6 +198,7 @@ async function deleteCourse() {
       </div>
       <div class="a-row">
         <a :href="`/courses/${courseId}`" target="_blank" rel="noopener" class="a-btn">View on site ↗</a>
+        <PinButton v-if="course && (course.status === 'ACTIVE' || course.status === 'COMPLETED')" kind="COURSE" :target-id="courseId" where="the Courses page" />
         <button class="a-btn a-btn-primary" :disabled="!curriculum" @click="addVideosFor = {}">+ Add videos</button>
       </div>
     </div>
@@ -199,7 +213,7 @@ async function deleteCourse() {
     <template v-if="tab === 'content'">
       <div v-if="!curriculum" class="a-stack"><div v-for="n in 3" :key="n" class="a-skeleton" style="height: 90px" /></div>
       <template v-else>
-        <p class="a-muted a-small" style="margin: 0 0 12px">Drag ⋮⋮ handles to reorder or move videos between units. Changes save instantly.</p>
+        <p class="a-muted a-small" style="margin: 0 0 12px"><span class="mouse">Drag ⋮⋮ handles to reorder or move videos between units. </span>Changes save instantly.</p>
 
         <section v-if="curriculum.unassignedLessons.length" class="a-card unassigned">
           <div class="a-card-head"><h3>Not in a unit yet ({{ curriculum.unassignedLessons.length }})</h3><span class="a-small a-muted">Students can't see these — drag them into a unit or edit to choose one.</span></div>
@@ -262,6 +276,7 @@ async function deleteCourse() {
                 <span class="handle">⋮⋮</span>
                 <span class="num a-muted">{{ lesson.orderIndex }}</span>
                 <span class="title" @dblclick="editingLesson = lesson">{{ lesson.title }}</span>
+                <span v-if="lesson.draft" class="a-badge a-badge-warn">Draft</span>
                 <span v-if="lesson.freePreview" class="a-badge a-badge-accent">Preview</span>
                 <span v-if="!lesson.videoLink" class="a-badge a-badge-warn">No video link</span>
                 <button v-if="lesson.resourceCount" class="a-badge extra" title="Resources" @click="extrasFor = { lesson, tab: 'resources' }">📎 {{ lesson.resourceCount }}</button>
@@ -271,6 +286,7 @@ async function deleteCourse() {
                   <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Move up" :disabled="lesson.orderIndex === 1 || busy" @click="moveLesson(lesson.id, unit.id, (lesson.orderIndex ?? 1) - 1)">↑</button>
                   <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Move down" :disabled="lesson.orderIndex === unit.lessons.length || busy" @click="moveLesson(lesson.id, unit.id, (lesson.orderIndex ?? 0) + 1)">↓</button>
                   <a v-if="lesson.videoLink" class="a-btn a-btn-ghost a-btn-sm" :href="lesson.videoLink" target="_blank" rel="noopener">Watch</a>
+                  <button v-if="lesson.draft" class="a-btn a-btn-sm a-btn-ok" :disabled="busy" @click="publish(lesson)">Publish</button>
                   <button class="a-btn a-btn-ghost a-btn-sm" @click="extrasFor = { lesson }">Resources & tasks</button>
                   <button class="a-btn a-btn-ghost a-btn-sm" @click="editingLesson = lesson">Edit</button>
                   <button class="a-btn a-btn-ghost a-btn-sm danger" @click="removeLesson(lesson)">Delete</button>
@@ -356,6 +372,14 @@ async function deleteCourse() {
 .dropzone.over { border-color: var(--color-accent); color: var(--color-accent); }
 .add-unit { display: flex; gap: 8px; align-items: center; }
 .unassigned { margin-bottom: 14px; border-color: color-mix(in srgb, var(--a-warn) 40%, transparent); }
+@media (max-width: 900px) {
+  /* A finger can't drag here: the arrows and Edit do the same job. */
+  .handle, .mouse { display: none; }
+  .lesson { flex-wrap: wrap; gap: 6px 10px; cursor: default; }
+  .lesson .title { flex: 1 1 60%; white-space: normal; }
+  .lesson .tools { flex: 1 1 100%; flex-wrap: wrap; }
+  .units { padding: 8px; }
+}
 .danger:hover { color: var(--a-danger); }
 .extra { cursor: var(--cursor-pointer); background: transparent; }
 </style>

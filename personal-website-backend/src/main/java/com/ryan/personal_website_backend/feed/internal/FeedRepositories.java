@@ -16,19 +16,21 @@ interface ShortVideoRepo extends JpaRepository<ShortVideo, UUID> {
 
     boolean existsByYoutubeIdAndIdNot(String youtubeId, UUID id);
 
-    @Query(value = "SELECT s FROM ShortVideo s ORDER BY s.publishedAt DESC, s.id DESC",
-            countQuery = "SELECT COUNT(s) FROM ShortVideo s")
+    @Query(value = "SELECT s FROM ShortVideo s WHERE s.draft = false ORDER BY s.publishedAt DESC, s.id DESC",
+            countQuery = "SELECT COUNT(s) FROM ShortVideo s WHERE s.draft = false")
     Page<ShortVideo> newestFirst(Pageable pageable);
+
+    List<ShortVideo> findByDraftTrueOrderByCreatedAtAsc(Pageable pageable);
 
     /** Shorts carrying at least one of the given tags, newest first. */
     @Query(value = """
             SELECT s FROM ShortVideo s
-            WHERE s.id IN (SELECT s2.id FROM ShortVideo s2 JOIN s2.tags t WHERE t IN :tags)
+            WHERE s.draft = false AND s.id IN (SELECT s2.id FROM ShortVideo s2 JOIN s2.tags t WHERE t IN :tags)
             ORDER BY s.publishedAt DESC, s.id DESC
             """,
             countQuery = """
             SELECT COUNT(s) FROM ShortVideo s
-            WHERE s.id IN (SELECT s2.id FROM ShortVideo s2 JOIN s2.tags t WHERE t IN :tags)
+            WHERE s.draft = false AND s.id IN (SELECT s2.id FROM ShortVideo s2 JOIN s2.tags t WHERE t IN :tags)
             """)
     Page<ShortVideo> newestFirstWithAnyTag(@Param("tags") Collection<String> tags, Pageable pageable);
 
@@ -42,7 +44,7 @@ interface ShortVideoRepo extends JpaRepository<ShortVideo, UUID> {
 
     /** Every tag in use with how many shorts carry it, most used first. */
     @Query("""
-            SELECT t AS tag, COUNT(s) AS count FROM ShortVideo s JOIN s.tags t
+            SELECT t AS tag, COUNT(s) AS count FROM ShortVideo s JOIN s.tags t WHERE s.draft = false
             GROUP BY t ORDER BY COUNT(s) DESC, t ASC
             """)
     List<TagCount> tagCounts();

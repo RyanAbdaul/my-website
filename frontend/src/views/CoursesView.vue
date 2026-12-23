@@ -6,27 +6,31 @@ import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
 import { t } from '@/lib/i18n'
-import type { Course, MyCourse } from '@/lib/types'
+import { isPinned, loadPins, pinnedFirst } from '@/lib/pins'
+import type { Course, MyCourse, Pin } from '@/lib/types'
 
 type Filter = 'all' | 'free' | 'paid' | 'mine'
 const route = useRoute()
 const router = useRouter()
 const courses = ref<Course[] | null>(null)
 const failed = ref(false)
+const pins = ref<Pin[]>([])
 const mine = ref<Map<string, MyCourse>>(new Map())
 const query = ref((route.query.q as string) ?? '')
 const filter = ref<Filter>((route.query.filter as Filter) ?? 'all')
 
 onMounted(async () => {
-  const [list, enrolled] = await Promise.all([
+  const [list, enrolled, pinned] = await Promise.all([
     api<Course[]>('/courses').catch(() => {
       failed.value = true
       return []
     }),
     isSignedIn.value ? api<MyCourse[]>('/enrollments/me').catch(() => []) : Promise.resolve([]),
+    loadPins(),
   ])
+  pins.value = pinned
   mine.value = new Map(enrolled.map((item) => [item.course.id, item]))
-  courses.value = list
+  courses.value = pinnedFirst(list, pinned, 'COURSE')
 })
 
 const visible = computed(() => {
@@ -83,7 +87,7 @@ const progressOf = (course: Course) => {
       </template>
     </div>
     <div v-else class="s-grid-cards">
-      <CourseCard v-for="course in visible" :key="course.id" :course="course" :enrolled="mine.has(course.id)" :progress="progressOf(course)" />
+      <CourseCard v-for="course in visible" :key="course.id" :course="course" :enrolled="mine.has(course.id)" :progress="progressOf(course)" :pinned="isPinned(course.id, pins, 'COURSE')" />
     </div>
   </section>
 </template>

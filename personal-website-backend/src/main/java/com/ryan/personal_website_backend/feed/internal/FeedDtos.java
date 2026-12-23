@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 record ShortResponse(UUID id, String youtubeId, String title, List<String> tags, CourseLink course,
-                     Instant publishedAt, long commentCount) {
+                     Instant publishedAt, long commentCount, boolean draft) {
 }
 
 record CourseLink(UUID id, String title) {
@@ -23,7 +23,9 @@ record ShortRequest(
         @NotBlank(message = "Give the short a title.") @Size(max = 255) String title,
         List<String> tags,
         UUID courseId,
-        Instant publishedAt) {
+        Instant publishedAt,
+        /** Null keeps it as it is; new shorts without it are published. */
+        Boolean draft) {
 }
 
 record CommentRequest(

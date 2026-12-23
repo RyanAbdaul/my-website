@@ -4,10 +4,12 @@ import com.ryan.personal_website_backend.course.CourseCatalog;
 import com.ryan.personal_website_backend.course.CourseSummary;
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.BadRequestException;
 import com.ryan.personal_website_backend.shared.ConflictException;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import com.ryan.personal_website_backend.shared.PageResponse;
+import com.ryan.personal_website_backend.shared.YouTubeLinks;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -55,6 +57,7 @@ class FeedService {
 
     /** What visitors see: a short the admin didn't link to a course points to the one that fits its tags. */
     ShortResponse getPublic(UUID id) {
+        requirePublic(id);
         return withSuggestedCourses(List.of(get(id))).getFirst();
     }
 
@@ -68,7 +71,7 @@ class FeedService {
     }
 
     PageResponse<CommentResponse> comments(UUID shortId, int page) {
-        require(shortId);
+        requirePublic(shortId);
         Page<ShortComment> result = commentPage(shortId, page);
         Map<UUID, StudentRef> authors = authorsOf(result.getContent());
         return PageResponse.of(result, c -> new CommentResponse(c.getId(), c.getShortId(),
@@ -77,7 +80,7 @@ class FeedService {
 
     @Transactional
     CommentResponse addComment(UUID shortId, String studentEmail, CommentRequest request) {
-        require(shortId);
+        requirePublic(shortId);
         StudentRef author = studentDirectory.requireByEmail(studentEmail);
         ShortComment comment = new ShortComment();
         comment.setShortId(shortId);
@@ -93,7 +96,7 @@ class FeedService {
     PageResponse<ShortResponse> adminList(String query, int page) {
         PageRequest pageable = PageRequest.of(Math.max(page, 0), 20);
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        return toResponses(q.isEmpty() ? shorts.newestFirst(pageable) : shorts.searchByTitle(q, pageable));
+        return toResponses(shorts.searchByTitle(q, pageable));
     }
 
     @Transactional
@@ -121,7 +124,9 @@ class FeedService {
 
     @Transactional
     void delete(UUID id) {
-        shorts.delete(require(id));
+        ShortVideo shortVideo = require(id);
+        shortVideo.setDeletedAt(Instant.now());
+        ActivityNote.about(shortVideo.getTitle());
     }
 
     PageResponse<AdminCommentResponse> adminComments(UUID shortId, int page) {
@@ -145,6 +150,8 @@ class FeedService {
 
     private void apply(ShortVideo shortVideo, ShortRequest request) {
         shortVideo.setTitle(request.title().trim());
+        if (request.draft() != null) shortVideo.setDraft(request.draft());
+        ActivityNote.about(shortVideo.getTitle());
         if (request.courseId() != null) courseCatalog.require(request.courseId());
         shortVideo.setCourseId(request.courseId());
         if (request.publishedAt() != null) shortVideo.setPublishedAt(request.publishedAt());
@@ -171,6 +178,10 @@ class FeedService {
         return tag;
     }
 
+    private void requirePublic(UUID id) {
+        if (require(id).isDraft()) throw new NotFoundException("Short not found.");
+    }
+
     private ShortVideo require(UUID id) {
         return shorts.findById(id).orElseThrow(() -> new NotFoundException("Short not found."));
     }
@@ -192,7 +203,7 @@ class FeedService {
         List<CourseSummary> courses = courseCatalog.all();
         return items.stream().map(item -> item.course() != null ? item : CourseMatcher.bestMatch(item.tags(), courses)
                 .map(course -> new ShortResponse(item.id(), item.youtubeId(), item.title(), item.tags(),
-                        new CourseLink(course.id(), course.title()), item.publishedAt(), item.commentCount()))
+                        new CourseLink(course.id(), course.title()), item.publishedAt(), item.commentCount(), item.draft()))
                 .orElse(item)).toList();
     }
 
@@ -213,7 +224,7 @@ class FeedService {
             return new ShortResponse(s.getId(), s.getYoutubeId(), s.getTitle(),
                     s.getTags().stream().sorted().toList(),
                     course == null ? null : new CourseLink(course.id(), course.title()),
-                    s.getPublishedAt(), commentCounts.getOrDefault(s.getId(), 0L));
+                    s.getPublishedAt(), commentCounts.getOrDefault(s.getId(), 0L), s.isDraft());
         }).toList();
     }
 }

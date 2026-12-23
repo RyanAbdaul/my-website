@@ -27,8 +27,13 @@ const PAGES = {
   '/': { title: `${SITE} — learn programming by building`, description: 'Beginner-friendly, project-first programming courses.', image: '/share/home.png', width: 1200, height: 630 },
   '/courses': { title: 'Courses', description: 'Beginner-friendly programming courses made of short, focused videos.', ...card('laptop') },
   '/articles': { title: 'Articles', description: 'Lessons learned while building software and teaching it.', ...card('book') },
+  '/videos': { title: 'Video reflections', description: 'What I learned making each video, what I would change, and the code.', ...card('idea') },
+  '/events': { title: 'Live events', description: 'Join live, ask your questions, or watch the recording later.', ...card('rocket') },
   '/feeds': { title: 'Programming shorts', description: 'One programming idea at a time, in under a minute.', ...card('phone') },
 }
+
+const eventTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
+const eventLine = (event) => `${event.cancelled ? 'Cancelled. ' : ''}${eventTime.format(new Date(event.startsAt))}, Cairo time. ${summary(event.description, 120)}`.trim()
 
 /** What to show for a page, or null when it has nothing of its own. `load` reads a public API path. */
 export async function describe(pathname, load) {
@@ -39,16 +44,18 @@ export async function describe(pathname, load) {
   }
   if (PAGES[path]) return PAGES[path]
 
-  const [, kind, id] = path.match(/^\/(courses|articles|feeds)\/([0-9a-f-]{36})(?:\/|$)/i) ?? []
+  const [, kind, id] = path.match(/^\/(courses|articles|videos|events|feeds)\/([0-9a-f-]{36})(?:\/|$)/i) ?? []
   if (!id) return null
-  const item = await load(`/${kind}/${id}`)
+  const item = await load(`/${kind === 'videos' ? 'articles' : kind}/${id}`)
   if (!item?.title) return PAGES[`/${kind}`]
   if (kind === 'courses') {
     const cover = parseCover(item.thumbnailLink)
     const picture = isPictureUrl(item.thumbnailLink) ? { image: item.thumbnailLink } : cover ? card(cover.item, cover.scene) : cardFor(item.title)
     return { title: item.title, description: summary(item.description), ...picture }
   }
-  if (kind === 'articles') return { title: item.title, description: summary(item.content), type: 'article', ...cardFor(`${item.title} ${(item.tags ?? []).join(' ')}`) }
+  if (item.youtubeId && kind !== 'feeds') return { title: item.title, description: summary(item.content), type: 'article', image: `https://i.ytimg.com/vi/${encodeURIComponent(item.youtubeId)}/hqdefault.jpg` }
+  if (kind === 'events') return { ...PAGES['/events'], title: item.title, description: eventLine(item) }
+  if (kind === 'articles' || kind === 'videos') return { title: item.title, description: summary(item.content), type: 'article', ...cardFor(`${item.title} ${(item.tags ?? []).join(' ')}`) }
   return {
     title: item.title,
     description: item.course ? `A short programming video. Full course: ${item.course.title}` : 'A short programming video.',

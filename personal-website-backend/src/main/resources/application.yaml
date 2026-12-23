@@ -65,6 +65,9 @@ app:
     vodafone-cash:
       number: ${PAYMENT_VODAFONE_CASH_NUMBER:}
       account-name: ${PAYMENT_ACCOUNT_NAME:}
+  youtube:
+    # Gives the title of a pasted video link; no key needed.
+    oembed-url: https://www.youtube.com/oembed
   linkedin:
     client-id: ${LINKEDIN_CLIENT_ID:}
     client-secret: ${LINKEDIN_CLIENT_SECRET:}

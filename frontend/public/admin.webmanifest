@@ -1,0 +1,14 @@
+{
+  "name": "BashMobarmeg Admin",
+  "short_name": "BM Admin",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1c0f3a",
+  "theme_color": "#1c0f3a",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/admin-icon.png", "sizes": "540x540", "type": "image/png" }
+  ]
+}

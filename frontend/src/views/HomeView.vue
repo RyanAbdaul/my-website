@@ -8,6 +8,7 @@ import { isSignedIn } from '@/lib/auth'
 import { excerpt, formatDate } from '@/lib/format'
 import { key, t } from '@/lib/i18n'
 import type { Article, Course, OwnerProfile } from '@/lib/types'
+import PinnedStrip from '@/components/site/PinnedStrip.vue'
 import HeroArt from '@/components/site/HeroArt.vue'
 import { cachedHero, DEFAULT_HERO, loadHero, type HeroSettings } from '@/lib/hero'
 
@@ -24,7 +25,7 @@ onMounted(() => {
     courses.value = []
     coursesFailed.value = true
   })
-  api<Article[]>('/articles').then((list) => (articles.value = list.slice(0, 3))).catch(() => undefined)
+  api<Article[]>('/articles?video=false').then((list) => (articles.value = list.slice(0, 3))).catch(() => undefined)
   loadHero().then((h) => (hero.value = h)).catch(() => (hero.value ??= DEFAULT_HERO))
   api<OwnerProfile>('/profile').then((p) => (profile.value = p)).catch(() => undefined)
 })
@@ -37,6 +38,7 @@ const steps = [
 </script>
 
 <template>
+  <PinnedStrip show="announcements" />
   <section class="hero">
     <div class="s-container hero-grid">
       <div class="copy">
@@ -56,6 +58,8 @@ const steps = [
     </div>
     <div class="s-ground hero-ground" aria-hidden="true" />
   </section>
+
+  <PinnedStrip show="items" />
 
   <section class="s-section">
     <div class="s-container">

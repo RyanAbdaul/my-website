@@ -20,15 +20,13 @@ class LearningService {
     private final EnrollmentService enrollments;
 
     CourseProgressResponse progress(UUID studentId, UUID courseId) {
-        UUID lastLessonId = courseProgressRepo.findByStudentIdAndCourseId(studentId, courseId)
-                .map(progress -> progress.getLastLesson() == null ? null : progress.getLastLesson().getId())
-                .orElse(null);
+        UUID lastLessonId = courseProgressRepo.lastLessonId(studentId, courseId).orElse(null);
         return new CourseProgressResponse(progressRepo.completedLessonIds(studentId, courseId), lastLessonId);
     }
 
     @Transactional
     CourseProgressResponse setCompletion(UUID studentId, UUID lessonId, boolean complete) {
-        Lesson lesson = curriculum.lesson(lessonId);
+        Lesson lesson = curriculum.publishedLesson(lessonId);
         UUID courseId = lesson.getCourse().getId();
         requireAccess(studentId, courseId);
         Progress progress = progressRepo.findByStudentIdAndLessonId(studentId, lessonId).orElseGet(() -> {
@@ -45,7 +43,7 @@ class LearningService {
     @Transactional
     CourseProgressResponse setLastLesson(UUID studentId, UUID courseId, UUID lessonId) {
         requireAccess(studentId, courseId);
-        Lesson lesson = curriculum.lesson(lessonId);
+        Lesson lesson = curriculum.publishedLesson(lessonId);
         if (!lesson.getCourse().getId().equals(courseId)) {
             throw new ForbiddenException("This lesson does not belong to the course.");
         }

@@ -1,15 +1,31 @@
 import { reactive, ref } from 'vue'
+import { api } from '@/lib/api'
 
 // ------------------------------------------------------------------ toasts
 
-export type Toast = { id: number; kind: 'success' | 'error' | 'info'; message: string }
+export type ToastAction = { label: string; run: () => void }
+export type Toast = { id: number; kind: 'success' | 'error' | 'info'; message: string; action?: ToastAction }
 export const toasts = ref<Toast[]>([])
 let nextToast = 1
 
-export function toast(message: string, kind: Toast['kind'] = 'success') {
+export function toast(message: string, kind: Toast['kind'] = 'success', action?: ToastAction) {
   const id = nextToast++
-  toasts.value.push({ id, kind, message })
-  setTimeout(() => (toasts.value = toasts.value.filter((item) => item.id !== id)), kind === 'error' ? 7000 : 3500)
+  toasts.value.push({ id, kind, message, action })
+  setTimeout(() => closeToast(id), kind === 'error' ? 7000 : action ? 9000 : 3500)
+}
+export function closeToast(id: number) {
+  toasts.value = toasts.value.filter((item) => item.id !== id)
+}
+
+export type TrashKind = 'course' | 'section' | 'unit' | 'lesson' | 'article' | 'short' | 'event'
+/** Says that something was deleted and offers to bring it back; `after` refreshes the page once it is. */
+export function deletedToast(message: string, kind: TrashKind, id: string, after: () => unknown) {
+  toast(message, 'success', {
+    label: 'Undo',
+    run: async () => {
+      if (await run(() => api(`/admin/trash/${kind}/${id}/restore`, { method: 'POST' }).then(() => true), 'Restored.')) await after()
+    },
+  })
 }
 
 export function errorMessage(reason: unknown) {

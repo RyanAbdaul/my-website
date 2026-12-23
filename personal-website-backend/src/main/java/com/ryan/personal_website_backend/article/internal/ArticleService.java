@@ -3,7 +3,11 @@ package com.ryan.personal_website_backend.article.internal;
 import com.ryan.personal_website_backend.article.ArticleLookup;
 import com.ryan.personal_website_backend.article.ArticlePublished;
 import com.ryan.personal_website_backend.article.ArticleSnapshot;
+import com.ryan.personal_website_backend.course.CourseCatalog;
+import com.ryan.personal_website_backend.course.CourseSummary;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.NotFoundException;
+import com.ryan.personal_website_backend.shared.YouTubeLinks;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,10 +17,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Sort;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @AllArgsConstructor
@@ -25,20 +33,23 @@ class ArticleService implements ArticleLookup {
 
     private final ArticleRepo articleRepo;
     private final TagRepo tagRepo;
+    private final CourseCatalog courses;
     private final ApplicationEventPublisher events;
 
-    public List<ResponseArticleDTO> getAllArticles(String query, List<String> tags, LocalDate from, LocalDate to) {
+    public List<ResponseArticleDTO> getAllArticles(String query, List<String> tags, Boolean video, LocalDate from, LocalDate to) {
         Specification<Article> specification = Specification.allOf(
-                hasQuery(query), hasAnyTag(tags), createdOnOrAfter(from), createdBefore(to)
+                published(), hasVideo(video), hasQuery(query), hasAnyTag(tags), createdOnOrAfter(from), createdBefore(to)
         );
-        return articleRepo.findAll(specification, Sort.by(Sort.Direction.DESC, "createTime"))
-                .stream()
-                .map(this::mapToResponseDTO)
-                .toList();
+        return toResponses(articleRepo.findAll(specification, Sort.by(Sort.Direction.DESC, "publishedAt")));
     }
 
-    public ResponseArticleDTO getArticleById(UUID id) {
-        Article article = articleRepo.findById(id)
+    /** Newest work first, drafts included. */
+    List<ResponseArticleDTO> getArticlesForAdmin() {
+        return toResponses(articleRepo.findAll(Sort.by(Sort.Direction.DESC, "createTime")));
+    }
+
+    public ResponseArticleDTO getArticleById(UUID id, boolean admin) {
+        Article article = articleRepo.findById(id).filter(found -> admin || !found.isDraft())
                 .orElseThrow(() -> new NotFoundException("Article with ID " + id + " not found"));
         return mapToResponseDTO(article);
     }
@@ -49,9 +60,8 @@ class ArticleService implements ArticleLookup {
         article.setTitle(dto.getTitle());
         article.setContent(dto.getContent());
         article.setTags(resolveTags(dto.getTags()));
-        Article saved = articleRepo.save(article);
-        events.publishEvent(new ArticlePublished(saved.getId()));
-        return mapToResponseDTO(saved);
+        apply(article, dto.getVideoUrl(), dto.getCourseId(), Boolean.TRUE.equals(dto.getDraft()));
+        return mapToResponseDTO(article);
     }
 
     @Transactional
@@ -62,23 +72,32 @@ class ArticleService implements ArticleLookup {
         article.setTitle(dto.getTitle());
         article.setContent(dto.getContent());
         article.setTags(resolveTags(dto.getTags()));
-        Article updated = articleRepo.save(article);
-        return mapToResponseDTO(updated);
+        apply(article, dto.getVideoUrl(), dto.getCourseId(), dto.getDraft() == null ? article.isDraft() : dto.getDraft());
+        return mapToResponseDTO(article);
+    }
+
+    /** Announces the article (LinkedIn) the first time it goes public, never while it is a draft. */
+    private void apply(Article article, String videoUrl, UUID courseId, boolean draft) {
+        article.setYoutubeId(videoUrl == null || videoUrl.isBlank() ? null : YouTubeLinks.videoId(videoUrl));
+        article.setCourseId(courseId == null ? null : courses.require(courseId).id());
+        article.setDraft(draft);
+        boolean firstTime = !draft && article.getPublishedAt() == null;
+        if (firstTime) article.setPublishedAt(Timestamp.from(Instant.now()));
+        articleRepo.saveAndFlush(article);
+        ActivityNote.about(article.getTitle());
+        if (firstTime) events.publishEvent(new ArticlePublished(article.getId()));
     }
 
     public List<ResponseArticleDTO> getArticlesByTag(String tagName) {
-        return articleRepo.findByTagsNameIgnoreCase(tagName)
-                .stream()
-                .map(this::mapToResponseDTO)
-                .toList();
+        return toResponses(articleRepo.findByTagsNameIgnoreCaseAndDraftFalse(tagName));
     }
 
     @Transactional
     public void deleteArticle(UUID id) {
-        if (!articleRepo.existsById(id)) {
-            throw new NotFoundException("Article with ID " + id + " not found");
-        }
-        articleRepo.deleteById(id);
+        Article article = articleRepo.findById(id)
+                .orElseThrow(() -> new NotFoundException("Article with ID " + id + " not found"));
+        article.setDeletedAt(Instant.now());
+        ActivityNote.about(article.getTitle());
     }
 
     private List<Tag> resolveTags(List<String> tagNames) {
@@ -103,11 +122,21 @@ class ArticleService implements ArticleLookup {
 
     @Override
     public java.util.Optional<ArticleSnapshot> find(UUID articleId) {
-        return articleRepo.findById(articleId).map(article -> new ArticleSnapshot(article.getId(), article.getTitle(),
+        return articleRepo.findById(articleId).filter(article -> !article.isDraft()).map(article -> new ArticleSnapshot(article.getId(), article.getTitle(),
                 article.getContent(), article.getTags() == null ? List.of() : article.getTags().stream().map(Tag::getName).toList()));
     }
 
     private ResponseArticleDTO mapToResponseDTO(Article article) {
+        return toResponses(List.of(article)).getFirst();
+    }
+
+    private List<ResponseArticleDTO> toResponses(List<Article> articles) {
+        Map<UUID, CourseSummary> linked = courses.findAll(articles.stream().map(Article::getCourseId)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        return articles.stream().map(article -> response(article, linked.get(article.getCourseId()))).toList();
+    }
+
+    private static ResponseArticleDTO response(Article article, CourseSummary course) {
         List<String> tagNames = article.getTags() != null ?
                 article.getTags().stream().map(Tag::getName).toList() : List.of();
 
@@ -115,9 +144,23 @@ class ArticleService implements ArticleLookup {
                 .id(article.getId())
                 .title(article.getTitle())
                 .content(article.getContent())
-                .createTime(article.getCreateTime())
+                .createTime(article.getPublishedAt() == null ? article.getCreateTime() : article.getPublishedAt())
                 .tags(tagNames)
+                .draft(article.isDraft())
+                .youtubeId(article.getYoutubeId())
+                .courseId(article.getCourseId())
+                .courseTitle(course == null || !course.purchasable() ? null : course.title())
                 .build();
+    }
+
+    private static Specification<Article> published() {
+        return (root, criteriaQuery, builder) -> builder.isFalse(root.get("draft"));
+    }
+
+    /** True: only video reflections. False: only plain articles. Null: both. */
+    private static Specification<Article> hasVideo(Boolean video) {
+        return (root, criteriaQuery, builder) -> video == null ? builder.conjunction()
+                : video ? builder.isNotNull(root.get("youtubeId")) : builder.isNull(root.get("youtubeId"));
     }
 
     private Specification<Article> hasQuery(String query) {
@@ -144,11 +187,11 @@ class ArticleService implements ArticleLookup {
 
     private Specification<Article> createdOnOrAfter(LocalDate from) {
         return (root, criteriaQuery, builder) -> from == null ? builder.conjunction()
-                : builder.greaterThanOrEqualTo(root.get("createTime"), Timestamp.valueOf(from.atStartOfDay()));
+                : builder.greaterThanOrEqualTo(root.get("publishedAt"), Timestamp.valueOf(from.atStartOfDay()));
     }
 
     private Specification<Article> createdBefore(LocalDate to) {
         return (root, criteriaQuery, builder) -> to == null ? builder.conjunction()
-                : builder.lessThan(root.get("createTime"), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+                : builder.lessThan(root.get("publishedAt"), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
     }
 }

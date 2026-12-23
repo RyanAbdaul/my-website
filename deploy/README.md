@@ -24,7 +24,7 @@ Add `Caddyfile.snippet` to `/opt/velox/deploy/Caddyfile` and reload Caddy (comma
 
 ## Email ("Forgot password")
 Set `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM` in `.env` (any SMTP provider), then run `deploy.sh`.
-Until then the "Forgot your password?" link stays hidden.
+Until then the "Forgot your password?" link stays hidden and event reminders are not sent.
 
 ## Backups
 ```bash
@@ -32,7 +32,18 @@ Until then the "Forgot your password?" link stays hidden.
 crontab -e                               # daily at 03:30:
 30 3 * * * /root/bashmobarmeg/deploy/backup.sh >> /root/bashmobarmeg-backup.log 2>&1
 ```
+Every run restores the new backup into a temporary database to prove that it works. The admin's Today page shows the
+result and warns when no backup was tested for 36 hours. Backups stay on this server, so copy one somewhere else from time to time.
+
 Restore: `docker exec -i bashmobarmeg-postgres pg_restore -U bm -d bashmobarmeg --clean --if-exists --no-owner < backups/<ts>/db.dump`
+
+## Is the site up?
+`.github/workflows/uptime.yml` checks the site twice an hour once it is on `main`. GitHub emails you when a check fails
+(GitHub → Settings → Notifications → Actions).
+
+## Phone alerts
+On your phone, open `/admin` on the site and turn them on under Today. On an iPhone, first add the page to the Home Screen.
+Nothing to configure on the server.
 
 ## Useful
 ```bash

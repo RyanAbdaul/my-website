@@ -18,6 +18,8 @@ import { LOGO } from '@/lib/sprites'
         <RouterLink to="/courses">{{ t('All courses') }}</RouterLink>
         <RouterLink to="/learn">{{ t('My learning') }}</RouterLink>
         <RouterLink to="/articles">{{ t('Articles') }}</RouterLink>
+        <RouterLink to="/videos">{{ t('Videos') }}</RouterLink>
+        <RouterLink to="/events">{{ t('Events') }}</RouterLink>
       </nav>
       <nav :aria-label="t('About')">
         <p class="col-title">{{ t('About') }}</p>

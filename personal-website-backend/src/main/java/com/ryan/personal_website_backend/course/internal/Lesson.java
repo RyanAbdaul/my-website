@@ -13,8 +13,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -23,6 +25,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "lessons")
+@SQLRestriction("deleted_at IS NULL")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -58,4 +61,12 @@ class Lesson implements Positioned {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unit_id")
     private Unit unit;
+
+    /** Only the admin sees drafts. */
+    @Column(nullable = false)
+    private boolean draft;
+
+    /** Set while the item waits in the trash; such rows are invisible to every query on this entity. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 }

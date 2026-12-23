@@ -1,0 +1,19 @@
+# Checks the live site twice an hour. When a check fails, GitHub emails the owner of this workflow.
+# Runs only from the default branch. GitHub pauses it after 60 days without a commit and sends an email first.
+name: Is the site up?
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://my-website.ryanabdaul.workers.dev
+    steps:
+      - name: The home page opens
+        run: curl -fsS --retry 4 --retry-delay 20 --retry-all-errors --max-time 20 "$SITE/" | grep -q 'id="app"'
+      - name: The server and its database answer
+        run: curl -fsS --retry 4 --retry-delay 20 --retry-all-errors --max-time 20 "$SITE/api/actuator/health" | grep -q '"status":"UP"'

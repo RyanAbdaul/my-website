@@ -2,6 +2,7 @@ package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.course.CourseCatalog;
 import com.ryan.personal_website_backend.course.CourseSummary;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -82,14 +83,17 @@ class CatalogService implements CourseCatalog {
         return get(courseId, true);
     }
 
-    /** Sections, units, lessons, enrollments, progress, reviews and codes are removed by database cascades. */
+    /** To the trash. Everything in it, enrollments included, stays and comes back with a restore. */
     @Transactional
     void delete(UUID courseId) {
-        courseRepo.delete(require(courseId, true));
+        Course course = require(courseId, true);
+        course.setDeletedAt(java.time.Instant.now());
+        ActivityNote.about(course.getTitle());
     }
 
     private static void apply(Course course, CourseRequest request) {
         course.setTitle(request.title().trim());
+        ActivityNote.about(course.getTitle());
         course.setDescription(request.description().trim());
         course.setPrice(request.price());
         course.setThumbnailLink(request.thumbnailLink() == null || request.thumbnailLink().isBlank()

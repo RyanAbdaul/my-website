@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -23,6 +24,7 @@ import java.util.UUID;
 /** One YouTube Short shown in the feed. */
 @Entity
 @Table(name = "shorts")
+@SQLRestriction("deleted_at IS NULL")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -54,4 +56,12 @@ class ShortVideo {
     @Column(name = "tag", nullable = false, length = 64)
     @BatchSize(size = 50)
     private Set<String> tags = new LinkedHashSet<>();
+
+    /** Only the admin sees drafts. */
+    @Column(nullable = false)
+    private boolean draft;
+
+    /** Set while the item waits in the trash; such rows are invisible to every query on this entity. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 }

@@ -1,10 +1,13 @@
 package com.ryan.personal_website_backend.course.internal;
 
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -37,7 +40,7 @@ class CurriculumService {
      */
     List<SectionView> outline(UUID courseId, boolean viewerIsAdmin, Predicate<Lesson> canWatch) {
         catalog.require(courseId, viewerIsAdmin);
-        return buildSections(courseId, canWatch);
+        return buildSections(courseId, canWatch, viewerIsAdmin);
     }
 
     CurriculumResponse adminCurriculum(UUID courseId) {
@@ -45,16 +48,16 @@ class CurriculumService {
         Map<UUID, long[]> counts = extraCounts(courseId);
         List<LessonView> unassigned = lessonRepo.findByCourseIdAndUnitIsNullOrderByOrderIndexAsc(courseId).stream()
                 .map(lesson -> view(lesson, true, counts)).toList();
-        return new CurriculumResponse(courseId, course.getTitle(), buildSections(courseId, lesson -> true), unassigned);
+        return new CurriculumResponse(courseId, course.getTitle(), buildSections(courseId, lesson -> true, true), unassigned);
     }
 
-    private List<SectionView> buildSections(UUID courseId, Predicate<Lesson> canWatch) {
+    private List<SectionView> buildSections(UUID courseId, Predicate<Lesson> canWatch, boolean withDrafts) {
         List<Section> sections = sectionRepo.findByCourseIdOrderByOrderIndexAsc(courseId);
         Map<UUID, long[]> counts = extraCounts(courseId);
         Map<UUID, List<Unit>> unitsBySection = unitRepo.findByCourseId(courseId).stream()
                 .collect(Collectors.groupingBy(unit -> unit.getSection().getId()));
         Map<UUID, List<Lesson>> lessonsByUnit = lessonRepo.findByCourseId(courseId).stream()
-                .filter(lesson -> lesson.getUnit() != null)
+                .filter(lesson -> lesson.getUnit() != null && (withDrafts || !lesson.isDraft()))
                 .collect(Collectors.groupingBy(lesson -> lesson.getUnit().getId()));
 
         return sections.stream().map(section -> new SectionView(
@@ -74,7 +77,7 @@ class CurriculumService {
                 lesson.getUnit() == null ? null : lesson.getUnit().getId(), lesson.getTitle(),
                 revealVideo ? lesson.getVideoLink() : null, lesson.getDurationMinutes(), lesson.isFreePreview(),
                 lesson.getOrderIndex(), lesson.getCreateTime() == null ? null : lesson.getCreateTime().toInstant(),
-                !revealVideo, extras[0], extras[1]);
+                !revealVideo, extras[0], extras[1], lesson.isDraft());
     }
 
     /** lessonId → [resources, assignments], for badges in the outline. */
@@ -116,12 +119,15 @@ class CurriculumService {
         return adminCurriculum(courseId);
     }
 
-    /** Deletes the section with all its units and lessons. */
+    /** Moves the section with all its units and lessons to the trash; the shared time brings them back together. */
     @Transactional
     CurriculumResponse deleteSection(UUID sectionId) {
         Section section = section(sectionId);
         UUID courseId = section.getCourse().getId();
-        sectionRepo.delete(section);
+        Instant now = trashTime();
+        for (Unit unit : unitRepo.findBySectionIdOrderByOrderIndexAsc(sectionId)) trashUnit(unit, now);
+        section.setDeletedAt(now);
+        ActivityNote.about(section.getTitle());
         sectionRepo.flush();
         Positioned.normalize(sectionRepo.findByCourseIdOrderByOrderIndexAsc(courseId));
         return adminCurriculum(courseId);
@@ -164,7 +170,8 @@ class CurriculumService {
         Unit unit = unit(unitId);
         UUID sectionId = unit.getSection().getId();
         UUID courseId = unit.getSection().getCourse().getId();
-        unitRepo.delete(unit);
+        trashUnit(unit, trashTime());
+        ActivityNote.about(unit.getTitle());
         unitRepo.flush();
         Positioned.normalize(unitRepo.findBySectionIdOrderByOrderIndexAsc(sectionId));
         return adminCurriculum(courseId);
@@ -232,7 +239,8 @@ class CurriculumService {
         Lesson lesson = lesson(lessonId);
         UUID courseId = lesson.getCourse().getId();
         Unit unit = lesson.getUnit();
-        lessonRepo.delete(lesson);
+        lesson.setDeletedAt(trashTime());
+        ActivityNote.about(lesson.getTitle());
         lessonRepo.flush();
         if (unit != null) Positioned.normalize(lessonRepo.findByUnitIdOrderByOrderIndexAsc(unit.getId()));
         return adminCurriculum(courseId);
@@ -261,8 +269,27 @@ class CurriculumService {
         return adminCurriculum(unit.getSection().getCourse().getId());
     }
 
+    private void trashUnit(Unit unit, Instant now) {
+        lessonRepo.findByUnitIdOrderByOrderIndexAsc(unit.getId()).forEach(lesson -> lesson.setDeletedAt(now));
+        unit.setDeletedAt(now);
+    }
+
+    /** The database keeps microseconds; the times must match exactly to restore a whole section. */
+    private static Instant trashTime() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
     Lesson lesson(UUID lessonId) {
-        return lessonRepo.findById(lessonId).orElseThrow(() -> new NotFoundException("Lesson not found."));
+        return lessonRepo.findById(lessonId)
+                .filter(lesson -> catalog.find(lesson.getCourse().getId()).isPresent())
+                .orElseThrow(() -> new NotFoundException("Lesson not found."));
+    }
+
+    /** For students: a draft doesn't exist yet. */
+    Lesson publishedLesson(UUID lessonId) {
+        Lesson lesson = lesson(lessonId);
+        if (lesson.isDraft()) throw new NotFoundException("Lesson not found.");
+        return lesson;
     }
 
     private Section section(UUID sectionId) {
@@ -278,6 +305,7 @@ class CurriculumService {
         lesson.setVideoLink(blankToNull(request.videoLink()));
         lesson.setDurationMinutes(request.durationMinutes());
         lesson.setFreePreview(Boolean.TRUE.equals(request.freePreview()));
+        if (request.draft() != null) lesson.setDraft(request.draft());
     }
 
     private static String blankToNull(String value) {

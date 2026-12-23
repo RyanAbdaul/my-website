@@ -1,0 +1,97 @@
+package com.ryan.personal_website_backend.activity.internal;
+
+import com.ryan.personal_website_backend.shared.ActivityNote;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.security.Principal;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Writes one line for every admin request that changed something. */
+@Component
+@RequiredArgsConstructor
+class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
+
+    private static final Logger log = LoggerFactory.getLogger(ActivityLog.class);
+    private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
+
+    /** Requests that change nothing worth remembering. */
+    private static final Set<String> IGNORED = Set.of("/admin/notifications/{id}/read", "/admin/notifications/read-all", "/admin/push/test");
+
+    private static final Map<String, String> ACTIONS = Map.ofEntries(
+            Map.entry("POST /admin/payments/{id}/approve", "Approved a payment"),
+            Map.entry("POST /admin/payments/{id}/reject", "Rejected a payment"),
+            Map.entry("POST /admin/payments/{id}/refund", "Marked a payment as refunded"),
+            Map.entry("PUT /admin/payment-settings/instapay", "Changed the InstaPay details"),
+            Map.entry("POST /admin/submissions/{submissionId}/review", "Reviewed code"),
+            Map.entry("POST /admin/courses", "Created a course"),
+            Map.entry("PUT /admin/courses/{courseId}", "Edited a course"),
+            Map.entry("DELETE /admin/courses/{courseId}", "Deleted a course"),
+            Map.entry("DELETE /admin/sections/{sectionId}", "Deleted a section"),
+            Map.entry("DELETE /admin/units/{unitId}", "Deleted a unit"),
+            Map.entry("POST /admin/units/{unitId}/lessons", "Added a video"),
+            Map.entry("POST /admin/units/{unitId}/lessons/bulk", "Added videos"),
+            Map.entry("PUT /admin/lessons/{lessonId}", "Edited a video"),
+            Map.entry("DELETE /admin/lessons/{lessonId}", "Deleted a video"),
+            Map.entry("POST /admin/articles", "Created an article"),
+            Map.entry("PUT /admin/articles/{id}", "Edited an article"),
+            Map.entry("DELETE /admin/articles/{id}", "Deleted an article"),
+            Map.entry("POST /admin/feeds", "Added a short"),
+            Map.entry("PUT /admin/feeds/{id}", "Edited a short"),
+            Map.entry("DELETE /admin/feeds/{id}", "Deleted a short"),
+            Map.entry("DELETE /admin/feeds/comments/{commentId}", "Deleted a comment"),
+            Map.entry("POST /admin/events", "Created an event"),
+            Map.entry("PUT /admin/events/{id}", "Edited an event"),
+            Map.entry("DELETE /admin/events/{id}", "Deleted an event"),
+            Map.entry("PUT /admin/pins", "Pinned something"),
+            Map.entry("DELETE /admin/pins/{id}", "Removed a pin"),
+            Map.entry("POST /admin/trash/{kind}/{id}/restore", "Restored something from the trash"),
+            Map.entry("POST /admin/students", "Created a student account"),
+            Map.entry("DELETE /admin/students/{studentId}", "Deleted a student account"),
+            Map.entry("POST /admin/students/{studentId}/courses", "Gave a student a course"),
+            Map.entry("DELETE /admin/students/{studentId}/courses/{courseId}", "Took a course away from a student"),
+            Map.entry("POST /admin/access-codes", "Created an access code"),
+            Map.entry("DELETE /admin/access-codes/{id}", "Deleted an access code"),
+            Map.entry("POST /admin/push/subscriptions", "Turned on alerts for a device"),
+            Map.entry("DELETE /admin/push/subscriptions/{id}", "Turned off alerts for a device"),
+            Map.entry("PUT /admin/profile", "Edited the profile"),
+            Map.entry("PUT /admin/site/hero", "Changed the home page art"));
+
+    private final JdbcTemplate jdbc;
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(this).addPathPatterns("/admin/**", "/linkedin/**");
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception failure) {
+        String path = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+        if (failure != null || response.getStatus() >= 400 || READING.contains(request.getMethod()) || IGNORED.contains(path)) return;
+        Principal who = request.getUserPrincipal();
+        String line = request.getMethod() + " " + path;
+        String action = ACTIONS.getOrDefault(line, line);
+        try {
+            jdbc.update("INSERT INTO admin_activity (id, happened_at, actor, action, item) VALUES (?, now(), ?, ?, ?)",
+                    UUID.randomUUID(), who == null ? "unknown" : who.getName(), cut(action), cut((String) request.getAttribute(ActivityNote.ATTRIBUTE)));
+        } catch (DataAccessException unavailable) {
+            log.error("Could not record admin activity: {}", action, unavailable); // the change itself already happened
+        }
+    }
+
+    private static String cut(String text) {
+        return text == null || text.length() <= 255 ? text : text.substring(0, 254) + "…";
+    }
+}

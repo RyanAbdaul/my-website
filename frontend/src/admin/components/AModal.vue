@@ -31,6 +31,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .a-dialog { max-width: 100%; max-height: calc(100svh - 32px); display: flex; flex-direction: column; }
 .a-dialog-body { padding: 18px; overflow: auto; }
 .a-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--a-border); }
+@media (max-width: 900px) {
+  .a-dialog-foot { flex-wrap: wrap; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .a-dialog-body { padding: 14px; }
+  .side .a-card-head { padding-top: calc(14px + env(safe-area-inset-top)); }
+}
 .side { place-items: stretch end; padding: 0; }
 .side .a-dialog { height: 100svh; max-height: 100svh; border-width: 0 0 0 3px; }
 </style>

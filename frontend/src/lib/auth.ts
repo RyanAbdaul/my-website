@@ -1,7 +1,9 @@
 import { computed, ref } from 'vue'
 
+const TOKEN_KEY = 'portfolio-auth-token'
+
 function readToken() {
-  return typeof window === 'undefined' ? '' : sessionStorage.getItem('portfolio-auth-token') ?? ''
+  return typeof window === 'undefined' ? '' : sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY) ?? ''
 }
 
 export const authToken = ref(readToken())
@@ -10,16 +12,20 @@ export const currentUser = ref<CurrentUser | null>(null)
 export const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
 export const isSignedIn = computed(() => Boolean(authToken.value))
 
-export function setAuthToken(token: string, role?: string) {
+/** `remember` keeps the sign-in after the browser closes, until the token itself ends (24 hours). */
+export function setAuthToken(token: string, role?: string, remember = false) {
   authToken.value = token
-  sessionStorage.setItem('portfolio-auth-token', token)
+  sessionStorage.setItem(TOKEN_KEY, token)
+  if (remember) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
   if (role) currentUser.value = { email: '', role }
 }
 
 export function signOut() {
   authToken.value = ''
   currentUser.value = null
-  sessionStorage.removeItem('portfolio-auth-token')
+  sessionStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(TOKEN_KEY)
 }
 
 export async function verifyAdminAccess() {

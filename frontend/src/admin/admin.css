@@ -104,3 +104,29 @@
 .a-skeleton { background: repeating-linear-gradient(90deg, var(--a-raised) 0 16px, #4a2c93 16px 32px); background-size: 32px 100%; animation: a-march .8s steps(4) infinite; min-height: 16px; }
 @keyframes a-march { to { background-position: 32px 0; } }
 @media (prefers-reduced-motion: reduce) { .a-skeleton { animation: none; } }
+
+/* Phones: thumbs need bigger targets, and iPhones zoom into any field with text under 16px. */
+@media (max-width: 900px) {
+  .admin .wide-only { display: none; }
+  .admin h1 { font-size: 2.1rem; }
+  .a-page { padding-top: 18px; padding-bottom: 28px; }
+  .a-btn { min-height: 44px; }
+  .a-btn-sm { min-height: 38px; }
+  .a-icon-btn { width: 44px; height: 44px; }
+  .a-tab { min-height: 40px; }
+  .a-input, .a-select, .a-textarea { font-size: 16px; min-height: 44px; }
+  .a-check { min-height: 40px; }
+  .a-check input { width: 22px; height: 22px; }
+}
+/* On a phone every table row becomes a small card, so nothing hides behind a sideways scroll. */
+@media (max-width: 640px) {
+  .a-page-head { align-items: stretch; margin-bottom: 16px; }
+  .a-page-head > .a-row > .a-input { flex: 1 1 100%; width: 100% !important; }
+  .a-table, .a-table tbody { display: block; }
+  .a-table thead { display: none; }
+  .a-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 16px; border-bottom: 1px solid var(--a-border); }
+  .a-table tr:last-child { border-bottom: 0; }
+  .a-table td { padding: 0; border: 0; text-align: left !important; }
+  .a-table td:empty { display: none; }
+  .a-table td:has(> b) { flex: 1 1 100%; }
+}

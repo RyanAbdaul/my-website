@@ -15,8 +15,10 @@ const account = ref<HTMLElement>()
 
 const links = [
   { to: '/courses', label: key('Courses') },
+  { to: '/videos', label: key('Videos') },
   { to: '/feeds', label: key('Feeds') },
   { to: '/articles', label: key('Articles') },
+  { to: '/events', label: key('Events') },
   { to: '/about', label: key('About') },
 ]
 /** The language to switch to, named in that language so its readers recognise it. */
@@ -120,7 +122,9 @@ onBeforeUnmount(() => {
 .language { padding: .5rem .6rem; background: none; border: 0; color: var(--color-muted-ink); font-family: var(--font-pixel); font-weight: 450; font-size: 1.35rem; line-height: 1; }
 .language:hover { color: var(--color-gold); }
 .nav .mobile-only { display: none; }
-@media (max-width: 860px) {
+@media (max-width: 1280px) { .bar { gap: 1rem; } .nav { gap: 1rem; } .nav a { font-size: 1.25rem; } }
+/* Below this width the links no longer fit next to the buttons; the Arabic ones are the longest. */
+@media (max-width: 1140px) {
   .desktop-only { display: none; }
   .menu-btn { display: grid; }
   .nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; margin: 0; padding: .5rem 1.25rem 1rem; background: var(--color-canvas); border-block: 4px solid var(--color-line); }

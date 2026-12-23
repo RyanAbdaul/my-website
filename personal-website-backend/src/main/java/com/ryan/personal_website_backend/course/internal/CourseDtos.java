@@ -30,7 +30,7 @@ record AdminCourseRow(UUID id, String title, String description, Instant createT
 /** {@code videoLink} is null and {@code locked} true when the viewer has no access to the lesson. */
 record LessonView(UUID id, UUID courseId, UUID unitId, String title, String videoLink, Integer durationMinutes,
                   boolean freePreview, Integer orderIndex, Instant createTime, boolean locked,
-                  long resourceCount, long assignmentCount) {
+                  long resourceCount, long assignmentCount, boolean draft) {
 }
 
 record UnitView(UUID id, UUID sectionId, String title, String description, Integer orderIndex,
@@ -94,7 +94,9 @@ record LessonRequest(
         @Pattern(regexp = "^$|^https?://\\S+$", message = "must be a full http(s) link") String videoLink,
         @Min(0) @Max(1440) Integer durationMinutes,
         Boolean freePreview,
-        @Min(1) Integer position
+        @Min(1) Integer position,
+        /** Null keeps it as it is; new lessons without it are published. */
+        Boolean draft
 ) {
 }
 

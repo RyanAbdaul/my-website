@@ -12,13 +12,16 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "courses")
+@SQLRestriction("deleted_at IS NULL")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -47,6 +50,10 @@ class Course {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private CourseStatus status = CourseStatus.ACTIVE;
+
+    /** Set while the item waits in the trash; such rows are invisible to every query on this entity. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     boolean isFree() {
         return price.signum() == 0;

@@ -6,6 +6,7 @@ import com.ryan.personal_website_backend.shared.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -30,6 +31,7 @@ class NotificationService {
     private static final long STREAM_TIMEOUT_MS = 30 * 60 * 1000L;
 
     private final AdminNotificationRepo repo;
+    private final ApplicationEventPublisher alerts;
     private final List<SseEmitter> streams = new CopyOnWriteArrayList<>();
 
     // ------------------------------------------------------------ event listeners
@@ -84,6 +86,7 @@ class NotificationService {
     void create(String type, String title, String body, String link) {
         AdminNotification notification = repo.save(new AdminNotification(type, title, body, link));
         broadcast("notification", response(notification));
+        alerts.publishEvent(new AdminAlert(title, body, link));
     }
 
     // ------------------------------------------------------------ live stream

@@ -2,7 +2,6 @@ package com.ryan.personal_website_backend.course.internal;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,12 +30,19 @@ interface AssignmentSubmissionRepo extends JpaRepository<AssignmentSubmission, U
 
     List<AssignmentSubmission> findByStudentIdAndAssignmentIdInOrderBySubmittedAtDesc(UUID studentId, Collection<UUID> assignmentIds);
 
-    @EntityGraph(attributePaths = {"assignment", "assignment.lesson", "assignment.lesson.course"})
-    List<AssignmentSubmission> findByStudentIdOrderBySubmittedAtDesc(UUID studentId);
+    /** Answers whose lesson and course are not in the trash. */
+    String LIVE = " JOIN FETCH s.assignment a JOIN FETCH a.lesson l JOIN FETCH l.course c WHERE l.deletedAt IS NULL AND c.deletedAt IS NULL ";
+
+    @Query("SELECT s FROM AssignmentSubmission s" + LIVE + "AND s.studentId = :studentId ORDER BY s.submittedAt DESC")
+    List<AssignmentSubmission> findByStudentIdOrderBySubmittedAtDesc(@Param("studentId") UUID studentId);
+
+    @Query("SELECT s FROM AssignmentSubmission s" + LIVE + "AND s.id = :id")
+    java.util.Optional<AssignmentSubmission> findLive(@Param("id") UUID id);
 
     boolean existsByStudentIdAndAssignmentIdAndStatus(UUID studentId, UUID assignmentId, AssignmentSubmission.Status status);
 
-    long countByStatus(AssignmentSubmission.Status status);
+    @Query("SELECT COUNT(s) FROM AssignmentSubmission s JOIN s.assignment a JOIN a.lesson l JOIN l.course c WHERE s.status = :status AND l.deletedAt IS NULL AND c.deletedAt IS NULL")
+    long countByStatus(@Param("status") AssignmentSubmission.Status status);
 
     long countByAssignmentIdAndStatus(UUID assignmentId, AssignmentSubmission.Status status);
 
@@ -44,11 +50,11 @@ interface AssignmentSubmissionRepo extends JpaRepository<AssignmentSubmission, U
 
     long countByStudentIdAndAssignmentId(UUID studentId, UUID assignmentId);
 
-    @EntityGraph(attributePaths = {"assignment", "assignment.lesson", "assignment.lesson.course"})
-    @Query("""
-            SELECT s FROM AssignmentSubmission s
-            WHERE s.status IN :statuses
-              AND (:courseId IS NULL OR s.assignment.lesson.course.id = :courseId)
+    @Query(value = "SELECT s FROM AssignmentSubmission s" + LIVE + "AND s.status IN :statuses AND (:courseId IS NULL OR c.id = :courseId)",
+            countQuery = """
+            SELECT COUNT(s) FROM AssignmentSubmission s JOIN s.assignment a JOIN a.lesson l JOIN l.course c
+            WHERE l.deletedAt IS NULL AND c.deletedAt IS NULL AND s.status IN :statuses
+              AND (:courseId IS NULL OR c.id = :courseId)
             """)
     Page<AssignmentSubmission> search(@Param("statuses") Collection<AssignmentSubmission.Status> statuses,
                                       @Param("courseId") UUID courseId, Pageable pageable);

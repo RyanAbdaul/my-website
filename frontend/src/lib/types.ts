@@ -75,7 +75,22 @@ export type PaymentMethodInfo = {
   instructions: string
 }
 export type PaymentOptions = { currency: string; reviewTime: string; methods: PaymentMethodInfo[] }
-export type Article = { id: string; title: string; content: string; createTime: string; tags: string[] }
+/** With a `youtubeId` it is a video reflection. */
+export type Article = { id: string; title: string; content: string; createTime: string; tags: string[]; draft: boolean; youtubeId: string | null; courseId: string | null; courseTitle: string | null }
+export type Pin = { id: string; kind: 'COURSE' | 'ARTICLE' | 'SHORT' | 'EVENT' | 'ANNOUNCEMENT'; targetId: string | null; title: string; link: string | null; onHome: boolean }
+export type SiteEvent = {
+  id: string
+  title: string
+  description: string | null
+  startsAt: string
+  endsAt: string
+  capacity: number | null
+  signups: number
+  signedUp: boolean
+  cancelled: boolean
+  joinUrl: string | null
+  recordingUrl: string | null
+}
 export type Tag = { id: string; name: string }
 export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
 export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[] }

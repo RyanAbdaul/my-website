@@ -8,6 +8,7 @@ import Phrase from '@/components/site/Phrase.vue'
 import { isSignedIn } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { loadPins } from '@/lib/pins'
 import type { FeedComment, FeedShort, FeedTag, PageOf } from '@/lib/types'
 
 const route = useRoute()
@@ -105,7 +106,7 @@ async function load(openShortId?: string) {
         const single = await api<FeedShort>(`/feeds/${openShortId}`).catch(() => null)
         if (single) items = [single, ...items]
       }
-    }
+    } else if (!selected.value.length) items = await withPinnedFirst(items)
   } catch {
     items = []
   }
@@ -116,6 +117,13 @@ async function load(openShortId?: string) {
   active.value = index
   updatePlayer()
   syncUrl()
+}
+
+/** Pinned shorts open the feed, unless the visitor asked for something specific. */
+async function withPinnedFirst(items: FeedShort[]) {
+  const ids = (await loadPins()).filter((pin) => pin.kind === 'SHORT').map((pin) => pin.targetId)
+  const pinned = (await Promise.all(ids.map((id) => items.find((s) => s.id === id) ?? api<FeedShort>(`/feeds/${id}`).catch(() => null)))).filter((s) => s !== null)
+  return [...pinned, ...items.filter((s) => !ids.includes(s.id))]
 }
 
 async function loadMore() {

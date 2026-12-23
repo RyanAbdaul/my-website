@@ -32,6 +32,8 @@ interface PaymentRequestRepo extends JpaRepository<PaymentRequest, UUID> {
     Page<PaymentRequest> search(@Param("statuses") Collection<PaymentStatus> statuses,
                                 @Param("query") String lowerCaseQuery, Pageable pageable);
 
+    List<PaymentRequest> findByStatusInOrderByCreatedAtAsc(Collection<PaymentStatus> statuses, Pageable pageable);
+
     long countByStatus(PaymentStatus status);
 
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM PaymentRequest p WHERE p.status = :status")

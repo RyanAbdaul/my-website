@@ -16,6 +16,9 @@ import com.ryan.personal_website_backend.shared.ConflictException;
 import com.ryan.personal_website_backend.shared.FileStorage;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import com.ryan.personal_website_backend.shared.PageResponse;
+import com.ryan.personal_website_backend.shared.ActivityNote;
+import com.ryan.personal_website_backend.shared.TodayItem;
+import com.ryan.personal_website_backend.shared.TodaySource;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
@@ -37,10 +40,13 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-class PaymentService implements PaymentQueries {
+class PaymentService implements PaymentQueries, TodaySource {
 
     /** Egyptian mobile numbers: 01[0125]xxxxxxxx, optionally with +20 / 0020. */
     private static final Pattern EGYPT_MOBILE = Pattern.compile("^(\\+20|0020)?0?1[0125]\\d{8}$");
+
+    /** The upper end of the "24–48 hours" students are promised. */
+    private static final Duration REVIEW_WITHIN = Duration.ofHours(48);
 
     private final PaymentRequestRepo repo;
     private final PaymentProperties properties;
@@ -123,7 +129,8 @@ class PaymentService implements PaymentQueries {
         Set<PaymentStatus> filter = statuses == null || statuses.isEmpty() ? EnumSet.allOf(PaymentStatus.class) : statuses;
         String normalized = query == null ? "" : query.trim().toLowerCase();
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                // Oldest first while waiting (fair queue), newest first otherwise.
+                Sort.by(filter.equals(EnumSet.of(PaymentStatus.PENDING)) ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt"));
         return PageResponse.of(repo.search(filter, normalized, pageable), PaymentService::admin);
     }
 
@@ -225,10 +232,25 @@ class PaymentService implements PaymentQueries {
                 properties.currency());
     }
 
+    /** Payments to check, and rejected ones whose money still has to go back. */
+    @Override
+    public List<TodayItem> today() {
+        return repo.findByStatusInOrderByCreatedAtAsc(EnumSet.of(PaymentStatus.PENDING, PaymentStatus.REJECTED),
+                PageRequest.of(0, LIMIT)).stream().map(p -> {
+            boolean pending = p.getStatus() == PaymentStatus.PENDING;
+            Instant since = pending || p.getReviewedAt() == null ? p.getCreatedAt() : p.getReviewedAt();
+            String amount = p.getAmount().stripTrailingZeros().toPlainString() + " " + p.getCurrency();
+            return new TodayItem(pending ? "PAYMENT" : "REFUND", p.getStudentName() + ", " + amount, p.getCourseTitle(),
+                    since, since.plus(REVIEW_WITHIN), "/admin/payments/" + p.getId());
+        }).toList();
+    }
+
     // ------------------------------------------------------------ helpers
 
     private PaymentRequest payment(UUID id) {
-        return repo.findById(id).orElseThrow(() -> new NotFoundException("Payment not found."));
+        PaymentRequest payment = repo.findById(id).orElseThrow(() -> new NotFoundException("Payment not found."));
+        ActivityNote.about(payment.getStudentName() + ", " + payment.getCourseTitle());
+        return payment;
     }
 
     private static void requireStatus(PaymentRequest payment, PaymentStatus... allowed) {

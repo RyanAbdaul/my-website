@@ -60,6 +60,7 @@ async function load() {
 }
 
 async function openSelected() {
+  document.querySelector('.a-dialog-body')?.scrollTo(0, 0)
   mode.value = 'view'
   note.value = ''
   selected.value = selectedId.value
@@ -102,7 +103,10 @@ async function act(path: string, body: object | undefined, success: string) {
   mode.value = 'view'
   note.value = ''
   void refreshPending()
-  void load()
+  await load()
+  // Straight to the next one waiting.
+  const next = result.value?.items[0]
+  if (filter.value === 'PENDING' && updated.status !== 'REFUNDED' && next && next.id !== updated.id) open(next)
 }
 
 const approve = () => act('approve', { note: note.value || null }, 'Approved — the course is now open for the student.')
@@ -147,7 +151,7 @@ function senderLabel(payment: AdminPayment) {
         </button>
       </div>
       <div class="a-spacer" />
-      <input v-model="query" class="a-input" style="max-width: 320px" type="search" placeholder="Search name, email, phone, course…" />
+      <input v-model="query" class="a-input search" type="search" placeholder="Search name, email, phone, course…" />
     </div>
 
     <section class="a-card">
@@ -184,8 +188,8 @@ function senderLabel(payment: AdminPayment) {
 
     <AModal v-if="selected" :title="`Payment from ${selected.studentName}`" width="min(980px, 100vw)" side @close="close">
       <div class="review">
-        <div>
-          <p class="a-label">Receipt screenshot</p>
+        <div class="receipt">
+          <p class="a-label">Receipt screenshot (tap to enlarge)</p>
           <AuthImage :src="selected.receiptUrl" alt="Payment receipt" />
           <p v-if="selected.status === 'PENDING'" class="a-hint">Check that it shows <b>{{ money(selected.amount, selected.currency) }}</b> and a date close to {{ formatDateTime(selected.createdAt) }}.</p>
         </div>
@@ -220,11 +224,6 @@ function senderLabel(payment: AdminPayment) {
           </div>
 
           <!-- Actions -->
-          <template v-if="selected.status === 'PENDING' && mode === 'view'">
-            <button class="a-btn a-btn-ok big" :disabled="busy" @click="approve">✓ Approve & open the course</button>
-            <button class="a-btn a-btn-danger" :disabled="busy" @click="mode = 'reject'">Reject…</button>
-          </template>
-
           <div v-if="mode === 'reject'" class="a-card a-card-pad a-stack">
             <label class="a-label" for="reject-reason">Why are you rejecting it? The student will see this.</label>
             <div class="a-row">
@@ -256,13 +255,25 @@ function senderLabel(payment: AdminPayment) {
           </div>
         </div>
       </div>
+      <template v-if="selected.status === 'PENDING' && mode === 'view'" #footer>
+        <button class="a-btn a-btn-danger" :disabled="busy" @click="mode = 'reject'">Reject…</button>
+        <button class="a-btn a-btn-ok approve" :disabled="busy" @click="approve">✓ Approve & open the course</button>
+      </template>
     </AModal>
   </div>
 </template>
 
 <style scoped>
 .review { display: grid; gap: 22px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
-@media (max-width: 860px) { .review { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .review { grid-template-columns: 1fr; gap: 14px; }
+  /* Amount and sender first, then the screenshot to compare them with, all on one screen. */
+  .receipt { order: 1; }
+  .receipt :deep(img) { max-height: 46svh; }
+  .approve { flex: 1; }
+}
+.search { width: 320px; }
+@media (max-width: 640px) { .search { width: 100%; } .a-spacer { display: none; } }
 .amount { font-size: 2rem; font-weight: 750; letter-spacing: -0.02em; }
 .big { width: 100%; padding: 12px; font-size: 15px; }
 .callout { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--a-warn) 40%, transparent); background: color-mix(in srgb, var(--a-warn) 8%, transparent); line-height: 1.5; }

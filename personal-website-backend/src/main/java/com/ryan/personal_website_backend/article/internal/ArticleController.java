@@ -3,6 +3,7 @@ package com.ryan.personal_website_backend.article.internal;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,14 +20,26 @@ public class ArticleController {
     public List<ResponseArticleDTO> getAllArticles(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) List<String> tags,
+            @RequestParam(required = false) Boolean video,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return articleService.getAllArticles(query, tags, from, to);
+        return articleService.getAllArticles(query, tags, video, from, to);
     }
 
     @GetMapping("/articles/{id}")
-    public ResponseArticleDTO getArticleById(@PathVariable UUID id) {
-        return articleService.getArticleById(id);
+    public ResponseArticleDTO getArticleById(@PathVariable UUID id, Authentication authentication) {
+        return articleService.getArticleById(id, isAdmin(authentication));
+    }
+
+    private static boolean isAdmin(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+    }
+
+    /** Drafts included. */
+    @GetMapping("/admin/articles")
+    public List<ResponseArticleDTO> getArticlesForAdmin() {
+        return articleService.getArticlesForAdmin();
     }
 
     @GetMapping("/articles/tag/{tagName}")

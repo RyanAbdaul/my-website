@@ -6,13 +6,16 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 @Entity
 @Table(name = "articles")
+@SQLRestriction("deleted_at IS NULL")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -40,4 +43,21 @@ public class Article {
     )
     private List<Tag> tags;
 
+    /** Only the admin sees drafts. */
+    @Column(nullable = false)
+    private boolean draft;
+
+    /** The first time it went public; null until then. */
+    @Column(name = "published_at")
+    private Timestamp publishedAt;
+
+    /** Set for a video reflection: an article about one of the owner's YouTube videos. */
+    @Column(name = "youtube_id")
+    private String youtubeId;
+
+    @Column(name = "course_id")
+    private UUID courseId;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 }

@@ -6,6 +6,7 @@ import { marked } from 'marked'
 import { api } from '@/lib/api'
 import CodeEditor from '@/components/site/CodeEditor.vue'
 import AModal from '../components/AModal.vue'
+import SavedReplies from '../components/SavedReplies.vue'
 import { formatDateTime, timeAgo } from '../format'
 import { refreshPending, submissionsVersion } from '../notifications'
 import type { Page, SubmissionDetail, SubmissionRow, SubmissionStatus } from '../types'
@@ -31,6 +32,8 @@ const detail = ref<SubmissionDetail>()
 const feedback = ref('')
 const corrected = ref('')
 const busy = ref(false)
+/** Long lines wrap on phones; indentation-sensitive code can be scrolled sideways instead. */
+const wrap = ref(window.matchMedia('(max-width: 900px)').matches)
 
 const selectedId = computed(() => route.params.submissionId as string | undefined)
 const md = (text: string | null) => DOMPurify.sanitize(marked.parse(text ?? '', { async: false }) as string)
@@ -50,6 +53,7 @@ async function load() {
 }
 async function open() {
   detail.value = selectedId.value ? await run(() => api<SubmissionDetail>(`/admin/submissions/${selectedId.value}`)) : undefined
+  document.querySelector('.a-dialog-body')?.scrollTo(0, 0)
   feedback.value = detail.value?.feedback ?? ''
   corrected.value = detail.value?.correctedSolution ?? ''
 }
@@ -82,7 +86,8 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
   await load()
   // Jump straight to the next one waiting.
   const next = result.value?.items.find((row) => row.status === 'PENDING' && row.id !== updated.submission.id)
-  if (filter.value === 'PENDING' && next) void router.push({ path: `/admin/submissions/${next.id}`, query: route.query })
+  if (filter.value !== 'PENDING') return
+  void router.push({ path: next ? `/admin/submissions/${next.id}` : '/admin/submissions', query: route.query })
 }
 </script>
 
@@ -90,8 +95,8 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
   <div class="a-page">
     <div class="a-page-head">
       <div>
-        <h1>Assignments</h1>
-        <p>Review students' answers. They see your feedback, your corrected version and the model solution. You promised feedback within 3 days.</p>
+        <h1>Review code</h1>
+        <p>Students see your feedback, your corrected version and the model solution. You promised feedback within 3 days.</p>
       </div>
     </div>
 
@@ -141,7 +146,9 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
           </details>
           <div>
             <p class="a-label">Student's answer</p>
-            <CodeEditor :model-value="detail.code" :language="detail.language" readonly filename="answer" min-height="220px" label="Student's answer" />
+            <CodeEditor :model-value="detail.code" :language="detail.language" readonly :wrap="wrap" filename="answer" min-height="120px" label="Student's answer">
+              <template #actions><button class="wrap-btn" :aria-pressed="wrap" @click="wrap = !wrap">Wrap</button></template>
+            </CodeEditor>
           </div>
           <p v-if="detail.studentNote" class="a-card a-card-pad" style="margin: 0"><span class="a-label">Their note</span>{{ detail.studentNote }}</p>
           <details v-if="detail.previousAttempts.length" class="a-card a-card-pad">
@@ -149,7 +156,7 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
             <div v-for="attempt in detail.previousAttempts" :key="attempt.id" class="a-stack" style="margin-top: 10px">
               <span class="a-small a-muted">{{ formatDateTime(attempt.submittedAt) }} · {{ statusText[attempt.status] }}</span>
               <p v-if="attempt.feedback" class="a-small" style="margin: 0">Your feedback: {{ attempt.feedback }}</p>
-              <CodeEditor :model-value="attempt.code" :language="detail.language" readonly filename="earlier" min-height="80px" label="Earlier attempt" />
+              <CodeEditor :model-value="attempt.code" :language="detail.language" readonly :wrap="wrap" filename="earlier" min-height="80px" label="Earlier attempt" />
             </div>
           </details>
         </div>
@@ -157,9 +164,10 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
         <div class="a-stack">
           <div v-if="detail.modelSolution">
             <p class="a-label">Model solution (students see it after your review)</p>
-            <CodeEditor :model-value="detail.modelSolution" :language="detail.language" readonly filename="solution" min-height="100px" label="Model solution" />
+            <CodeEditor :model-value="detail.modelSolution" :language="detail.language" readonly :wrap="wrap" filename="solution" min-height="100px" label="Model solution" />
           </div>
           <div>
+            <SavedReplies v-model="feedback" />
             <label class="a-label" for="review-feedback">Your feedback — what was good, what's wrong and why</label>
             <textarea id="review-feedback" v-model="feedback" class="a-textarea" rows="7" placeholder="e.g. Good use of WHERE! But step 3 asked for newest first — you need ORDER BY created_at DESC." />
           </div>
@@ -168,15 +176,15 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
               <p class="a-label" style="margin: 0">Their answer, corrected (optional)</p>
               <button type="button" class="a-btn a-btn-ghost a-btn-sm" @click="corrected = detail.code">Start from their answer</button>
             </div>
-            <CodeEditor v-model="corrected" :language="detail.language" filename="corrected" min-height="140px" label="Corrected answer" />
-          </div>
-          <div class="a-row">
-            <button class="a-btn a-btn-ok" :disabled="busy || !feedback.trim()" @click="review('APPROVED')">✓ Approve</button>
-            <button class="a-btn a-btn-danger" :disabled="busy || !feedback.trim()" @click="review('NEEDS_WORK')">Needs work</button>
-            <span v-if="!feedback.trim()" class="a-hint">Write feedback first.</span>
+            <CodeEditor v-model="corrected" :language="detail.language" :wrap="wrap" filename="corrected" min-height="140px" label="Corrected answer" />
           </div>
         </div>
       </div>
+      <template #footer>
+        <span class="left a-small a-muted">{{ !feedback.trim() ? 'Write feedback first.' : pendingCount > 1 ? `${pendingCount} waiting` : '' }}</span>
+        <button class="a-btn a-btn-danger" :disabled="busy || !feedback.trim()" @click="review('NEEDS_WORK')">Needs work</button>
+        <button class="a-btn a-btn-ok" :disabled="busy || !feedback.trim()" @click="review('APPROVED')">✓ Approve</button>
+      </template>
     </AModal>
   </div>
 </template>
@@ -184,6 +192,9 @@ async function review(status: 'APPROVED' | 'NEEDS_WORK') {
 <style scoped>
 .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 @media (max-width: 960px) { .review { grid-template-columns: 1fr; } }
+.left { margin-right: auto; align-self: center; }
+.wrap-btn { margin: -4px 0; padding: 4px 8px 6px; border: 0; background: transparent; color: inherit; font: inherit; }
+.wrap-btn[aria-pressed='true'] { background: var(--color-gold); color: #000; }
 .task { line-height: 1.6; margin-top: 8px; }
 summary { cursor: var(--cursor-pointer); }
 </style>

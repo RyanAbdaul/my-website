@@ -15,6 +15,12 @@ public class ResponseArticleDTO {
     private UUID id;
     private String title;
     private String content;
+    /** When it was published; for a draft, when it was started. */
     private Timestamp createTime;
     private List<String> tags;
+    private boolean draft;
+    private String youtubeId;
+    private UUID courseId;
+    /** Null when visitors can't open the course. */
+    private String courseTitle;
 }

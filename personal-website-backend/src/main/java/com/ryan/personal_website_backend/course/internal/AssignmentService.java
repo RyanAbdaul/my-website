@@ -4,6 +4,7 @@ import com.ryan.personal_website_backend.course.AssignmentQueries;
 import com.ryan.personal_website_backend.course.AssignmentSubmitted;
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.ConflictException;
 import com.ryan.personal_website_backend.shared.FileStorage;
 import com.ryan.personal_website_backend.shared.ForbiddenException;
@@ -51,7 +52,7 @@ class AssignmentService implements AssignmentQueries {
 
     /** Resources and assignments of a lesson. Requires access to the course (free previews are readable). */
     LessonExtras extras(UUID lessonId, UUID studentId, boolean admin) {
-        Lesson lesson = curriculum.lesson(lessonId);
+        Lesson lesson = admin ? curriculum.lesson(lessonId) : curriculum.publishedLesson(lessonId);
         boolean enrolled = admin || enrollments.hasAccess(studentId, lesson.getCourse().getId());
         if (!enrolled && !lesson.isFreePreview()) throw new ForbiddenException("You are not enrolled in this course.");
 
@@ -87,7 +88,7 @@ class AssignmentService implements AssignmentQueries {
     @Transactional
     SubmissionView submit(UUID studentId, UUID assignmentId, SubmitRequest request) {
         Assignment assignment = assignment(assignmentId);
-        Lesson lesson = assignment.getLesson();
+        Lesson lesson = curriculum.publishedLesson(assignment.getLesson().getId());
         if (!enrollments.hasAccess(studentId, lesson.getCourse().getId())) {
             throw new ForbiddenException("Enroll in the course to submit assignments.");
         }
@@ -206,7 +207,7 @@ class AssignmentService implements AssignmentQueries {
     }
 
     AdminSubmissionDetail submission(UUID submissionId) {
-        AssignmentSubmission s = submissionRepo.findById(submissionId)
+        AssignmentSubmission s = submissionRepo.findLive(submissionId)
                 .orElseThrow(() -> new NotFoundException("Submission not found."));
         Assignment a = s.getAssignment();
         List<SubmissionView> previous = submissionRepo
@@ -219,12 +220,13 @@ class AssignmentService implements AssignmentQueries {
 
     @Transactional
     AdminSubmissionDetail review(UUID submissionId, SubmissionReviewRequest request) {
-        AssignmentSubmission s = submissionRepo.findById(submissionId)
+        AssignmentSubmission s = submissionRepo.findLive(submissionId)
                 .orElseThrow(() -> new NotFoundException("Submission not found."));
         s.setStatus(AssignmentSubmission.Status.valueOf(request.status()));
         s.setFeedback(request.feedback().trim());
         s.setCorrectedSolution(blankToNull(request.correctedSolution()));
         s.setReviewedAt(Instant.now());
+        ActivityNote.about(s.getAssignment().getTitle());
         return submission(submissionId);
     }
 

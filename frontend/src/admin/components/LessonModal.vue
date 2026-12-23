@@ -13,6 +13,7 @@ const form = ref({
   videoLink: props.lesson.videoLink ?? '',
   durationMinutes: props.lesson.durationMinutes == null ? '' : String(props.lesson.durationMinutes),
   freePreview: props.lesson.freePreview,
+  draft: props.lesson.draft ?? false,
   unitId: props.lesson.unitId ?? '',
 })
 const busy = ref(false)
@@ -39,6 +40,7 @@ async function save() {
         videoLink: form.value.videoLink.trim() || null,
         durationMinutes: form.value.durationMinutes === '' ? null : Number(form.value.durationMinutes),
         freePreview: form.value.freePreview,
+        draft: form.value.draft,
       }),
     })
     if (form.value.unitId && form.value.unitId !== props.lesson.unitId) {
@@ -61,6 +63,7 @@ async function save() {
         <div><label class="a-label" for="lessonmodal-f3">Duration (minutes)</label><input id="lessonmodal-f3" v-model="form.durationMinutes" class="a-input" type="number" min="0" /></div>
         <div style="align-self: end; padding-bottom: 10px"><label class="a-check"><input v-model="form.freePreview" type="checkbox" />Free preview — anyone can watch</label></div>
       </div>
+      <div class="a-field"><label class="a-check"><input v-model="form.draft" type="checkbox" />Draft: students can't see it yet</label></div>
       <div class="a-field">
         <label class="a-label" for="lessonmodal-f4">Unit</label>
         <select id="lessonmodal-f4" v-model="form.unitId" class="a-select">
