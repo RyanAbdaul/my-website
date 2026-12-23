@@ -46,6 +46,7 @@ class SecurityConfig {
             "/sections/course/*/content",
             "/reviews/course/*",
             "/articles", "/articles/**", "/tags", "/tags/**",
+            "/auth/options",
             "/projects", "/work-experiences", "/certificates", "/profile",
             "/payments/methods",
             "/site/hero",
@@ -74,7 +75,8 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/students", "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/students", "/auth/login",
+                                "/auth/password-reset", "/auth/password-reset/confirm").permitAll()
                         .requestMatchers("/admin/**", "/linkedin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, userDetailsService),

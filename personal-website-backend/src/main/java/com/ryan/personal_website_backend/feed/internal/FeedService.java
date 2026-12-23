@@ -49,9 +49,16 @@ class FeedService {
         Page<ShortVideo> result = wanted.isEmpty()
                 ? shorts.newestFirst(pageable)
                 : shorts.newestFirstWithAnyTag(wanted, pageable);
-        return toResponses(result);
+        PageResponse<ShortResponse> found = toResponses(result);
+        return new PageResponse<>(withSuggestedCourses(found.items()), found.page(), found.size(), found.totalItems(), found.totalPages());
     }
 
+    /** What visitors see: a short the admin didn't link to a course points to the one that fits its tags. */
+    ShortResponse getPublic(UUID id) {
+        return withSuggestedCourses(List.of(get(id))).getFirst();
+    }
+
+    /** Only the course the admin picked, so the edit form never saves a suggestion as a choice. */
     ShortResponse get(UUID id) {
         return toResponses(List.of(require(id))).getFirst();
     }
@@ -178,6 +185,15 @@ class FeedService {
 
     private static String nameOf(StudentRef student) {
         return student == null ? "Former student" : student.name();
+    }
+
+    private List<ShortResponse> withSuggestedCourses(List<ShortResponse> items) {
+        if (items.stream().allMatch(item -> item.course() != null)) return items;
+        List<CourseSummary> courses = courseCatalog.all();
+        return items.stream().map(item -> item.course() != null ? item : CourseMatcher.bestMatch(item.tags(), courses)
+                .map(course -> new ShortResponse(item.id(), item.youtubeId(), item.title(), item.tags(),
+                        new CourseLink(course.id(), course.title()), item.publishedAt(), item.commentCount()))
+                .orElse(item)).toList();
     }
 
     private PageResponse<ShortResponse> toResponses(Page<ShortVideo> page) {

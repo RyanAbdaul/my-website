@@ -186,7 +186,7 @@ const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
         </div>
         <div class="a-grid-2">
           <div class="a-field">
-            <label class="a-label" for="short-course">Related course (optional)</label>
+            <label class="a-label" for="short-course">Course to promote (empty: picked from the tags)</label>
             <select id="short-course" v-model="form.courseId" class="a-select">
               <option value="">— None —</option>
               <option v-for="course in courses" :key="course.id" :value="course.id">{{ course.title }}<template v-if="course.status !== 'ACTIVE'"> ({{ course.status.toLowerCase() }})</template></option>

@@ -7,6 +7,7 @@ import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { formatDate, readingMinutes } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import type { Article } from '@/lib/types'
 
 const route = useRoute()
@@ -37,18 +38,18 @@ async function share() {
 
 <template>
   <article class="s-narrow s-section">
-    <RouterLink to="/articles" class="s-back"><PixelIcon name="left" />All articles</RouterLink>
-    <div v-if="notFound" class="s-empty"><PixelMascot pose="read" /><b>Article not found</b>It may have been removed.</div>
+    <RouterLink to="/articles" class="s-back"><PixelIcon name="left" />{{ t('All articles') }}</RouterLink>
+    <div v-if="notFound" class="s-empty"><PixelMascot pose="read" /><b>{{ t('Article not found') }}</b>{{ t('It may have been removed.') }}</div>
     <div v-else-if="!article" class="s-skeleton" style="height: 420px; margin-top: 2rem" />
     <template v-else>
       <div class="chips"><RouterLink v-for="tag in article.tags" :key="tag" :to="{ path: '/articles', query: { tag } }" class="s-chip">{{ tag }}</RouterLink></div>
       <h1 class="s-h1" dir="auto">{{ article.title }}</h1>
-      <p class="s-muted meta">{{ formatDate(article.createTime) }}, {{ readingMinutes(article.content) }} min read <button class="s-btn s-btn-sm" @click="share"><PixelIcon name="share" />{{ copied ? 'Link copied' : 'Share' }}</button></p>
+      <p class="s-muted meta">{{ t('{date}, {minutes} min read', { date: formatDate(article.createTime), minutes: readingMinutes(article.content) }) }} <button class="s-btn s-btn-sm" @click="share"><PixelIcon name="share" />{{ copied ? t('Link copied') : t('Share') }}</button></p>
       <!-- eslint-disable-next-line vue/no-v-html -- sanitized with DOMPurify -->
       <div class="s-prose" dir="auto" v-html="html" />
       <div class="s-card s-card-pad cta">
-        <b>Want to learn this hands-on?</b>
-        <RouterLink to="/courses" class="s-btn s-btn-primary s-btn-sm">Browse courses</RouterLink>
+        <b>{{ t('Want to learn this hands-on?') }}</b>
+        <RouterLink to="/courses" class="s-btn s-btn-primary s-btn-sm">{{ t('Browse courses') }}</RouterLink>
       </div>
     </template>
   </article>

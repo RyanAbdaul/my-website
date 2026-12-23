@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { currentUser, isAdmin, isSignedIn, signOut } from '@/lib/auth'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelSprite from '@/components/pixel/PixelSprite.vue'
+import { key, lang, setLang, t } from '@/lib/i18n'
 import { LOGO } from '@/lib/sprites'
 
 const route = useRoute()
@@ -13,11 +14,13 @@ const accountOpen = ref(false)
 const account = ref<HTMLElement>()
 
 const links = [
-  { to: '/courses', label: 'Courses' },
-  { to: '/feeds', label: 'Feeds' },
-  { to: '/articles', label: 'Articles' },
-  { to: '/about', label: 'About' },
+  { to: '/courses', label: key('Courses') },
+  { to: '/feeds', label: key('Feeds') },
+  { to: '/articles', label: key('Articles') },
+  { to: '/about', label: key('About') },
 ]
+/** The language to switch to, named in that language so its readers recognise it. */
+const other = computed(() => (lang.value === 'ar' ? ({ lang: 'en', name: 'English' } as const) : ({ lang: 'ar', name: 'العربية' } as const)))
 /** On the sign-in page itself, keep pointing back to where the visitor came from. */
 const redirectTarget = computed(() => (route.path === '/auth' ? (route.query.redirect as string | undefined) : route.fullPath))
 const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
@@ -52,40 +55,42 @@ onBeforeUnmount(() => {
 <template>
   <header class="site-header">
     <div class="s-container bar">
-      <RouterLink to="/" class="brand" aria-label="BashMobarmeg Academy home">
+      <RouterLink to="/" class="brand" :aria-label="t('BashMobarmeg Academy home')">
         <PixelSprite :sprite="LOGO" :scale="3" />
         <span>BashMobarmeg <span class="s-accent">Academy</span></span>
       </RouterLink>
 
-      <nav class="nav" :class="{ open: menuOpen }" aria-label="Main">
-        <RouterLink v-for="link in links" :key="link.to" :to="link.to" :class="{ active: isActive(link.to) }">{{ link.label }}</RouterLink>
-        <RouterLink v-if="isSignedIn" to="/learn" class="mobile-only" :class="{ active: isActive('/learn') }">My learning</RouterLink>
-        <RouterLink v-if="!isSignedIn" :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="mobile-only">Sign up</RouterLink>
+      <nav class="nav" :class="{ open: menuOpen }" :aria-label="t('Main')">
+        <RouterLink v-for="link in links" :key="link.to" :to="link.to" :class="{ active: isActive(link.to) }">{{ t(link.label) }}</RouterLink>
+        <RouterLink v-if="isSignedIn" to="/learn" class="mobile-only" :class="{ active: isActive('/learn') }">{{ t('My learning') }}</RouterLink>
+        <RouterLink v-if="!isSignedIn" :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="mobile-only">{{ t('Sign up') }}</RouterLink>
+        <button class="mobile-only language" :lang="other.lang" @click="setLang(other.lang)">{{ other.name }}</button>
       </nav>
 
       <div class="actions">
+        <button class="language desktop-only" :lang="other.lang" @click="setLang(other.lang)">{{ other.name }}</button>
         <template v-if="isSignedIn">
-          <RouterLink to="/learn" class="s-btn s-btn-sm desktop-only">My learning</RouterLink>
+          <RouterLink to="/learn" class="s-btn s-btn-sm desktop-only">{{ t('My learning') }}</RouterLink>
           <div ref="account" class="account">
-            <button class="avatar" :aria-expanded="accountOpen" aria-label="Account menu" @click="accountOpen = !accountOpen">
+            <button class="avatar" :aria-expanded="accountOpen" :aria-label="t('Account menu')" @click="accountOpen = !accountOpen">
               {{ (currentUser?.name || currentUser?.email || '?').slice(0, 1).toUpperCase() }}
             </button>
             <div v-if="accountOpen" class="menu s-card">
               <p v-if="currentUser?.email" class="who"><b>{{ currentUser.name }}</b><span>{{ currentUser.email }}</span></p>
-              <RouterLink to="/learn">My learning</RouterLink>
-              <RouterLink to="/learn#assignments">Assignments</RouterLink>
-              <RouterLink to="/learn#payments">Payments</RouterLink>
-              <RouterLink to="/learn#account">Account settings</RouterLink>
-              <RouterLink v-if="isAdmin" to="/admin">Admin panel</RouterLink>
-              <button @click="logOut">Log out</button>
+              <RouterLink to="/learn">{{ t('My learning') }}</RouterLink>
+              <RouterLink to="/learn#assignments">{{ t('Assignments') }}</RouterLink>
+              <RouterLink to="/learn#payments">{{ t('Payments') }}</RouterLink>
+              <RouterLink to="/learn#account">{{ t('Account settings') }}</RouterLink>
+              <RouterLink v-if="isAdmin" to="/admin">{{ t('Admin panel') }}</RouterLink>
+              <button @click="logOut">{{ t('Log out') }}</button>
             </div>
           </div>
         </template>
         <template v-else>
-          <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: redirectTarget } }" class="s-btn s-btn-sm">Log in</RouterLink>
-          <RouterLink :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="s-btn s-btn-sm s-btn-primary desktop-only">Sign up</RouterLink>
+          <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: redirectTarget } }" class="s-btn s-btn-sm">{{ t('Log in') }}</RouterLink>
+          <RouterLink :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="s-btn s-btn-sm s-btn-primary desktop-only">{{ t('Sign up') }}</RouterLink>
         </template>
-        <button class="menu-btn" :aria-expanded="menuOpen" aria-label="Menu" @click="menuOpen = !menuOpen">
+        <button class="menu-btn" :aria-expanded="menuOpen" :aria-label="t('Menu')" @click="menuOpen = !menuOpen">
           <PixelIcon :name="menuOpen ? 'close' : 'menu'" />
         </button>
       </div>
@@ -97,21 +102,23 @@ onBeforeUnmount(() => {
 .site-header { position: sticky; top: 0; z-index: 40; border-bottom: 4px solid var(--color-line); background: var(--color-canvas); }
 .bar { display: flex; align-items: center; gap: 1.5rem; height: 4.25rem; }
 .brand { display: flex; align-items: center; gap: .8rem; color: inherit; text-decoration: none; font-family: var(--font-pixel); font-weight: 700; font-size: 1.75rem; line-height: 1; white-space: nowrap; }
-.nav { display: flex; gap: 1.75rem; margin-left: .75rem; align-self: stretch; }
+.nav { display: flex; gap: 1.75rem; margin-inline-start: .75rem; align-self: stretch; }
 .nav a { position: relative; display: flex; align-items: center; color: var(--color-muted-ink); text-decoration: none; font-family: var(--font-pixel); font-weight: 450; font-size: 1.45rem; line-height: 1; }
 .nav a:hover, .nav a.active { color: var(--color-ink); }
 .nav a.active::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--color-gold); }
-.actions { margin-left: auto; display: flex; align-items: center; gap: .6rem; }
+.actions { margin-inline-start: auto; display: flex; align-items: center; gap: .6rem; }
 .account { position: relative; }
 .avatar { --px: 3px; width: 2.4rem; height: 2.4rem; margin: 3px; border: 0; background: var(--color-primary); box-shadow: var(--outline), inset 0 -3px 0 var(--color-primary-dark); color: #fff; font-family: var(--font-pixel); font-size: 1.5rem; font-weight: 700; line-height: 1; }
 .avatar:hover { background: var(--color-primary-light); }
-.menu { position: absolute; right: 4px; top: calc(100% + 1.1rem); min-width: 15rem; padding: .5rem .5rem .75rem; display: grid; }
-.menu a, .menu button { padding: .55rem .75rem; color: var(--color-ink); text-decoration: none; text-align: left; background: none; border: 0; font-family: var(--font-pixel); font-weight: 450; font-size: 1.3rem; line-height: 1.1; }
+.menu { position: absolute; inset-inline-end: 4px; top: calc(100% + 1.1rem); min-width: 15rem; padding: .5rem .5rem .75rem; display: grid; }
+.menu a, .menu button { padding: .55rem .75rem; color: var(--color-ink); text-decoration: none; text-align: start; background: none; border: 0; font-family: var(--font-pixel); font-weight: 450; font-size: 1.3rem; line-height: 1.1; }
 .menu a:hover, .menu button:hover { background: var(--color-gold); color: #000; }
 .who { margin: 0 0 .4rem; padding: .4rem .75rem .8rem; border-bottom: 3px solid var(--color-line); display: grid; font-size: .875rem; }
 .who b { font-size: 1rem; }
 .who span { color: var(--color-muted-ink); overflow: hidden; text-overflow: ellipsis; }
 .menu-btn { display: none; place-items: center; width: 2.75rem; height: 2.75rem; background: none; border: 0; color: var(--color-ink); }
+.language { padding: .5rem .6rem; background: none; border: 0; color: var(--color-muted-ink); font-family: var(--font-pixel); font-weight: 450; font-size: 1.35rem; line-height: 1; }
+.language:hover { color: var(--color-gold); }
 .nav .mobile-only { display: none; }
 @media (max-width: 860px) {
   .desktop-only { display: none; }
@@ -119,6 +126,7 @@ onBeforeUnmount(() => {
   .nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; margin: 0; padding: .5rem 1.25rem 1rem; background: var(--color-canvas); border-block: 4px solid var(--color-line); }
   .nav.open { display: flex; }
   .nav a, .nav .mobile-only { display: flex; padding: .85rem 0; font-size: 1.6rem; }
+  .nav .language { color: var(--color-gold); }
   .nav a.active { color: var(--color-gold); }
   .nav a.active::after { display: none; }
 }

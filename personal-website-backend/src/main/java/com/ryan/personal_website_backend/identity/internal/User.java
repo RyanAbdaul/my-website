@@ -21,6 +21,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -81,6 +82,10 @@ public class User implements UserDetails {
 
     @Column(name = "github_url", columnDefinition = "TEXT")
     private String githubUrl;
+
+    /** Sign-ins from before this moment are refused. Null: all are fine. */
+    @Column(name = "sessions_valid_from")
+    private Instant sessionsValidFrom;
 
     User(String email, String encodedPassword, Role role) {
         this.email = email;

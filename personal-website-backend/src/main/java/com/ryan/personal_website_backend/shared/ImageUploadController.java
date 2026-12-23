@@ -20,7 +20,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 class ImageUploadController {
 
-    private static final Set<String> FOLDERS = Set.of("courses", "projects", "certificates", "site", "general");
+    private static final Set<String> FOLDERS = Set.of("courses", "projects", "certificates", "site", "payments", "general");
 
     private final FileStorage fileStorage;
 

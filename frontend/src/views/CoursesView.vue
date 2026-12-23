@@ -5,6 +5,7 @@ import CourseCard from '@/components/site/CourseCard.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
+import { t } from '@/lib/i18n'
 import type { Course, MyCourse } from '@/lib/types'
 
 type Filter = 'all' | 'free' | 'paid' | 'mine'
@@ -52,19 +53,19 @@ const progressOf = (course: Course) => {
 <template>
   <section class="s-section" style="padding-bottom: 2rem">
     <div class="s-container">
-      <h1 class="s-h1">Build your next skill</h1>
-      <p class="s-lead">Beginner-friendly courses made of short, focused videos. Free ones open instantly.</p>
+      <h1 class="s-h1">{{ t('Build your next skill') }}</h1>
+      <p class="s-lead">{{ t('Beginner-friendly courses made of short, focused videos. Free ones open instantly.') }}</p>
 
       <div class="toolbar">
         <label class="search">
-          <span class="s-sr-only">Search courses</span>
-          <input v-model="query" class="s-input" type="search" placeholder="Search courses…" />
+          <span class="s-sr-only">{{ t('Search courses') }}</span>
+          <input v-model="query" class="s-input" type="search" :placeholder="t('Search courses…')" />
         </label>
-        <div class="filters" role="group" aria-label="Filter courses">
-          <button class="s-chip s-chip-plain" :aria-pressed="filter === 'all'" @click="setFilter('all')">All</button>
-          <button class="s-chip s-chip-plain" :aria-pressed="filter === 'free'" @click="setFilter('free')">Free</button>
-          <button class="s-chip s-chip-plain" :aria-pressed="filter === 'paid'" @click="setFilter('paid')">Paid</button>
-          <button v-if="isSignedIn" class="s-chip s-chip-plain" :aria-pressed="filter === 'mine'" @click="setFilter('mine')">My courses</button>
+        <div class="filters" role="group" :aria-label="t('Filter courses')">
+          <button class="s-chip s-chip-plain" :aria-pressed="filter === 'all'" @click="setFilter('all')">{{ t('All') }}</button>
+          <button class="s-chip s-chip-plain" :aria-pressed="filter === 'free'" @click="setFilter('free')">{{ t('Free') }}</button>
+          <button class="s-chip s-chip-plain" :aria-pressed="filter === 'paid'" @click="setFilter('paid')">{{ t('Paid') }}</button>
+          <button v-if="isSignedIn" class="s-chip s-chip-plain" :aria-pressed="filter === 'mine'" @click="setFilter('mine')">{{ t('My courses') }}</button>
         </div>
       </div>
     </div>
@@ -74,11 +75,11 @@ const progressOf = (course: Course) => {
     <div v-if="courses === null" class="s-grid-cards"><div v-for="n in 6" :key="n" class="s-skeleton" style="height: 330px" /></div>
     <div v-else-if="!visible.length" class="s-card s-empty">
       <PixelMascot />
-      <template v-if="failed"><b>The courses couldn't be loaded</b>Check your connection and refresh the page.</template>
-      <template v-else-if="!courses.length"><b>No courses yet</b>New courses are on the way.</template>
+      <template v-if="failed"><b>{{ t('The courses couldn\'t be loaded') }}</b>{{ t('Check your connection and refresh the page.') }}</template>
+      <template v-else-if="!courses.length"><b>{{ t('No courses yet') }}</b>{{ t('New courses are on the way.') }}</template>
       <template v-else>
-      <b>No courses match</b>Try another word, or look through all of them.<br />
-      <button class="s-btn s-btn-sm" style="margin-top: 1rem" @click="(query = ''), setFilter('all')">Show all courses</button>
+      <b>{{ t('No courses match') }}</b>{{ t('Try another word, or look through all of them.') }}<br />
+      <button class="s-btn s-btn-sm" style="margin-top: 1rem" @click="(query = ''), setFilter('all')">{{ t('Show all courses') }}</button>
       </template>
     </div>
     <div v-else class="s-grid-cards">

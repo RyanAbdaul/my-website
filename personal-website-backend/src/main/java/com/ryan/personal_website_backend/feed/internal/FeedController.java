@@ -39,7 +39,7 @@ class FeedController {
 
     @GetMapping("/feeds/{id}")
     ShortResponse get(@PathVariable UUID id) {
-        return feed.get(id);
+        return feed.getPublic(id);
     }
 
     @GetMapping("/feeds/{id}/comments")

@@ -22,6 +22,10 @@ Add `Caddyfile.snippet` to `/opt/velox/deploy/Caddyfile` and reload Caddy (comma
 ~/bashmobarmeg/deploy/deploy.sh
 ```
 
+## Email ("Forgot password")
+Set `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM` in `.env` (any SMTP provider), then run `deploy.sh`.
+Until then the "Forgot your password?" link stays hidden.
+
 ## Backups
 ```bash
 ~/bashmobarmeg/deploy/backup.sh          # manual

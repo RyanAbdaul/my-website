@@ -9,6 +9,7 @@ import ProgressTrail from '@/components/pixel/ProgressTrail.vue'
 import { api } from '@/lib/api'
 import { isAdmin, isSignedIn } from '@/lib/auth'
 import { duration } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import type { Course, CourseProgress, Lesson, Section } from '@/lib/types'
 
 const route = useRoute()
@@ -56,7 +57,7 @@ onMounted(async () => {
     const firstOpen = lessons.value.find((l) => !l.locked && !completed.value.has(l.id)) ?? lessons.value.find((l) => !l.locked)
     currentId.value = [requested, resume].find((id) => id && lessons.value.some((l) => l.id === id)) ?? firstOpen?.id ?? lessons.value[0]?.id ?? null
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : 'This course could not be loaded.'
+    error.value = reason instanceof Error ? reason.message : t('This course could not be loaded.')
   }
 })
 
@@ -88,12 +89,12 @@ async function completeAndNext() {
 <template>
   <div class="player">
     <header class="bar">
-      <RouterLink :to="`/courses/${courseId}`" class="back" aria-label="Back to the course page"><PixelIcon name="left" /></RouterLink>
+      <RouterLink :to="`/courses/${courseId}`" class="back" :aria-label="t('Back to the course page')"><PixelIcon name="left" /></RouterLink>
       <div class="title">
-        <b dir="auto">{{ course?.title ?? 'Loading…' }}</b>
-        <span v-if="canTrack" class="s-small s-muted">{{ completed.size }} of {{ lessons.length }} videos done</span>
+        <b dir="auto">{{ course?.title ?? t('Loading…') }}</b>
+        <span v-if="canTrack" class="s-small s-muted">{{ t('{done} of {total} videos done', { done: completed.size, total: lessons.length }) }}</span>
       </div>
-      <button class="s-btn s-btn-sm outline-btn" :aria-expanded="outlineOpen" @click="outlineOpen = !outlineOpen">Contents</button>
+      <button class="s-btn s-btn-sm outline-btn" :aria-expanded="outlineOpen" @click="outlineOpen = !outlineOpen">{{ t('Contents') }}</button>
     </header>
 
     <p v-if="error" class="s-error" style="padding: 2rem">{{ error }}</p>
@@ -104,8 +105,8 @@ async function completeAndNext() {
           <div v-if="current.locked" class="locked s-card">
             <PixelIcon name="lock" :scale="6" class="lock" />
             <h1 class="s-h3" dir="auto">{{ current.title }}</h1>
-            <p class="s-muted">This video is part of the full course.</p>
-            <RouterLink :to="`/courses/${courseId}`" class="s-btn s-btn-primary">{{ isSignedIn ? 'Get access' : 'Sign up to get access' }}</RouterLink>
+            <p class="s-muted">{{ t('This video is part of the full course.') }}</p>
+            <RouterLink :to="`/courses/${courseId}`" class="s-btn s-btn-primary">{{ isSignedIn ? t('Get access') : t('Sign up to get access') }}</RouterLink>
           </div>
           <VideoFrame v-else :key="current.id" :link="current.videoLink" :title="current.title" />
 
@@ -115,22 +116,22 @@ async function completeAndNext() {
               <h1 class="lesson-title" dir="auto">{{ current.title }}</h1>
             </div>
             <div class="actions">
-              <button class="s-btn s-btn-sm" :disabled="!previous" @click="previous && (currentId = previous.id)"><PixelIcon name="left" />Previous</button>
+              <button class="s-btn s-btn-sm" :disabled="!previous" @click="previous && (currentId = previous.id)"><PixelIcon name="left" />{{ t('Previous') }}</button>
               <template v-if="canTrack && !current.locked">
-                <button v-if="completed.has(current.id)" class="s-btn s-btn-sm" @click="setComplete(current, false)"><PixelIcon name="check" />Completed</button>
-                <button v-else class="s-btn s-btn-sm s-btn-primary" @click="completeAndNext">{{ next ? 'Mark complete and continue' : 'Mark complete' }}</button>
+                <button v-if="completed.has(current.id)" class="s-btn s-btn-sm" @click="setComplete(current, false)"><PixelIcon name="check" />{{ t('Completed') }}</button>
+                <button v-else class="s-btn s-btn-sm s-btn-primary" @click="completeAndNext">{{ next ? t('Mark complete and continue') : t('Mark complete') }}</button>
               </template>
-              <button v-else class="s-btn s-btn-sm" :disabled="!next" @click="next && (currentId = next.id)">Next<PixelIcon name="right" /></button>
+              <button v-else class="s-btn s-btn-sm" :disabled="!next" @click="next && (currentId = next.id)">{{ t('Next') }}<PixelIcon name="right" /></button>
             </div>
           </div>
           <LessonExtrasPanel v-if="!current.locked && ((current.resourceCount ?? 0) + (current.assignmentCount ?? 0)) > 0" :key="current.id" :lesson-id="current.id" :initial-tab="route.query.tab === 'assignments' ? 'assignments' : undefined" />
-          <p v-if="canTrack && completed.size === lessons.length && lessons.length" class="finished s-card s-card-pad"><PixelMascot pose="cheer" :scale="3" /><span><b>You finished the course!</b><RouterLink :to="`/courses/${courseId}#reviews`" class="s-accent">Leave a review</RouterLink></span></p>
+          <p v-if="canTrack && completed.size === lessons.length && lessons.length" class="finished s-card s-card-pad"><PixelMascot pose="cheer" :scale="3" /><span><b>{{ t('You finished the course!') }}</b><RouterLink :to="`/courses/${courseId}#reviews`" class="s-accent">{{ t('Leave a review') }}</RouterLink></span></p>
         </template>
-        <div v-else-if="course" class="s-empty"><PixelMascot /><b>No videos yet</b>Check back soon.</div>
+        <div v-else-if="course" class="s-empty"><PixelMascot /><b>{{ t('No videos yet') }}</b>{{ t('Check back soon.') }}</div>
       </main>
 
-      <aside class="lesson-list" :class="{ open: outlineOpen }" aria-label="Course contents">
-        <ProgressTrail v-if="canTrack" class="my-progress" :percent="percent" :label="`${percent}% of the course complete`" />
+      <aside class="lesson-list" :class="{ open: outlineOpen }" :aria-label="t('Course contents')">
+        <ProgressTrail v-if="canTrack" class="my-progress" :percent="percent" :label="t('{percent}% complete', { percent })" />
         <div v-for="section in sections" :key="section.id" class="sec">
           <p class="sec-title" dir="auto">{{ section.title }}</p>
           <div v-for="unit in section.units" :key="unit.id">
@@ -142,7 +143,7 @@ async function completeAndNext() {
               @click="currentId = lesson.id"
             >
               <span class="state" :class="{ done: completed.has(lesson.id) }" aria-hidden="true"><PixelIcon v-if="lesson.locked || completed.has(lesson.id)" :name="lesson.locked ? 'lock' : 'check'" :scale="1.5" /></span>
-              <span class="name" dir="auto">{{ lesson.title }}<span v-if="lesson.assignmentCount" class="badge" title="Has an assignment"><PixelIcon name="pencil" :scale="1.5" /><span class="s-sr-only">has an assignment</span></span></span>
+              <span class="name" dir="auto">{{ lesson.title }}<span v-if="lesson.assignmentCount" class="badge" :title="t('Has an assignment')"><PixelIcon name="pencil" :scale="1.5" /><span class="s-sr-only">{{ t('has an assignment') }}</span></span></span>
               <span class="s-small s-muted">{{ duration(lesson.durationMinutes) }}</span>
             </button>
           </div>
@@ -162,8 +163,8 @@ async function completeAndNext() {
 .outline-btn { display: none; }
 .body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 23rem; }
 .stage { padding: clamp(1rem, 2.5vw, 2rem); max-width: 72rem; width: 100%; margin: 0 auto; }
-.locked { aspect-ratio: 16 / 9; display: grid; place-content: center; justify-items: center; gap: .7rem; text-align: center; padding: 1rem; }
-.locked p { margin: 0 0 .6rem; }
+.locked.s-card { aspect-ratio: 16 / 9; display: grid; place-content: center; justify-items: center; gap: .7rem; text-align: center; padding: 1rem; }
+.locked.s-card p { margin: 0 0 .6rem; }
 .lock { color: var(--color-gold); }
 .lesson-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.25rem; margin-top: 1.5rem; }
 .crumbs { margin: 0 0 .4rem; }
@@ -172,7 +173,7 @@ async function completeAndNext() {
 .finished { display: flex; align-items: center; gap: 1.25rem; margin: 2rem 0 0; }
 .finished > span:last-child { display: grid; gap: .3rem; }
 .finished b { font-family: var(--font-pixel); font-size: 1.75rem; line-height: 1; }
-.lesson-list { border-left: 4px solid var(--color-line); background: var(--color-well); overflow-y: auto; max-height: calc(100svh - 4.25rem); position: sticky; top: 4.25rem; padding: .5rem 0 2rem; }
+.lesson-list { border-inline-start: 4px solid var(--color-line); background: var(--color-well); overflow-y: auto; max-height: calc(100svh - 4.25rem); position: sticky; top: 4.25rem; padding: .5rem 0 2rem; }
 .my-progress { margin: .75rem 1rem 1.25rem; }
 .sec-title { margin: 1.25rem 1rem .35rem; font-family: var(--font-pixel); font-weight: 600; font-size: 1.6rem; line-height: 1; }
 .unit-title { margin: .9rem 1rem .35rem; font-family: var(--font-pixel); font-weight: 450; font-size: 1.25rem; line-height: 1; color: var(--color-accent); }
@@ -188,7 +189,7 @@ async function completeAndNext() {
 .item.locked .state { background: none; box-shadow: none; }
 @media (max-width: 960px) {
   .body { grid-template-columns: 1fr; }
-  .outline-btn { display: inline-flex; margin-left: auto; }
+  .outline-btn { display: inline-flex; margin-inline-start: auto; }
   .lesson-list { display: none; position: fixed; inset: 4.25rem 0 0 auto; width: min(23rem, 90vw); max-height: none; z-index: 20; }
   .lesson-list.open { display: block; }
 }

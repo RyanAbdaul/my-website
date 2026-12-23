@@ -44,6 +44,7 @@ class PaymentService implements PaymentQueries {
 
     private final PaymentRequestRepo repo;
     private final PaymentProperties properties;
+    private final PaymentSettingsRepo settingsRepo;
     private final CourseCatalog catalog;
     private final CourseAccess access;
     private final FileStorage fileStorage;
@@ -53,17 +54,17 @@ class PaymentService implements PaymentQueries {
 
     PaymentOptionsResponse options() {
         List<PaymentMethodInfo> methods = new ArrayList<>();
-        var instapay = properties.instapay();
+        var instapay = instapaySettings();
         if (instapay.configured()) {
             methods.add(new PaymentMethodInfo(PaymentMethod.INSTAPAY, "InstaPay", instapay.address(), instapay.phone(),
-                    instapay.accountName(), "Your InstaPay phone number, email or IPA address",
+                    instapay.qrUrl(), properties.instapay().accountName(), "Your InstaPay phone number, email or IPA address",
                     "e.g. 01012345678 or yourname@instapay",
                     "Send the exact course price with InstaPay, then upload a screenshot of the success screen."));
         }
         var vodafone = properties.vodafoneCash();
         if (vodafone.configured()) {
             methods.add(new PaymentMethodInfo(PaymentMethod.VODAFONE_CASH, "Vodafone Cash", vodafone.number(), null,
-                    vodafone.accountName(), "The Vodafone Cash wallet number you paid from",
+                    null, vodafone.accountName(), "The Vodafone Cash wallet number you paid from",
                     "e.g. 01012345678",
                     "Transfer the exact course price to this wallet, then upload a screenshot of the confirmation message."));
         }
@@ -177,6 +178,29 @@ class PaymentService implements PaymentQueries {
         payment.setRefundedAt(Instant.now());
         if (payment.getReviewedAt() == null) payment.setReviewedAt(payment.getRefundedAt());
         return admin(payment);
+    }
+
+    // ------------------------------------------------------------ settings
+
+    InstapaySettings instapaySettings() {
+        return settingsRepo.findById(PaymentSettings.SINGLETON_ID)
+                .map(s -> new InstapaySettings(s.getInstapayAddress(), s.getInstapayPhone(), s.getInstapayQrUrl()))
+                .orElseGet(() -> new InstapaySettings(blankToNull(properties.instapay().address()),
+                        blankToNull(properties.instapay().phone()), null));
+    }
+
+    @Transactional
+    InstapaySettings updateInstapay(InstapaySettings request) {
+        PaymentSettings settings = settingsRepo.findById(PaymentSettings.SINGLETON_ID).orElseGet(PaymentSettings::new);
+        String previousQr = settings.getInstapayQrUrl();
+        settings.setInstapayAddress(blankToNull(request.address()));
+        settings.setInstapayPhone(blankToNull(request.phone()) == null ? null : normalizePhone(request.phone(), "InstaPay phone"));
+        settings.setInstapayQrUrl(blankToNull(request.qrUrl()));
+        settings.setUpdatedAt(Instant.now());
+        settingsRepo.saveAndFlush(settings);
+        // An old QR code left online could still send someone's money to the wrong account.
+        if (previousQr != null && !previousQr.equals(settings.getInstapayQrUrl())) fileStorage.deletePublic(previousQr);
+        return instapaySettings();
     }
 
     // ------------------------------------------------------------ PaymentQueries API

@@ -6,7 +6,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // Pages go through the worker for link previews; built files and pictures don't need it.
+    "run_worker_first": ["/*", "!/assets/*", "!/images/*", "!/share/*"]
   },
   "vars": {
     "API_ORIGIN": "https://bashmobarmeg.77-216-215-217.sslip.io"

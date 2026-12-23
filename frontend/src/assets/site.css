@@ -121,3 +121,12 @@ button.s-chip[aria-pressed='true'] { background: var(--color-gold); color: #000;
 .s-prose th { background: var(--color-surface-raised); }
 
 .s-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Arabic. The page mirrors by itself through logical properties; these are the leftovers.
+   Pixel Arabic has dots and marks above and below the line, so headings need more room. */
+[dir='rtl'] .s-h1, [dir='rtl'] .s-h2, [dir='rtl'] .s-h3 { line-height: 1.25; }
+[dir='rtl'] .s-btn, [dir='rtl'] .s-chip, [dir='rtl'] .s-label, [dir='rtl'] legend, [dir='rtl'] summary { line-height: 1.2; }
+[dir='rtl'] .s-prose:not([dir]) :where(h1, h2, h3, h4) { line-height: 1.3; }
+/* Titles and descriptions keep their own reading direction but line up with the page. */
+[dir='rtl'] [dir='auto']:not(.s-prose) { text-align: right; }
+[dir='rtl'] :is(input[type='email'], input[type='tel'], input[type='url'], input[dir='ltr']) { direction: ltr; text-align: right; }

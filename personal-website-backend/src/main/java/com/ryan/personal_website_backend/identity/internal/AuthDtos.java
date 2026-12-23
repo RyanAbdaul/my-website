@@ -18,6 +18,20 @@ record RegisterRequest(
 record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {
 }
 
+/** What the sign-in page may offer. */
+record AuthOptionsResponse(boolean passwordReset) {
+}
+
+/** {@code language}: "ar" for an Arabic email, anything else for English. */
+record PasswordResetRequest(@NotBlank @Email String email, String language) {
+}
+
+record ConfirmPasswordResetRequest(
+        @NotBlank String token,
+        @NotBlank @Size(min = 8, max = 128, message = "Password must be at least 8 characters") String newPassword
+) {
+}
+
 record AuthenticationResponse(String token, Role role) {
 }
 

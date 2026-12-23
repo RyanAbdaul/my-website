@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { duration, price } from '@/lib/format'
+import { plural, t } from '@/lib/i18n'
 import type { Course } from '@/lib/types'
 import CourseCover from '@/components/pixel/CourseCover.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
@@ -11,16 +12,16 @@ defineProps<{ course: Course; enrolled?: boolean; progress?: number | null }>()
   <RouterLink :to="`/courses/${course.id}`" class="s-card s-card-link card">
     <div class="cover">
       <CourseCover :title="course.title" :image="course.thumbnailLink" />
-      <span v-if="enrolled" class="s-chip s-chip-ok badge">Enrolled</span>
+      <span v-if="enrolled" class="s-chip s-chip-ok badge">{{ t('Enrolled') }}</span>
     </div>
     <div class="body">
       <h3 class="s-h3" dir="auto">{{ course.title }}</h3>
       <p class="s-muted desc" dir="auto">{{ course.description }}</p>
-      <div v-if="progress != null" class="s-progress" :aria-label="`${progress}% complete`"><span :style="{ width: `${progress}%` }" /></div>
+      <div v-if="progress != null" class="s-progress" :aria-label="t('{percent}% complete', { percent: progress })"><span :style="{ width: `${progress}%` }" /></div>
       <div class="meta">
-        <span v-if="course.lessonCount"><PixelIcon name="play" :scale="1.5" />{{ course.lessonCount }} video{{ course.lessonCount === 1 ? '' : 's' }}</span>
+        <span v-if="course.lessonCount"><PixelIcon name="play" :scale="1.5" />{{ plural(course.lessonCount, 'video') }}</span>
         <span v-if="course.totalMinutes"><PixelIcon name="clock" :scale="1.5" />{{ duration(course.totalMinutes) }}</span>
-        <b class="price" :class="{ free: Number(course.price) === 0 }">{{ enrolled ? 'Continue' : price(course.price) }}</b>
+        <b class="price" :class="{ free: Number(course.price) === 0 }">{{ enrolled ? t('Continue') : price(course.price) }}</b>
       </div>
     </div>
   </RouterLink>
@@ -29,11 +30,11 @@ defineProps<{ course: Course; enrolled?: boolean; progress?: number | null }>()
 <style scoped>
 .card { display: flex; flex-direction: column; }
 .cover { position: relative; border-bottom: 4px solid var(--color-line); }
-.badge { position: absolute; top: .75rem; left: .75rem; box-shadow: 0 0 0 3px var(--color-line); }
+.badge { position: absolute; top: .75rem; inset-inline-start: .75rem; box-shadow: 0 0 0 3px var(--color-line); }
 .body { display: flex; flex-direction: column; gap: .75rem; padding: 1.15rem 1.25rem 1.35rem; flex: 1; }
 .desc { margin: 0; font-size: .95rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .meta { margin-top: auto; padding-top: .25rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; font-family: var(--font-pixel); font-weight: 450; font-size: 1.2rem; line-height: 1; color: var(--color-muted-ink); }
 .meta span { display: inline-flex; align-items: center; gap: .4rem; }
-.price { margin-left: auto; color: var(--color-gold); font-size: 1.6rem; }
+.price { margin-inline-start: auto; color: var(--color-gold); font-size: 1.6rem; }
 .price.free { color: var(--color-ok); }
 </style>

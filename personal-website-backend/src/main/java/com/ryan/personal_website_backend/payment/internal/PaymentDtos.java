@@ -3,19 +3,31 @@ package com.ryan.personal_website_backend.payment.internal;
 import com.ryan.personal_website_backend.payment.PaymentMethod;
 import com.ryan.personal_website_backend.payment.PaymentStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** How to pay with one method, shown on the checkout page. */
-record PaymentMethodInfo(PaymentMethod method, String label, String receiver, String receiverPhone,
+/** How to pay with one method, shown on the checkout page. The receiver fields and QR code may each be missing. */
+record PaymentMethodInfo(PaymentMethod method, String label, String receiver, String receiverPhone, String qrUrl,
                          String accountName, String senderAccountLabel, String senderAccountHint,
                          String instructions) {
 }
 
 record PaymentOptionsResponse(String currency, String reviewTime, java.util.List<PaymentMethodInfo> methods) {
+}
+
+/** Where students send InstaPay money. Leaving everything empty hides InstaPay at checkout. */
+record InstapaySettings(
+        @Size(max = 255) @Pattern(regexp = "^\\s*$|^\\s*[^\\s@]+@[^\\s@]+\\s*$", message = "should look like yourname@instapay") String address,
+        @Size(max = 30) String phone,
+        @Size(max = 1000) @Pattern(regexp = "^$|^/api/uploads/payments/[\\w-]+\\.\\w+$", message = "must be an uploaded picture") String qrUrl) {
+
+    boolean configured() {
+        return address != null || phone != null || qrUrl != null;
+    }
 }
 
 /** What a student sees about their own payments. */

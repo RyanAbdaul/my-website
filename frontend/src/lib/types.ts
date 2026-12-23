@@ -68,6 +68,7 @@ export type PaymentMethodInfo = {
   label: string
   receiver: string | null
   receiverPhone: string | null
+  qrUrl: string | null
   accountName: string | null
   senderAccountLabel: string
   senderAccountHint: string

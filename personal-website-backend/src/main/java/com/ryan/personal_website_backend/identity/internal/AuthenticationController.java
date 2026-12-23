@@ -5,6 +5,7 @@ import com.ryan.personal_website_backend.shared.RateLimitTier;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthenticationController {
 
     private final AuthenticationService authenticationService;
+    private final PasswordResetService passwordReset;
+    private final PasswordResetMailer passwordResetMailer;
 
     @PostMapping("/students")
     @ResponseStatus(HttpStatus.CREATED)
@@ -29,5 +32,24 @@ class AuthenticationController {
     @RateLimit(RateLimitTier.STRICT)
     AuthenticationResponse login(@Valid @RequestBody LoginRequest request) {
         return authenticationService.login(request);
+    }
+
+    @GetMapping("/options")
+    AuthOptionsResponse options() {
+        return new AuthOptionsResponse(passwordResetMailer.configured());
+    }
+
+    /** Always the same answer, whether or not the account exists. */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RateLimit(RateLimitTier.STRICT)
+    void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        passwordReset.request(request);
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @RateLimit(RateLimitTier.STRICT)
+    AuthenticationResponse confirmPasswordReset(@Valid @RequestBody ConfirmPasswordResetRequest request) {
+        return passwordReset.confirm(request);
     }
 }

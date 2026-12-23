@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PixelSprite from '@/components/pixel/PixelSprite.vue'
 import { EMAIL, WHATSAPP } from '@/lib/contact'
+import { t } from '@/lib/i18n'
 import { LOGO } from '@/lib/sprites'
 </script>
 
@@ -10,22 +11,22 @@ import { LOGO } from '@/lib/sprites'
     <div class="s-container grid">
       <div>
         <RouterLink to="/" class="brand"><PixelSprite :sprite="LOGO" :scale="3" /><span>BashMobarmeg <span class="s-accent">Academy</span></span></RouterLink>
-        <p class="s-muted s-small" style="max-width: 22rem; line-height: 1.6">Beginner-friendly programming courses. Learn by building real things, one small step at a time.</p>
+        <p class="s-muted s-small" style="max-width: 22rem; line-height: 1.6">{{ t('Beginner-friendly programming courses. Learn by building real things, one small step at a time.') }}</p>
       </div>
-      <nav aria-label="Footer">
-        <p class="col-title">Learn</p>
-        <RouterLink to="/courses">All courses</RouterLink>
-        <RouterLink to="/learn">My learning</RouterLink>
-        <RouterLink to="/articles">Articles</RouterLink>
+      <nav :aria-label="t('Footer')">
+        <p class="col-title">{{ t('Learn') }}</p>
+        <RouterLink to="/courses">{{ t('All courses') }}</RouterLink>
+        <RouterLink to="/learn">{{ t('My learning') }}</RouterLink>
+        <RouterLink to="/articles">{{ t('Articles') }}</RouterLink>
       </nav>
-      <nav aria-label="About">
-        <p class="col-title">About</p>
-        <RouterLink to="/about">About Ryan</RouterLink>
-        <RouterLink to="/about#experience">Experience</RouterLink>
-        <RouterLink to="/about#projects">Projects</RouterLink>
+      <nav :aria-label="t('About')">
+        <p class="col-title">{{ t('About') }}</p>
+        <RouterLink to="/about">{{ t('About Ryan') }}</RouterLink>
+        <RouterLink to="/about#experience">{{ t('Experience') }}</RouterLink>
+        <RouterLink to="/about#projects">{{ t('Projects') }}</RouterLink>
       </nav>
       <div>
-        <p class="col-title">Contact</p>
+        <p class="col-title">{{ t('Contact') }}</p>
         <a :href="`mailto:${EMAIL}`">{{ EMAIL }}</a>
         <a :href="WHATSAPP.url" target="_blank" rel="noopener">WhatsApp {{ WHATSAPP.label }}</a>
       </div>

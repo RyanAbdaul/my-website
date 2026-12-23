@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import { duration } from '@/lib/format'
+import { plural, t } from '@/lib/i18n'
 import type { Lesson, Section } from '@/lib/types'
 
 const props = defineProps<{ sections: Section[] }>()
@@ -23,7 +24,7 @@ const minutes = (section: Section) => section.units.reduce((sum, unit) => sum + 
     <div v-for="section in sections" :key="section.id" class="s-card section">
       <button class="head" :aria-expanded="open.has(section.id)" @click="toggle(section.id)">
         <PixelIcon :name="open.has(section.id) ? 'up' : 'down'" class="chev" />
-        <span class="title"><b dir="auto">{{ section.title }}</b><small class="s-muted">{{ count(section) }} videos<template v-if="minutes(section)">, {{ duration(minutes(section)) }}</template></small></span>
+        <span class="title"><b dir="auto">{{ section.title }}</b><small class="s-muted">{{ [plural(count(section), 'video'), duration(minutes(section))].filter(Boolean).join(t(', ')) }}</small></span>
       </button>
       <div v-if="open.has(section.id)" class="units">
         <div v-for="unit in section.units" :key="unit.id" class="unit">
@@ -32,7 +33,7 @@ const minutes = (section: Section) => section.units.reduce((sum, unit) => sum + 
             <li v-for="lesson in unit.lessons" :key="lesson.id">
               <span class="icon" :class="{ locked: lesson.locked }" aria-hidden="true"><PixelIcon :name="lesson.locked ? 'lock' : 'play'" :scale="1.5" /></span>
               <span class="lesson-title" dir="auto">{{ lesson.title }}</span>
-              <button v-if="lesson.freePreview && !lesson.locked" class="s-chip" @click="emit('preview', lesson)">Preview</button>
+              <button v-if="lesson.freePreview && !lesson.locked" class="s-chip" @click="emit('preview', lesson)">{{ t('Preview') }}</button>
               <span class="s-muted s-small">{{ duration(lesson.durationMinutes) }}</span>
             </li>
           </ul>

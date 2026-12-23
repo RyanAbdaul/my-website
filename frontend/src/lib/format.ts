@@ -1,15 +1,17 @@
+import { locale, t } from './i18n'
+
 export const price = (amount: number | null | undefined, currency = 'EGP') =>
-  amount == null ? '' : Number(amount) === 0 ? 'Free' : `${Number(amount).toLocaleString('en-US')} ${currency}`
+  amount == null ? '' : Number(amount) === 0 ? t('Free') : `${Number(amount).toLocaleString('en-US')} ${t(currency)}`
 
 export function duration(totalMinutes: number | null | undefined) {
   if (!totalMinutes) return ''
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
-  return hours ? `${hours}h${minutes ? ` ${minutes}m` : ''}` : `${minutes}m`
+  return [hours && t('{n}h', { n: hours }), minutes && t('{n}m', { n: minutes })].filter(Boolean).join(' ')
 }
 
-const longDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
-export const formatDate = (value: string | null | undefined) => (value ? longDate.format(new Date(value)) : '')
+export const formatDate = (value: string | null | undefined) =>
+  value ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(value)) : ''
 
 export function readingMinutes(markdown: string) {
   return Math.max(1, Math.round(markdown.split(/\s+/).length / 220))

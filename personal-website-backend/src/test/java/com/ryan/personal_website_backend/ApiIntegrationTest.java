@@ -332,7 +332,52 @@ class ApiIntegrationTest {
         as(admin, delete("/admin/projects/" + id)).andExpect(status().isNoContent());
     }
 
+    @Test
+    void adminEditsTheInstapayDetailsShownAtCheckout() throws Exception {
+        String instapay = "$.methods[?(@.method=='INSTAPAY')]";
+        try {
+            // Until something is saved, the server's own settings are used.
+            as(admin, get("/admin/payment-settings/instapay")).andExpect(jsonPath("$.address").value("owner@instapay"));
+
+            String qr = uploadQr();
+            as(admin, put("/admin/payment-settings/instapay"))
+                    .content("{\"address\":\" ryan@instapay \",\"phone\":\"010 1234 5678\",\"qrUrl\":\"" + qr + "\"}")
+                    .andExpect(status().isOk());
+            mvc.perform(get("/payments/methods"))
+                    .andExpect(jsonPath(instapay + ".receiver").value("ryan@instapay"))
+                    .andExpect(jsonPath(instapay + ".receiverPhone").value("01012345678"))
+                    .andExpect(jsonPath(instapay + ".qrUrl").value(qr));
+
+            as(admin, put("/admin/payment-settings/instapay")).content("{\"address\":\"no at sign\"}").andExpect(status().isBadRequest());
+            as(admin, put("/admin/payment-settings/instapay")).content("{\"phone\":\"12345\"}").andExpect(status().isBadRequest());
+            as(admin, put("/admin/payment-settings/instapay")).content("{\"qrUrl\":\"https://evil.example/qr.png\"}").andExpect(status().isBadRequest());
+
+            // A replaced QR code must not stay online, or someone could still pay into the old account.
+            String newQr = uploadQr();
+            as(admin, put("/admin/payment-settings/instapay")).content("{\"qrUrl\":\"" + newQr + "\"}").andExpect(status().isOk());
+            mvc.perform(get(qr.substring("/api".length()))).andExpect(status().isNotFound());
+            mvc.perform(get(newQr.substring("/api".length()))).andExpect(status().isOk());
+            mvc.perform(get("/payments/methods")).andExpect(jsonPath(instapay + ".qrUrl").value(newQr));
+
+            // Clearing everything turns InstaPay off instead of bringing the server's settings back.
+            as(admin, put("/admin/payment-settings/instapay")).content("{}").andExpect(status().isOk());
+            mvc.perform(get("/payments/methods")).andExpect(jsonPath(instapay).isEmpty());
+
+            String student = register("Hana Samir", "hana.instapay@test.local");
+            as(student, put("/admin/payment-settings/instapay")).content("{}").andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("DELETE FROM payment_settings");
+        }
+    }
+
     // ------------------------------------------------------------ helpers
+
+    private String uploadQr() throws Exception {
+        return JsonPath.read(body(mvc.perform(multipart("/admin/uploads/images")
+                .file(new MockMultipartFile("file", "qr.png", "image/png", PNG))
+                .param("folder", "payments")
+                .header("Authorization", "Bearer " + admin))), "$.url");
+    }
 
     private ResultActions uploadCv(String content) throws Exception {
         return mvc.perform(multipart("/admin/profile/cv")

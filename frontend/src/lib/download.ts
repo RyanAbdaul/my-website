@@ -1,9 +1,10 @@
 import { authToken } from './auth'
+import { t } from './i18n'
 
 /** Downloads a file that needs the signed-in user's token (private lesson resources). */
 export async function downloadWithAuth(url: string, fileName: string) {
   const response = await fetch(url, { headers: { Authorization: `Bearer ${authToken.value}` } })
-  if (!response.ok) throw new Error('The file could not be downloaded.')
+  if (!response.ok) throw new Error(t('The file could not be downloaded.'))
   const blobUrl = URL.createObjectURL(await response.blob())
   const link = document.createElement('a')
   link.href = blobUrl

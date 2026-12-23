@@ -8,7 +8,7 @@ defineProps<{ percent: number; label: string }>()
 <template>
   <div class="trail" role="progressbar" :aria-label="label" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100">
     <div class="track">
-      <div class="walker" :style="{ left: `${percent}%` }"><PixelMascot :pose="percent >= 100 ? 'cheer' : 'stand'" :scale="2" /></div>
+      <div class="walker" :style="{ insetInlineStart: `${percent}%` }"><PixelMascot :pose="percent >= 100 ? 'cheer' : 'stand'" :scale="2" /></div>
       <div class="s-progress"><span :style="{ width: `${percent}%` }" /></div>
     </div>
   </div>
@@ -18,5 +18,6 @@ defineProps<{ percent: number; label: string }>()
 .trail { padding: 47px 18px 3px; }
 .track { position: relative; }
 .track .s-progress { margin: 0 -18px; }
-.walker { position: absolute; bottom: 15px; transform: translateX(-50%); transition: left .9s steps(9); }
+.walker { position: absolute; bottom: 15px; transform: translateX(-50%); transition: inset-inline-start .9s steps(9); }
+.walker:dir(rtl) { transform: translateX(50%); }
 </style>

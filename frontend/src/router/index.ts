@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isSignedIn } from '../lib/auth'
+import { enterArea, key, t } from '../lib/i18n'
 import HomeView from '../views/HomeView.vue'
 import PublicLayout from '../views/PublicLayout.vue'
 
@@ -24,21 +25,21 @@ const router = createRouter({
       component: PublicLayout,
       children: [
         { path: '', name: 'home', component: HomeView },
-        { path: 'courses', name: 'courses', component: () => import('../views/CoursesView.vue'), meta: { title: 'Courses' } },
+        { path: 'courses', name: 'courses', component: () => import('../views/CoursesView.vue'), meta: { title: key('Courses') } },
         { path: 'courses/:courseId', name: 'course-detail', component: () => import('../views/CourseDetailView.vue') },
         {
           path: 'courses/:courseId/checkout',
           name: 'checkout',
           component: () => import('../views/CheckoutView.vue'),
-          meta: { requiresAuth: true, title: 'Checkout' },
+          meta: { requiresAuth: true, title: key('Checkout') },
         },
-        { path: 'articles', name: 'articles', component: () => import('../views/ArticlesView.vue'), meta: { title: 'Articles' } },
+        { path: 'articles', name: 'articles', component: () => import('../views/ArticlesView.vue'), meta: { title: key('Articles') } },
         { path: 'articles/:articleId', name: 'article-detail', component: () => import('../views/ArticleDetailView.vue') },
-        { path: 'feeds/:shortId?', name: 'feeds', component: () => import('../views/FeedsView.vue'), meta: { title: 'Feeds' } },
-        { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: 'About' } },
-        { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: 'My learning' } },
-        { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { title: 'Sign in' } },
-        { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: 'Not found' } },
+        { path: 'feeds/:shortId?', name: 'feeds', component: () => import('../views/FeedsView.vue'), meta: { title: key('Feeds') } },
+        { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: key('About') } },
+        { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: key('My learning') } },
+        { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { title: key('Sign in') } },
+        { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: key('Not found') } },
       ],
     },
     {
@@ -73,6 +74,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  enterArea(to.path.startsWith('/admin'))
   if (to.meta.requiresAuth && !isSignedIn.value) {
     return { name: 'auth', query: { mode: 'login', redirect: to.fullPath } }
   }
@@ -81,7 +83,7 @@ router.beforeEach((to) => {
 router.afterEach((to, from) => {
   // Query-only changes (e.g. switching lessons) keep the page's own title.
   if (to.path === from.path) return
-  document.title = to.meta.title ? `${to.meta.title} · BashMobarmeg Academy` : 'BashMobarmeg Academy — learn programming by building'
+  document.title = to.meta.title ? `${t(to.meta.title)} · BashMobarmeg Academy` : t('BashMobarmeg Academy — learn programming by building')
 })
 
 export default router

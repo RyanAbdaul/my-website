@@ -59,7 +59,13 @@ class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails){
         final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
+        return username.equals(userDetails.getUsername()) && !isTokenExpired(token) && !signedOutSince(token, userDetails);
+    }
+
+    /** True when the account signed out everywhere (a password reset) after this token was made. */
+    private boolean signedOutSince(String token, UserDetails userDetails) {
+        return userDetails instanceof User user && user.getSessionsValidFrom() != null
+                && extractClaim(token, Claims::getIssuedAt).toInstant().isBefore(user.getSessionsValidFrom());
     }
 
     public boolean isTokenExpired(String token){

@@ -3,7 +3,8 @@ package com.ryan.personal_website_backend.payment.internal;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Where students should send money. A method is offered only when its receiving account is configured.
+ * Where students should send money. InstaPay details saved in the admin panel ({@link PaymentSettings}) replace
+ * the address and phone given here. A method is offered only when its receiving account is configured.
  *
  * <pre>
  * app.payments.currency=EGP
@@ -22,9 +23,6 @@ record PaymentProperties(String currency, String reviewTime, InstaPay instapay, 
     }
 
     record InstaPay(String address, String phone, String accountName) {
-        boolean configured() {
-            return hasText(address) || hasText(phone);
-        }
     }
 
     record VodafoneCash(String number, String accountName) {

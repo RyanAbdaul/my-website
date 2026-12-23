@@ -118,7 +118,14 @@ class FeedIntegrationTest {
                 {"url":"https://youtube.com/shorts/aaaaaaaaaa1","title":"Java records","tags":["java"],"courseId":"%s"}"""
                 .formatted(courseId)).andExpect(status().isOk());
         jdbc.update("DELETE FROM courses WHERE id = ?::uuid", courseId);
-        mvc.perform(get("/feeds/" + first)).andExpect(status().isOk()).andExpect(jsonPath("$.course").doesNotExist());
+        as(admin, get("/admin/feeds/" + first)).andExpect(jsonPath("$.course").doesNotExist());
+
+        // Visitors then get the open course that fits the tags; without one there is no link.
+        mvc.perform(get("/feeds/" + first)).andExpect(jsonPath("$.course.title").value("Java for Beginners"));
+        assertThat((List<String>) JsonPath.read(body(mvc.perform(get("/feeds?tag=java"))), "$.items[*].course.title"))
+                .containsExactly("Java for Beginners");
+        assertThat((List<Object>) JsonPath.read(body(mvc.perform(get("/feeds"))), "$.items[?(@.title=='Docker tip')].course"))
+                .containsOnlyNulls();
 
         as(admin, delete("/admin/feeds/" + first)).andExpect(status().isNoContent());
         mvc.perform(get("/feeds/" + first)).andExpect(status().isNotFound());

@@ -4,8 +4,10 @@ import { useRoute } from 'vue-router'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
+import Phrase from '@/components/site/Phrase.vue'
 import { isSignedIn } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import type { FeedComment, FeedShort, FeedTag, PageOf } from '@/lib/types'
 
 const route = useRoute()
@@ -169,7 +171,7 @@ function syncUrl() {
   if (window.location.pathname + window.location.search !== path) {
     window.history.replaceState({ ...window.history.state, current: path }, '', path)
   }
-  document.title = current.value ? `${current.value.title} · Feeds · BashMobarmeg Academy` : 'Feeds · BashMobarmeg Academy'
+  document.title = `${current.value ? `${current.value.title} · ` : ''}${t('Feeds')} · BashMobarmeg Academy`
 }
 
 // ------------------------------------------------------------ tags
@@ -236,7 +238,7 @@ async function share(short: FeedShort) {
     }
   }
   if (!(await copyText(url))) {
-    window.prompt('Copy this link:', url)
+    window.prompt(t('Copy this link:'), url)
     return
   }
   copiedId.value = short.id
@@ -290,7 +292,7 @@ async function postComment() {
     short.commentCount += 1
     draft.value = ''
   } catch (reason) {
-    commentError.value = reason instanceof Error ? reason.message : 'Could not post your comment.'
+    commentError.value = reason instanceof Error ? reason.message : t('Could not post your comment.')
   } finally {
     posting.value = false
   }
@@ -334,21 +336,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="feeds">
-    <div v-if="tags.length" class="tagbar" role="group" aria-label="Filter shorts by tag">
-      <button class="s-chip s-chip-plain" :aria-pressed="!selected.length" @click="clearTags">All</button>
-      <button v-for="tag in tags" :key="tag.tag" class="s-chip s-chip-plain" :aria-pressed="selected.includes(tag.tag)" @click="toggle(tag.tag)">
+    <div v-if="tags.length" class="tagbar" role="group" :aria-label="t('Filter shorts by tag')">
+      <button class="s-chip s-chip-plain" :aria-pressed="!selected.length" @click="clearTags">{{ t('All') }}</button>
+      <button v-for="tag in tags" :key="tag.tag" class="s-chip s-chip-plain" dir="ltr" :aria-pressed="selected.includes(tag.tag)" @click="toggle(tag.tag)">
         #{{ tag.tag }}
       </button>
     </div>
 
-    <div ref="scroller" class="scroller" tabindex="-1" aria-label="Shorts feed" @scroll.passive="onScroll">
+    <div ref="scroller" class="scroller" tabindex="-1" :aria-label="t('Shorts feed')" @scroll.passive="onScroll">
       <div v-if="shorts === null" class="card card-state"><div class="frame s-skeleton" /></div>
       <div v-else-if="!shorts.length" class="card card-state">
         <div class="s-card s-empty empty">
           <PixelMascot />
-          <b>No shorts here yet</b>
-          <template v-if="selected.length">Try another tag. <button class="s-btn s-btn-sm" style="margin-top: 1rem" @click="clearTags">Show all</button></template>
-          <template v-else>Check back soon.</template>
+          <b>{{ t('No shorts here yet') }}</b>
+          <template v-if="selected.length">{{ t('Try another tag.') }} <button class="s-btn s-btn-sm" style="margin-top: 1rem" @click="clearTags">{{ t('Show all') }}</button></template>
+          <template v-else>{{ t('Check back soon.') }}</template>
         </div>
       </div>
       <template v-else>
@@ -361,11 +363,11 @@ onBeforeUnmount(() => {
         <div class="info">
           <h2 class="title" dir="auto">{{ short.title }}</h2>
           <div v-if="short.tags.length" class="chips">
-            <button v-for="tag in short.tags" :key="tag" class="tag" @click="!selected.includes(tag) && toggle(tag)">#{{ tag }}</button>
+            <button v-for="tag in short.tags" :key="tag" class="tag" dir="ltr" @click="!selected.includes(tag) && toggle(tag)">#{{ tag }}</button>
           </div>
           <RouterLink v-if="short.course" :to="`/courses/${short.course.id}`" class="s-btn s-btn-sm s-btn-primary course">
-            Watch the full course
-            <span class="s-sr-only">: {{ short.course.title }}</span>
+            <span><small>{{ t('Learn this properly') }}</small><span dir="auto">{{ short.course.title }}</span></span>
+            <PixelIcon name="right" />
           </RouterLink>
         </div>
         <div class="frame">
@@ -379,65 +381,65 @@ onBeforeUnmount(() => {
             allowfullscreen
           />
           <img v-else :src="thumb(short.youtubeId)" :alt="''" :loading="Math.abs(index - active) <= 1 ? 'eager' : 'lazy'" decoding="async" />
-          <button v-if="index === active && !canPlaySound && !userMuted" class="tap-sound" @click="markInteracted"><PixelIcon name="mute" />Tap for sound</button>
+          <button v-if="index === active && !canPlaySound && !userMuted" class="tap-sound" @click="markInteracted"><PixelIcon name="mute" />{{ t('Tap for sound') }}</button>
         </div>
 
         <div class="actions">
-          <button class="action" :aria-label="`Comments (${short.commentCount})`" @click="active === index ? openComments() : scrollToIndex(index)">
+          <button class="action" :aria-label="t('Comments ({count})', { count: short.commentCount })" @click="active === index ? openComments() : scrollToIndex(index)">
             <PixelIcon name="chat" />
             <span>{{ short.commentCount }}</span>
           </button>
-          <button class="action" :aria-label="muted ? 'Turn sound on' : 'Mute'" :aria-pressed="!muted" @click="toggleSound">
+          <button class="action" :aria-label="muted ? t('Turn sound on') : t('Mute')" :aria-pressed="!muted" @click="toggleSound">
             <PixelIcon :name="muted ? 'mute' : 'sound'" />
-            <span>{{ muted ? 'Sound off' : 'Sound on' }}</span>
+            <span>{{ muted ? t('Sound off') : t('Sound on') }}</span>
           </button>
-          <button class="action" aria-label="Share" @click="share(short)">
+          <button class="action" :aria-label="t('Share')" @click="share(short)">
             <PixelIcon name="share" />
-            <span>{{ copiedId === short.id ? 'Copied!' : 'Share' }}</span>
+            <span>{{ copiedId === short.id ? t('Copied!') : t('Share') }}</span>
           </button>
           <span class="s-small s-muted date">{{ formatDate(short.publishedAt) }}</span>
         </div>
       </section>
       </template>
-      <div v-if="loadingMore" class="more s-small s-muted">Loading more…</div>
+      <div v-if="loadingMore" class="more s-small s-muted">{{ t('Loading more…') }}</div>
     </div>
 
     <div class="nav-buttons" aria-hidden="false">
-      <button class="action" aria-label="Previous short" :disabled="active === 0" @click="step(-1)">
+      <button class="action" :aria-label="t('Previous short')" :disabled="active === 0" @click="step(-1)">
         <PixelIcon name="up" />
       </button>
-      <button class="action" aria-label="Next short" :disabled="!shorts || active >= shorts.length - 1" @click="step(1)">
+      <button class="action" :aria-label="t('Next short')" :disabled="!shorts || active >= shorts.length - 1" @click="step(1)">
         <PixelIcon name="down" />
       </button>
     </div>
 
     <Transition name="drawer">
-      <aside v-if="commentsOpen && current" class="drawer s-card" aria-label="Comments">
+      <aside v-if="commentsOpen && current" class="drawer s-card" :aria-label="t('Comments')">
         <header class="drawer-head">
-          <h2 class="s-h3">Comments <span class="s-muted s-small">({{ current.commentCount }})</span></h2>
-          <button class="action close" aria-label="Close comments" @click="commentsOpen = false">
+          <h2 class="s-h3">{{ t('Comments') }} <span class="s-muted s-small">({{ current.commentCount }})</span></h2>
+          <button class="action close" :aria-label="t('Close comments')" @click="commentsOpen = false">
             <PixelIcon name="close" />
           </button>
         </header>
         <div class="drawer-body">
           <div v-if="comments === null" class="s-skeleton" style="height: 4rem" />
-          <p v-else-if="!comments.length" class="s-muted s-small">No comments yet. Be the first!</p>
+          <p v-else-if="!comments.length" class="s-muted s-small">{{ t('No comments yet. Be the first!') }}</p>
           <ul v-else class="comment-list">
             <li v-for="comment in comments" :key="comment.id">
-              <p class="who"><b>{{ comment.authorName }}</b><span class="s-muted">{{ formatDate(comment.createdAt) }}</span></p>
-              <p class="body">{{ comment.body }}</p>
+              <p class="who"><b><bdi>{{ comment.authorName }}</bdi></b><span class="s-muted">{{ formatDate(comment.createdAt) }}</span></p>
+              <p class="body" dir="auto">{{ comment.body }}</p>
             </li>
           </ul>
-          <button v-if="comments && commentsPage + 1 < commentsTotalPages" class="s-btn s-btn-sm" @click="loadComments()">Load more</button>
+          <button v-if="comments && commentsPage + 1 < commentsTotalPages" class="s-btn s-btn-sm" @click="loadComments()">{{ t('Load more') }}</button>
         </div>
         <form v-if="isSignedIn" class="drawer-form" @submit.prevent="postComment">
-          <label class="s-sr-only" for="feed-comment">Add a comment</label>
-          <textarea id="feed-comment" v-model="draft" class="s-textarea" rows="2" maxlength="1000" placeholder="Add a comment…" @keydown.enter.exact.prevent="postComment" />
+          <label class="s-sr-only" for="feed-comment">{{ t('Add a comment') }}</label>
+          <textarea id="feed-comment" v-model="draft" class="s-textarea" rows="2" maxlength="1000" :placeholder="t('Add a comment…')" @keydown.enter.exact.prevent="postComment" />
           <p v-if="commentError" class="s-error">{{ commentError }}</p>
-          <button class="s-btn s-btn-sm s-btn-primary" :disabled="posting || !draft.trim()">{{ posting ? 'Posting…' : 'Post' }}</button>
+          <button class="s-btn s-btn-sm s-btn-primary" :disabled="posting || !draft.trim()">{{ posting ? t('Posting…') : t('Post') }}</button>
         </form>
         <p v-else class="drawer-form s-small s-muted">
-          <RouterLink :to="signInLink" class="s-accent">Log in</RouterLink> to join the conversation.
+          <Phrase text="{login} to join the conversation."><template #login><RouterLink :to="signInLink" class="s-accent">{{ t('Log in') }}</RouterLink></template></Phrase>
         </p>
       </aside>
     </Transition>
@@ -462,7 +464,9 @@ onBeforeUnmount(() => {
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tag { border: 0; background: var(--color-tertiary); color: #e4d4ff; font-family: var(--font-pixel); font-size: 1.15rem; font-weight: 450; line-height: 1.1; padding: .15rem .5rem .25rem; }
 .tag:hover { background: var(--color-gold); color: #000; }
-.course { justify-self: start; }
+.course { justify-self: start; max-width: 100%; box-sizing: border-box; white-space: normal; text-align: start; }
+.course > span { display: grid; gap: .3rem; min-width: 0; }
+.course small { font-size: 1.05rem; opacity: .85; }
 
 .actions { display: flex; flex-direction: column; align-items: center; gap: 1.1rem; justify-self: start; align-self: end; padding-bottom: 1rem; }
 .tap-sound { --px: 3px; position: absolute; left: 50%; top: 1.1rem; transform: translateX(-50%); z-index: 2; display: inline-flex; align-items: center; gap: .6rem; padding: .5rem .9rem .6rem; border: 0; background: var(--color-gold); box-shadow: var(--outline); color: #000; font-family: var(--font-pixel); font-weight: 500; font-size: 1.3rem; line-height: 1; white-space: nowrap; }
@@ -477,10 +481,10 @@ onBeforeUnmount(() => {
 .card.card-state { display: flex; align-items: center; justify-content: center; }
 .empty { width: min(28rem, 100%); }
 
-.nav-buttons { position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%); display: grid; gap: .6rem; }
+.nav-buttons { position: absolute; inset-inline-end: 1.5rem; top: 50%; transform: translateY(-50%); display: grid; gap: .6rem; }
 
-.drawer { position: absolute; z-index: 5; right: 1.25rem; top: 1.25rem; bottom: 1.25rem; width: min(24rem, calc(100% - 2.5rem)); display: flex; flex-direction: column; }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: .7rem .8rem .7rem 1.1rem; border-bottom: 3px solid var(--color-line); }
+.drawer { position: absolute; z-index: 5; inset-inline-end: 1.25rem; top: 1.25rem; bottom: 1.25rem; width: min(24rem, calc(100% - 2.5rem)); display: flex; flex-direction: column; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding-block: .7rem; padding-inline: 1.1rem .8rem; border-bottom: 3px solid var(--color-line); }
 .close svg { width: 34px; height: 34px; padding: 8px; }
 .drawer-body { flex: 1; overflow-y: auto; padding: 1.1rem; display: grid; align-content: start; gap: 1rem; }
 .comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
@@ -492,20 +496,21 @@ onBeforeUnmount(() => {
 .drawer-form .s-error { margin: 0; }
 .drawer-enter-active, .drawer-leave-active { transition: transform .2s steps(5), opacity .2s steps(5); }
 .drawer-enter-from, .drawer-leave-to { transform: translateX(2rem); opacity: 0; }
+.drawer:dir(rtl):is(.drawer-enter-from, .drawer-leave-to) { transform: translateX(-2rem); }
 
 @media (max-width: 760px) {
   /* Phones: full-screen video with the caption overlaid at the bottom. */
   .card { display: flex; padding: 0; gap: 0; }
   .frame { box-shadow: none; width: 100%; aspect-ratio: auto; max-height: none; }
-  .info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; justify-self: stretch; padding: 3.5rem 5rem 1rem 1rem; background: linear-gradient(transparent 0 12%, rgb(19 9 41 / .35) 12% 30%, rgb(19 9 41 / .65) 30%); pointer-events: none; }
+  .info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; justify-self: stretch; padding-block: 3.5rem 1rem; padding-inline: 1rem 5rem; background: linear-gradient(transparent 0 12%, rgb(19 9 41 / .35) 12% 30%, rgb(19 9 41 / .65) 30%); pointer-events: none; }
   .info > * { pointer-events: auto; }
   .card:has(iframe) .info { padding-bottom: 4rem; }
   .title { font-size: 1.7rem; }
-  .actions { position: absolute; right: .6rem; bottom: 9rem; z-index: 3; padding: 0; text-shadow: 0 2px 0 #000; }
+  .actions { position: absolute; inset-inline-end: .6rem; bottom: 9rem; z-index: 3; padding: 0; text-shadow: 0 2px 0 #000; }
   .card:has(iframe) .actions { bottom: 11rem; }
   .nav-buttons { display: none; }
-  .drawer { left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: 70%; }
-  .drawer-enter-from, .drawer-leave-to { transform: translateY(2rem); }
+  .drawer { inset: auto 0 0; width: 100%; height: 70%; }
+  .drawer-enter-from, .drawer-leave-to, .drawer:dir(rtl):is(.drawer-enter-from, .drawer-leave-to) { transform: translateY(2rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .drawer-enter-active, .drawer-leave-active { transition: none; }

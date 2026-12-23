@@ -9,6 +9,7 @@ import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { currentUser, isAdmin, isSignedIn } from '@/lib/auth'
 import { duration, formatDate, price } from '@/lib/format'
+import { plural, t } from '@/lib/i18n'
 import type { Course, Lesson, MyPayment, Review, Section } from '@/lib/types'
 
 const route = useRoute()
@@ -79,7 +80,7 @@ async function enrollFree() {
     await api(`/enrollments/courses/${courseId}/me`, { method: 'POST' })
     await router.push({ name: 'course-content', params: { courseId } })
   } catch (reason) {
-    actionError.value = reason instanceof Error ? reason.message : 'Could not enroll.'
+    actionError.value = reason instanceof Error ? reason.message : t('Could not enroll.')
   } finally {
     busy.value = false
   }
@@ -93,7 +94,7 @@ async function redeem() {
     await api('/access-codes/redeem', { method: 'POST', body: JSON.stringify({ code: code.value.trim() }) })
     await router.push({ name: 'course-content', params: { courseId } })
   } catch (reason) {
-    actionError.value = reason instanceof Error ? reason.message : 'This code could not be used.'
+    actionError.value = reason instanceof Error ? reason.message : t('This code could not be used.')
   } finally {
     busy.value = false
   }
@@ -105,7 +106,7 @@ async function submitReview() {
     reviews.value = [created, ...reviews.value]
     reviewDone.value = true
   } catch (reason) {
-    actionError.value = reason instanceof Error ? reason.message : 'Could not save your review.'
+    actionError.value = reason instanceof Error ? reason.message : t('Could not save your review.')
   }
 }
 </script>
@@ -113,23 +114,23 @@ async function submitReview() {
 <template>
   <div v-if="notFound" class="s-narrow s-section s-empty">
     <PixelMascot />
-    <b>This course doesn't exist anymore</b>
-    <RouterLink to="/courses" class="s-btn" style="margin-top: 1rem">Browse courses</RouterLink>
+    <b>{{ t('This course doesn\'t exist anymore') }}</b>
+    <RouterLink to="/courses" class="s-btn" style="margin-top: 1rem">{{ t('Browse courses') }}</RouterLink>
   </div>
 
   <template v-else>
     <section class="top">
       <div class="s-container layout">
         <div class="intro">
-          <RouterLink to="/courses" class="s-back"><PixelIcon name="left" />All courses</RouterLink>
+          <RouterLink to="/courses" class="s-back"><PixelIcon name="left" />{{ t('All courses') }}</RouterLink>
           <div v-if="!course" class="s-skeleton" style="height: 220px; margin-top: 1rem" />
           <template v-else>
             <h1 class="s-h1" dir="auto">{{ course.title }}</h1>
             <p class="s-lead" dir="auto" style="white-space: pre-line">{{ course.description }}</p>
             <div class="facts">
-              <span v-if="course.lessonCount"><PixelIcon name="play" />{{ course.lessonCount }} video{{ course.lessonCount === 1 ? '' : 's' }}</span>
-              <span v-if="course.totalMinutes"><PixelIcon name="clock" />{{ duration(course.totalMinutes) }} total</span>
-              <span v-if="sectionCount"><PixelIcon name="list" />{{ sectionCount }} section{{ sectionCount === 1 ? '' : 's' }}</span>
+              <span v-if="course.lessonCount"><PixelIcon name="play" />{{ plural(course.lessonCount, 'video') }}</span>
+              <span v-if="course.totalMinutes"><PixelIcon name="clock" />{{ t('{time} total', { time: duration(course.totalMinutes) }) }}</span>
+              <span v-if="sectionCount"><PixelIcon name="list" />{{ plural(sectionCount, 'section') }}</span>
               <span v-if="reviews.length"><PixelIcon name="star" />{{ rating.toFixed(1) }} ({{ reviews.length }})</span>
             </div>
           </template>
@@ -138,37 +139,37 @@ async function submitReview() {
         <aside v-if="course" class="s-card buy">
           <CourseCover :title="course.title" :image="course.thumbnailLink" class="thumb" />
           <div class="s-card-pad">
-            <p v-if="enrolled" class="amount owned"><PixelIcon name="check" :scale="3" />You're enrolled</p>
+            <p v-if="enrolled" class="amount owned"><PixelIcon name="check" :scale="3" />{{ t('You\'re enrolled') }}</p>
             <p v-else class="amount" :class="{ free }">{{ price(course.price) }}</p>
 
             <template v-if="enrolled || isAdmin">
-              <RouterLink :to="{ name: 'course-content', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ enrolled ? 'Continue learning' : 'Open course (admin)' }}</RouterLink>
+              <RouterLink :to="{ name: 'course-content', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ enrolled ? t('Continue learning') : t('Open course (admin)') }}</RouterLink>
             </template>
             <template v-else-if="pending">
-              <div class="s-notice s-notice-warn notice"><b>Payment under review</b>We received your {{ pending.method === 'INSTAPAY' ? 'InstaPay' : 'Vodafone Cash' }} payment on {{ formatDate(pending.createdAt) }}. You'll get access within 24–48 hours.</div>
-              <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-block">Check the status</RouterLink>
+              <div class="s-notice s-notice-warn notice"><b>{{ t('Payment under review') }}</b>{{ t('We received your {method} payment on {date}. You\'ll get access within 24–48 hours.', { method: pending.method === 'INSTAPAY' ? t('InstaPay') : t('Vodafone Cash'), date: formatDate(pending.createdAt) }) }}</div>
+              <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-block">{{ t('Check the status') }}</RouterLink>
             </template>
             <template v-else-if="!isSignedIn">
-              <RouterLink :to="signInLink" class="s-btn s-btn-primary s-btn-block">{{ free ? 'Sign up to start free' : 'Sign up to buy' }}</RouterLink>
-              <p class="s-hint" style="text-align: center">Already have an account? <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: route.fullPath } }" class="s-accent">Log in</RouterLink></p>
+              <RouterLink :to="signInLink" class="s-btn s-btn-primary s-btn-block">{{ free ? t('Sign up to start free') : t('Sign up to buy') }}</RouterLink>
+              <p class="s-hint" style="text-align: center">{{ t('Already have an account?') }} <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: route.fullPath } }" class="s-accent">{{ t('Log in') }}</RouterLink></p>
             </template>
             <template v-else-if="free">
-              <button class="s-btn s-btn-primary s-btn-block" :disabled="busy" @click="enrollFree">{{ busy ? 'Enrolling…' : 'Start learning for free' }}</button>
+              <button class="s-btn s-btn-primary s-btn-block" :disabled="busy" @click="enrollFree">{{ busy ? t('Enrolling…') : t('Start learning for free') }}</button>
             </template>
             <template v-else>
-              <div v-if="rejected" class="s-notice s-notice-danger notice"><b>Your last payment wasn't accepted</b>{{ rejected.adminNote }}</div>
-              <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">Buy course</RouterLink>
-              <p class="s-hint">Transfer the price with InstaPay or Vodafone Cash, upload a screenshot, and the course opens once we approve it.</p>
+              <div v-if="rejected" class="s-notice s-notice-danger notice"><b>{{ t('Your last payment wasn\'t accepted') }}</b><span dir="auto">{{ rejected.adminNote }}</span></div>
+              <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ t('Buy course') }}</RouterLink>
+              <p class="s-hint">{{ t('Transfer the price with InstaPay or Vodafone Cash, upload a screenshot, and the course opens once we approve it.') }}</p>
             </template>
 
-            <button v-if="firstPreview && !enrolled" class="s-btn s-btn-block" style="margin-top: .75rem" @click="preview = firstPreview"><PixelIcon name="play" />Watch a free preview</button>
+            <button v-if="firstPreview && !enrolled" class="s-btn s-btn-block" style="margin-top: .75rem" @click="preview = firstPreview"><PixelIcon name="play" />{{ t('Watch a free preview') }}</button>
 
             <div v-if="isSignedIn && !enrolled && !free && !pending" class="code">
-              <button v-if="!showCode" class="link" @click="showCode = true">Have an access code?</button>
+              <button v-if="!showCode" class="link" @click="showCode = true">{{ t('Have an access code?') }}</button>
               <form v-else class="code-form" @submit.prevent="redeem">
-                <label class="s-sr-only" for="access-code">Access code</label>
+                <label class="s-sr-only" for="access-code">{{ t('Access code') }}</label>
                 <input id="access-code" v-model="code" class="s-input" placeholder="BASH-XXXX-XXXX" autocomplete="off" />
-                <button class="s-btn s-btn-sm" :disabled="busy || !code.trim()">Apply</button>
+                <button class="s-btn s-btn-sm" :disabled="busy || !code.trim()">{{ t('Apply') }}</button>
               </form>
             </div>
             <p v-if="actionError" class="s-error" role="alert">{{ actionError }}</p>
@@ -178,33 +179,33 @@ async function submitReview() {
     </section>
 
     <section v-if="sections.length" class="s-container content">
-      <h2 class="s-h2">What you'll watch</h2>
+      <h2 class="s-h2">{{ t('What you\'ll watch') }}</h2>
       <CurriculumList :sections="sections" style="margin-top: 1.25rem" @preview="(lesson) => (preview = lesson)" />
     </section>
 
     <section id="reviews" class="s-container content">
-      <h2 class="s-h2">Reviews</h2>
+      <h2 class="s-h2">{{ t('Reviews') }}</h2>
       <form v-if="enrolled && !reviewDone && !alreadyReviewed" class="s-card s-card-pad review-form" @submit.prevent="submitReview">
-        <p class="s-label">Rate this course</p>
-        <div class="stars" role="radiogroup" aria-label="Rating">
-          <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="review.rating === n" :aria-label="`${n} stars`" :class="{ on: n <= review.rating }" @click="review.rating = n"><PixelIcon name="star" :scale="3" /></button>
+        <p class="s-label">{{ t('Rate this course') }}</p>
+        <div class="stars" role="radiogroup" :aria-label="t('Rating')">
+          <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="review.rating === n" :aria-label="plural(n, 'star')" :class="{ on: n <= review.rating }" @click="review.rating = n"><PixelIcon name="star" :scale="3" /></button>
         </div>
-        <label class="s-field" style="margin-top: .75rem"><span class="s-label">What did you think? (optional)</span><textarea v-model="review.comment" class="s-textarea" maxlength="4000" /></label>
-        <button class="s-btn s-btn-sm s-btn-primary" style="margin-top: .75rem">Post review</button>
+        <label class="s-field" style="margin-top: .75rem"><span class="s-label">{{ t('What did you think? (optional)') }}</span><textarea v-model="review.comment" class="s-textarea" maxlength="4000" /></label>
+        <button class="s-btn s-btn-sm s-btn-primary" style="margin-top: .75rem">{{ t('Post review') }}</button>
       </form>
-      <p v-if="!reviews.length" class="s-muted">No reviews yet.</p>
+      <p v-if="!reviews.length" class="s-muted">{{ t('No reviews yet.') }}</p>
       <div class="reviews">
         <article v-for="item in reviews" :key="item.id" class="s-card s-card-pad">
-          <div class="stars small" :aria-label="`${item.rating} out of 5`"><span v-for="n in 5" :key="n" :class="{ on: n <= item.rating }"><PixelIcon name="star" /></span></div>
+          <div class="stars small" :aria-label="t('{rating} out of 5', { rating: item.rating })"><span v-for="n in 5" :key="n" :class="{ on: n <= item.rating }"><PixelIcon name="star" /></span></div>
           <p v-if="item.comment" dir="auto" style="margin: .6rem 0 0; line-height: 1.6">{{ item.comment }}</p>
-          <p class="s-small s-muted" style="margin: .75rem 0 0">{{ item.studentName }}, {{ formatDate(item.createTime) }}</p>
+          <p class="s-small s-muted" style="margin: .75rem 0 0"><bdi>{{ item.studentName }}</bdi>{{ t(', ') }}{{ formatDate(item.createTime) }}</p>
         </article>
       </div>
     </section>
 
     <div v-if="preview" class="modal" role="dialog" aria-modal="true" :aria-label="preview.title" @click.self="preview = null">
       <div class="modal-box">
-        <div class="modal-head"><b dir="auto">{{ preview.title }}</b><button class="s-btn s-btn-sm" @click="preview = null">Close</button></div>
+        <div class="modal-head"><b dir="auto">{{ preview.title }}</b><button class="s-btn s-btn-sm" @click="preview = null">{{ t('Close') }}</button></div>
         <VideoFrame :link="preview.videoLink" :title="preview.title" />
       </div>
     </div>

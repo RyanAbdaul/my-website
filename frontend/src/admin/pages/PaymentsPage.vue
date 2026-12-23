@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import AModal from '../components/AModal.vue'
 import AuthImage from '../components/AuthImage.vue'
+import InstapayModal from '../components/InstapayModal.vue'
 import { formatDateTime, methodLabel, money, statusLabel, timeAgo } from '../format'
 import { paymentsVersion, refreshPending } from '../notifications'
 import type { AdminPayment, Page, PaymentStatus } from '../types'
@@ -33,6 +34,7 @@ const result = ref<Page<AdminPayment>>()
 const counts = ref<Record<string, number>>({})
 const loading = ref(false)
 
+const editingInstapay = ref(false)
 const selected = ref<AdminPayment>()
 const mode = ref<'view' | 'reject' | 'refund'>('view')
 const note = ref('')
@@ -133,7 +135,10 @@ function senderLabel(payment: AdminPayment) {
         <h1>Payments</h1>
         <p>Check each receipt, then approve to open the course — or reject and send the money back.</p>
       </div>
+      <button class="a-btn" @click="editingInstapay = true">InstaPay details</button>
     </div>
+
+    <InstapayModal v-if="editingInstapay" @close="editingInstapay = false" />
 
     <div class="a-row" style="margin-bottom: 14px">
       <div class="a-tabs" role="tablist">

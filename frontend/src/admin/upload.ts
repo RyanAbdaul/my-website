@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 
-export type UploadFolder = 'courses' | 'projects' | 'certificates' | 'site' | 'general'
+export type UploadFolder = 'courses' | 'projects' | 'certificates' | 'site' | 'payments' | 'general'
 
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp']
 const SERVER_LIMIT = 5 * 1024 * 1024

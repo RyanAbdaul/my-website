@@ -1,4 +1,5 @@
 import { authToken } from './auth'
+import { t } from './i18n'
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -14,11 +15,11 @@ async function errorMessage(response: Response) {
     if (body && typeof body === 'object') {
       const values = Object.values(body as Record<string, unknown>)
       const message = values.find((value): value is string => typeof value === 'string' && value.trim().length > 0)
-      if (message) return message
+      if (message) return t(message)
     }
-    return 'The request could not be completed.'
+    return t('The request could not be completed.')
   } catch {
-    return response.statusText || 'The request could not be completed.'
+    return t('The request could not be completed.')
   }
 }
 

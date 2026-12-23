@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '@/lib/api'
 import { EMAIL, WHATSAPP } from '@/lib/contact'
+import { locale, t } from '@/lib/i18n'
 import type { Certificate, OwnerProfile, Project, WorkExperience } from '@/lib/types'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
@@ -33,9 +34,9 @@ const photo = computed(() => (!photoFailed.value && profile.value?.photoUrl) || 
 const roles = computed(() => (profile.value?.headline ?? '').split(/\s*[|·•]\s*/).map((role) => role.trim()).filter(Boolean))
 const cvFileName = computed(() => `${name.value.trim().replace(/\s+/g, '-')}-CV.pdf`)
 
-const monthYear = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' })
-const month = (date: string) => monthYear.format(new Date(date))
-const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.endDate ? month(item.endDate) : 'Present'}`
+const monthYear = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'short', year: 'numeric' }))
+const month = (date: string) => monthYear.value.format(new Date(date))
+const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.endDate ? month(item.endDate) : t('Present')}`
 </script>
 
 <template>
@@ -43,18 +44,18 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
     <div class="s-container hero-grid">
       <div class="copy">
         <h1 class="s-h1">{{ name }}</h1>
-        <p v-if="roles.length" class="role">{{ roles[0] }}</p>
-        <p v-if="roles.length > 1" class="other-roles">{{ roles.slice(1).join(' · ') }}</p>
+        <p v-if="roles.length" class="role" dir="auto">{{ roles[0] }}</p>
+        <p v-if="roles.length > 1" class="other-roles" dir="auto">{{ roles.slice(1).join(' · ') }}</p>
         <p v-if="profile?.biography" class="s-lead bio" dir="auto">{{ profile.biography }}</p>
         <div class="cta">
-          <a v-if="profile?.cvUrl" :href="profile.cvUrl" :download="cvFileName" class="s-btn s-btn-primary"><PixelIcon name="download" /> Download CV</a>
-          <a v-if="projects.length" href="#projects" class="s-btn">See projects</a>
-          <a v-else-if="experiences.length" href="#experience" class="s-btn">See experience</a>
+          <a v-if="profile?.cvUrl" :href="profile.cvUrl" :download="cvFileName" class="s-btn s-btn-primary"><PixelIcon name="download" /> {{ t('Download CV') }}</a>
+          <a v-if="projects.length" href="#projects" class="s-btn">{{ t('See projects') }}</a>
+          <a v-else-if="experiences.length" href="#experience" class="s-btn">{{ t('See experience') }}</a>
         </div>
         <ul class="social">
           <li v-if="profile?.linkedinUrl"><a :href="profile.linkedinUrl" target="_blank" rel="noopener">LinkedIn <PixelIcon name="external" :scale="1.5" /></a></li>
           <li v-if="profile?.githubUrl"><a :href="profile.githubUrl" target="_blank" rel="noopener">GitHub <PixelIcon name="external" :scale="1.5" /></a></li>
-          <li><a :href="`mailto:${EMAIL}`">Email <PixelIcon name="mail" :scale="1.5" /></a></li>
+          <li><a :href="`mailto:${EMAIL}`">{{ t('Email') }} <PixelIcon name="mail" :scale="1.5" /></a></li>
         </ul>
       </div>
       <div class="art">
@@ -66,7 +67,7 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 
   <section v-if="projects.length" id="projects" class="s-section">
     <div class="s-container">
-      <h2 class="s-h2">Things I've built</h2>
+      <h2 class="s-h2">{{ t('Things I\'ve built') }}</h2>
       <ProjectCard :project="projects[0]!" featured class="first" />
       <div v-if="projects.length > 1" class="s-grid-cards more-projects">
         <ProjectCard v-for="project in projects.slice(1)" :key="project.id" :project="project" />
@@ -76,20 +77,20 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 
   <section v-if="experiences.length" id="experience" class="s-section">
     <div class="s-container">
-      <h2 class="s-h2">Where I've worked</h2>
+      <h2 class="s-h2">{{ t('Where I\'ve worked') }}</h2>
       <ol class="timeline">
         <li v-for="item in experiences" :key="item.id">
           <span class="dot" aria-hidden="true" />
           <p class="s-small s-muted when">{{ period(item) }}</p>
-          <h3 class="s-h3">{{ item.role }} <span class="company">at {{ item.company }}</span></h3>
-          <p class="s-muted summary">{{ item.summary }}</p>
+          <h3 class="s-h3"><bdi>{{ item.role }}</bdi> <span class="company">{{ t('at {company}', { company: item.company }) }}</span></h3>
+          <p class="s-muted summary" dir="auto">{{ item.summary }}</p>
           <ul v-if="item.highlights?.length" class="highlights">
-            <li v-for="point in item.highlights.slice(0, SHOWN_HIGHLIGHTS)" :key="point">{{ point }}</li>
+            <li v-for="point in item.highlights.slice(0, SHOWN_HIGHLIGHTS)" :key="point"><bdi>{{ point }}</bdi></li>
           </ul>
           <details v-if="item.highlights?.length > SHOWN_HIGHLIGHTS" class="rest">
-            <summary><PixelIcon name="down" :scale="1.5" class="arrow" /> {{ item.highlights.length - SHOWN_HIGHLIGHTS }} more</summary>
+            <summary><PixelIcon name="down" :scale="1.5" class="arrow" /> {{ t('{count} more', { count: item.highlights.length - SHOWN_HIGHLIGHTS }) }}</summary>
             <ul class="highlights">
-              <li v-for="point in item.highlights.slice(SHOWN_HIGHLIGHTS)" :key="point">{{ point }}</li>
+              <li v-for="point in item.highlights.slice(SHOWN_HIGHLIGHTS)" :key="point"><bdi>{{ point }}</bdi></li>
             </ul>
           </details>
         </li>
@@ -99,12 +100,12 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 
   <section v-if="certificates.length" id="certificates" class="s-section">
     <div class="s-container">
-      <h2 class="s-h2">Certificates</h2>
+      <h2 class="s-h2">{{ t('Certificates') }}</h2>
       <div class="certificates">
         <a v-for="certificate in certificates" :key="certificate.id" :href="certificate.imagePath" target="_blank" rel="noopener" class="s-card s-card-link cert">
           <img :src="certificate.imagePath" alt="" loading="lazy" decoding="async" />
           <div class="cert-text">
-            <b>{{ certificate.title }}</b>
+            <b dir="auto">{{ certificate.title }}</b>
             <p v-if="certificate.issuer || certificate.issuedDate" class="s-small s-muted">{{ [certificate.issuer, certificate.issuedDate && month(certificate.issuedDate)].filter(Boolean).join(', ') }}</p>
           </div>
         </a>
@@ -116,12 +117,12 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
     <div class="s-container">
       <div class="s-card contact">
         <div class="s-perch"><PixelMascot pose="read" :scale="5" /></div>
-        <h2 class="s-h2">Let's talk</h2>
-        <p class="s-lead">Hiring, or want to know more about my work? Email is the fastest way to reach me.</p>
+        <h2 class="s-h2">{{ t('Let\'s talk') }}</h2>
+        <p class="s-lead">{{ t('Hiring, or want to know more about my work? Email is the fastest way to reach me.') }}</p>
         <div class="cta">
-          <a :href="`mailto:${EMAIL}`" class="s-btn s-btn-primary"><PixelIcon name="mail" /> Email me</a>
+          <a :href="`mailto:${EMAIL}`" class="s-btn s-btn-primary"><PixelIcon name="mail" /> {{ t('Email me') }}</a>
           <a :href="WHATSAPP.url" target="_blank" rel="noopener" class="s-btn"><PixelIcon name="chat" /> WhatsApp</a>
-          <a v-if="profile?.cvUrl" :href="profile.cvUrl" :download="cvFileName" class="s-btn"><PixelIcon name="download" /> Download CV</a>
+          <a v-if="profile?.cvUrl" :href="profile.cvUrl" :download="cvFileName" class="s-btn"><PixelIcon name="download" /> {{ t('Download CV') }}</a>
         </div>
       </div>
     </div>
@@ -135,7 +136,7 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 .role { margin: 1.25rem 0 0; font-family: var(--font-pixel); font-size: clamp(1.9rem, 3.6vw, 2.6rem); font-weight: 500; line-height: 1; color: var(--color-gold); }
 .other-roles { margin: .6rem 0 0; font-size: 1.1rem; line-height: 1.5; color: #e4d8ff; }
 .bio { white-space: pre-line; color: #e4d8ff; }
-.cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0 -4px; }
+.cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0; margin-inline-start: -4px; }
 .social { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin: 1.5rem 0 0; padding: 0; }
 .social a { display: inline-flex; align-items: center; gap: .5rem; padding-block: .35rem; font-family: var(--font-pixel); font-size: 1.4rem; font-weight: 450; line-height: 1; color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .social a:hover { color: var(--color-gold); }
@@ -160,13 +161,14 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 .first { margin-top: 2rem; }
 .more-projects { margin-top: 2rem; }
 
-.timeline { list-style: none; margin: 2.75rem 0 0; padding: 0 0 0 2.5rem; display: grid; gap: 3rem; background: repeating-linear-gradient(var(--color-secondary) 0 6px, transparent 6px 16px) 7px 0 / 6px 100% no-repeat; }
+.timeline { list-style: none; margin: 2.75rem 0 0; padding: 0; padding-inline-start: 2.5rem; display: grid; gap: 3rem; background: repeating-linear-gradient(var(--color-secondary) 0 6px, transparent 6px 16px) 7px 0 / 6px 100% no-repeat; }
+.timeline:dir(rtl) { background-position: calc(100% - 7px) 0; }
 .timeline > li { position: relative; }
-.dot { position: absolute; left: -2.5rem; top: 0; width: 20px; height: 20px; background: var(--color-gold); box-shadow: 0 0 0 4px var(--color-line), 0 0 0 8px var(--color-canvas), inset 0 -4px 0 #c07a12; }
+.dot { position: absolute; inset-inline-start: -2.5rem; top: 0; width: 20px; height: 20px; background: var(--color-gold); box-shadow: 0 0 0 4px var(--color-line), 0 0 0 8px var(--color-canvas), inset 0 -4px 0 #c07a12; }
 .when { margin: 0 0 .5rem; }
 .company { color: var(--color-accent); }
 .summary { margin: .7rem 0 0; line-height: 1.7; max-width: 46rem; }
-.highlights { margin: .8rem 0 0; padding-left: 1.2rem; list-style: square; color: var(--color-ink); line-height: 1.7; max-width: 46rem; }
+.highlights { margin: .8rem 0 0; padding-inline-start: 1.2rem; list-style: square; color: var(--color-ink); line-height: 1.7; max-width: 46rem; }
 .highlights li + li { margin-top: .3rem; }
 .highlights li::marker { color: var(--color-gold); }
 .rest summary { display: inline-flex; align-items: center; gap: .5rem; margin-top: .8rem; padding-block: .3rem; list-style: none; font-family: var(--font-pixel); font-size: 1.3rem; font-weight: 450; line-height: 1; color: var(--color-accent); }
@@ -182,5 +184,5 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 
 .contact-section { padding-top: 7.5rem; padding-bottom: 1rem; }
 .contact { position: relative; padding: clamp(1.75rem, 4vw, 3rem); }
-.contact .s-perch { right: clamp(1.5rem, 8vw, 6rem); }
+.contact .s-perch { inset-inline-end: clamp(1.5rem, 8vw, 6rem); }
 </style>

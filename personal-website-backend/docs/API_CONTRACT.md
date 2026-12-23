@@ -43,6 +43,17 @@ Public registration creates only student accounts. Admin accounts are provisione
 
 `name` accepts letters and spaces only. Passwords require at least eight characters.
 
+## Password reset
+
+`GET /auth/options` (public) returns `{ "passwordReset": true }` when a mail server is configured; otherwise the site hides the feature.
+
+| Method | Path | Access | Request | Response |
+| --- | --- | --- | --- | --- |
+| `POST` | `/auth/password-reset` | Public | `{ "email", "language": "ar" }` (language optional) | `204`, whether or not the account exists |
+| `POST` | `/auth/password-reset/confirm` | Public | `{ "token", "newPassword" }` | `200 { "token", "role" }`; `400` for a used or expired link |
+
+Links work once, for 30 minutes. A reset signs the account out everywhere else.
+
 ## Ryan profile
 
 The public about profile belongs to Ryan alone. It is not a member resource.

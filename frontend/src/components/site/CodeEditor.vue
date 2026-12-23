@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { EditorView } from '@codemirror/view'
+import { t } from '@/lib/i18n'
 
 /**
  * IDE-style code editor (CodeMirror 6, One Dark colours, line numbers, bracket matching, Tab indents).
@@ -12,7 +13,7 @@ const props = withDefaults(defineProps<{ language?: string; readonly?: boolean; 
   readonly: false,
   filename: '',
   minHeight: '220px',
-  label: 'Code editor',
+  label: '',
 })
 
 const host = ref<HTMLElement>()
@@ -51,7 +52,7 @@ async function build() {
         await languageSupport(props.language),
         EditorState.readOnly.of(props.readonly),
         View.editable.of(!props.readonly),
-        View.contentAttributes.of({ 'aria-label': props.label }),
+        View.contentAttributes.of({ 'aria-label': props.label || t('Code editor') }),
         View.theme({
           '&': { minHeight: props.minHeight, fontSize: '14px', backgroundColor: '#130929' },
           '.cm-scroller': { fontFamily: 'var(--font-code)', lineHeight: '1.6' },
@@ -83,7 +84,7 @@ watch(model, (value) => {
       <span class="dots" aria-hidden="true"><i /><i /><i /></span>
       <span class="file">{{ filename || `main.${extensions[language] ?? 'txt'}` }}</span>
       <span class="lang">{{ language.toUpperCase() }}</span>
-      <span v-if="readonly" class="ro">read-only</span>
+      <span v-if="readonly" class="ro">{{ t('read-only') }}</span>
       <slot name="actions" />
     </div>
     <div ref="host" class="ide-body" />

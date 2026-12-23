@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
+    "test": "node --test \"worker/*.test.js\" \"tests/*.test.js\"",
+    "share-cards": "node scripts/share-cards.mjs",
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {

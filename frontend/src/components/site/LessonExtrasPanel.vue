@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import { api } from '@/lib/api'
 import { downloadWithAuth, fileSize } from '@/lib/download'
+import { t } from '@/lib/i18n'
 import type { LessonExtras, Submission } from '@/lib/types'
 import AssignmentCard from './AssignmentCard.vue'
 
@@ -33,7 +34,7 @@ async function download(url: string, name: string) {
   try {
     await downloadWithAuth(url, name)
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : 'Download failed.'
+    error.value = reason instanceof Error ? reason.message : t('Download failed.')
   }
 }
 </script>
@@ -41,26 +42,26 @@ async function download(url: string, name: string) {
 <template>
   <section v-if="hasAny" class="extras">
     <div class="tabs" role="tablist">
-      <button role="tab" :aria-selected="tab === 'resources'" @click="tab = 'resources'"><PixelIcon name="clip" />Resources <span>{{ extras!.resources.length }}</span></button>
-      <button role="tab" :aria-selected="tab === 'assignments'" @click="tab = 'assignments'"><PixelIcon name="pencil" />Assignments <span>{{ extras!.assignments.length }}</span></button>
+      <button role="tab" :aria-selected="tab === 'resources'" @click="tab = 'resources'"><PixelIcon name="clip" />{{ t('Resources') }} <span>{{ extras!.resources.length }}</span></button>
+      <button role="tab" :aria-selected="tab === 'assignments'" @click="tab = 'assignments'"><PixelIcon name="pencil" />{{ t('Assignments') }} <span>{{ extras!.assignments.length }}</span></button>
     </div>
 
     <div v-if="tab === 'resources'">
-      <p v-if="!extras!.resources.length" class="s-muted">No resources for this video.</p>
+      <p v-if="!extras!.resources.length" class="s-muted">{{ t('No resources for this video.') }}</p>
       <ul class="resources">
         <li v-for="item in extras!.resources" :key="item.id">
           <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="s-card resource">
-            <span class="icon"><PixelIcon name="external" /></span><span><b>{{ item.title }}</b><small class="s-muted">{{ item.url.replace(/^https?:\/\//, '').slice(0, 60) }}</small></span>
+            <span class="icon"><PixelIcon name="external" /></span><span><b dir="auto">{{ item.title }}</b><small class="s-muted"><bdi dir="ltr">{{ item.url.replace(/^https?:\/\//, '').slice(0, 60) }}</bdi></small></span>
           </a>
           <button v-else class="s-card resource" @click="download(item.downloadUrl!, item.fileName!)">
-            <span class="icon"><PixelIcon name="download" /></span><span><b>{{ item.title }}</b><small class="s-muted">{{ item.fileName }}, {{ fileSize(item.fileSize) }}</small></span>
+            <span class="icon"><PixelIcon name="download" /></span><span><b dir="auto">{{ item.title }}</b><small class="s-muted"><bdi>{{ item.fileName }}</bdi>{{ t(', ') }}<bdi>{{ fileSize(item.fileSize) }}</bdi></small></span>
           </button>
         </li>
       </ul>
     </div>
 
     <div v-else class="assignments">
-      <p v-if="!extras!.assignments.length" class="s-muted">No assignments for this video.</p>
+      <p v-if="!extras!.assignments.length" class="s-muted">{{ t('No assignments for this video.') }}</p>
       <AssignmentCard v-for="assignment in extras!.assignments" :key="assignment.id" :assignment="assignment" :can-submit="extras!.canSubmit" @submitted="(s) => onSubmitted(assignment.id, s)" />
     </div>
     <p v-if="error" class="s-error">{{ error }}</p>
