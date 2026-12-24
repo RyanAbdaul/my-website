@@ -27,9 +27,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ServicesIntegrationTest extends AdminTestSupport {
 
+    /** The account that sends the requests. */
+    private String client;
+
     @BeforeEach
-    void fiftyPoundsForADollar() {
+    void aClientAndFiftyPoundsForADollar() throws Exception {
         jdbc.update("UPDATE exchange_rate SET usd_to_egp = 50");
+        client = register("Client", "client@tools.test");
     }
 
     @Test
@@ -58,7 +62,20 @@ class ServicesIntegrationTest extends AdminTestSupport {
     }
 
     @Test
-    void aClientWithoutAnAccountSendsARequestWithFiles() throws Exception {
+    void onlyAnAccountCanAskForAProject() throws Exception {
+        MockMultipartHttpServletRequestBuilder visitor = multipart("/services/requests");
+        visitor.param("service", "BUG_FIX");
+        for (List<String> field : FIELDS) visitor.param(field.get(0), field.get(1));
+        mvc.perform(visitor).andExpect(status().isUnauthorized());
+        as(admin, get("/admin/service-requests")).andExpect(jsonPath("$.totalItems").value(0));
+
+        String id = read(mvc.perform(form("BUG_FIX")), "$.id");
+        as(client, get("/services/mine")).andExpect(jsonPath("$[*].id").value(contains(id)));
+        mvc.perform(get("/services/requests/" + id)).andExpect(status().isOk()); // the link itself still opens for everyone
+    }
+
+    @Test
+    void aClientSendsARequestWithFiles() throws Exception {
         mvc.perform(form("WEBSITE_MANAGED").file(html()).param("plan", "SMALL").param("extras", "BACKUPS", "FIREWALL", "NOT_REAL"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.lines[*].code").value(contains("SERVER", "SETUP", "MANAGED", "BACKUPS", "FIREWALL")))
@@ -97,7 +114,7 @@ class ServicesIntegrationTest extends AdminTestSupport {
         mvc.perform(form("WEBSITE_HANDOVER")).andExpect(jsonPath("$.error").value("Choose a plan."));
         mvc.perform(form("BUG_FIX").file(new MockMultipartFile("files", "virus.exe", null, new byte[]{1}))).andExpect(status().isBadRequest());
         for (List<String> wrong : List.of(List.of("phone", "123"), List.of("email", "mona"), List.of("sampleUrl", "javascript:alert(1)"), List.of("description", " "))) {
-            var request = multipart("/services/requests").param("service", "FEATURE");
+            var request = multipart("/services/requests").param("service", "FEATURE").header("Authorization", "Bearer " + client);
             for (List<String> field : FIELDS) request.param(field.get(0), field.get(0).equals(wrong.get(0)) ? wrong.get(1) : field.get(1));
             mvc.perform(request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(containsString(" ")));
         }
@@ -327,8 +344,9 @@ class ServicesIntegrationTest extends AdminTestSupport {
     @Test
     void aSignedInClientFindsTheirProjectsInTheAccount() throws Exception {
         String mona = register("Mona", "mona@tools.test");
-        String id = read(mvc.perform(form("WEBSITE_HANDOVER").param("plan", "SMALL").header("Authorization", "Bearer " + mona)), "$.id");
-        String visitors = read(mvc.perform(form("BUG_FIX")), "$.id"); // the same email address, but not signed in
+        String id = read(mvc.perform(form("WEBSITE_HANDOVER", mona).param("plan", "SMALL")), "$.id");
+        String visitors = read(mvc.perform(form("BUG_FIX")), "$.id");
+        jdbc.update("UPDATE service_requests SET student_id = NULL WHERE id = ?::uuid", visitors); // sent before an account was needed
         ok(as(admin, put("/admin/service-requests/" + id), "{\"status\":\"CONTACTED\",\"amountDue\":580,\"included\":\"Three pages\"}"));
 
         as(mona, get("/services/mine")).andExpect(jsonPath("$[*].id").value(contains(id)))
@@ -441,8 +459,13 @@ class ServicesIntegrationTest extends AdminTestSupport {
     private static final List<List<String>> FIELDS = List.of(List.of("fullName", "منى أحمد"), List.of("phone", "٠١٠ ١٢٣٤ ٥٦٧٨"),
             List.of("email", "mona@example.com"), List.of("description", "A shop for handmade bags"), List.of("sampleUrl", "https://claude.ai/design/1"));
 
-    private static MockMultipartHttpServletRequestBuilder form(String service) {
+    private MockMultipartHttpServletRequestBuilder form(String service) {
+        return form(service, client);
+    }
+
+    private static MockMultipartHttpServletRequestBuilder form(String service, String account) {
         MockMultipartHttpServletRequestBuilder request = multipart("/services/requests");
+        request.header("Authorization", "Bearer " + account);
         request.param("service", service);
         for (List<String> field : FIELDS) request.param(field.get(0), field.get(1));
         return request;

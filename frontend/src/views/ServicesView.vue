@@ -10,8 +10,8 @@ import ExtrasPicker from '@/components/site/ExtrasPicker.vue'
 import FilePicker from '@/components/site/FilePicker.vue'
 import PlanPicker from '@/components/site/PlanPicker.vue'
 import ServiceReceipt from '@/components/site/ServiceReceipt.vue'
-import { api } from '@/lib/api'
-import { currentUser, isSignedIn } from '@/lib/auth'
+import { api, ApiError } from '@/lib/api'
+import { currentUser, isSignedIn, signOut } from '@/lib/auth'
 import { WHATSAPP } from '@/lib/contact'
 import { formatDate, price } from '@/lib/format'
 import { inLanguage, t } from '@/lib/i18n'
@@ -60,6 +60,7 @@ onMounted(async () => {
     databaseSize.value = sizes.value[0] ?? ''
     if (!sizes.value.length) databaseOn.value = 'SERVER'
     startWith()
+    await comeBack()
   } catch {
     failed.value = true
   }
@@ -163,6 +164,38 @@ const payText = computed(() => {
   return t('Once we agree on a price, you can pay with InstaPay or Vodafone Cash.')
 })
 
+// ------------------------------------------------------------ signing in on the way
+/** A request needs an account. What was chosen and written waits in this tab while they sign in. */
+const DRAFT = 'service-request-draft'
+function keepDraft() {
+  try {
+    sessionStorage.setItem(DRAFT, JSON.stringify({ area: area.value, pick: pick.value, online: online.value, runner: runner.value, plan: plan.value, extras: extras.value, databaseOn: databaseOn.value, databaseSize: databaseSize.value, form }))
+  } catch {
+    /* storage blocked: they choose again */
+  }
+}
+async function comeBack() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')
+    sessionStorage.removeItem(DRAFT)
+    if (!draft || !SERVICE_AREAS.some((item) => item.id === draft.area)) return
+    area.value = draft.area
+    picks[area.value] = draft.pick
+    online.value = draft.online
+    runner.value = draft.runner
+    await nextTick() // Another service brings its own suggestions first; theirs go over them.
+    if (loaded.value?.plans.some((server) => server.code === draft.plan)) plan.value = draft.plan
+    extras.value = draft.extras
+    databaseOn.value = draft.databaseOn
+    databaseSize.value = draft.databaseSize
+    for (const name of Object.keys(form) as (keyof typeof form)[]) form[name] = draft.form[name] || form[name]
+    await nextTick()
+    document.getElementById('request')?.scrollIntoView({ block: 'start' })
+  } catch {
+    /* nothing usable was kept */
+  }
+}
+
 async function submit() {
   if (busy.value || incomplete.value) return
   busy.value = true
@@ -179,7 +212,9 @@ async function submit() {
     await nextTick()
     window.scrollTo({ top: 0, behavior: 'instant' })
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : t('Your request could not be sent. Please try again.')
+    // The sign-in ran out while they were writing: ask for it again, and keep every word.
+    if (reason instanceof ApiError && reason.status === 401) signOut()
+    else error.value = reason instanceof Error ? reason.message : t('Your request could not be sent. Please try again.')
   } finally {
     busy.value = false
   }
@@ -205,7 +240,7 @@ async function copyLink() {
         <p class="s-lead">{{ t('I\'ll read it and contact you by phone, WhatsApp or email.') }}</p>
         <ServiceReceipt v-if="sent.amountDue" :lines="sent.lines" class="slip" />
         <p class="s-muted">{{ payText }}</p>
-        <p class="keep">{{ isSignedIn ? t('This is your project page. Follow the progress and write to me there. It\'s under My projects too:') : t('This is your project page. Follow the progress and write to me there. Keep the link:') }}</p>
+        <p class="keep">{{ t('This is your project page. Follow the progress and write to me there. It\'s under My projects too:') }}</p>
         <div class="link"><code dir="ltr">{{ projectLink }}</code><button class="s-btn s-btn-sm" @click="copyLink">{{ copied ? t('Copied') : t('Copy') }}</button></div>
         <div class="row">
           <RouterLink :to="projectPath" class="s-btn s-btn-primary">{{ t('Open the project page') }}</RouterLink>
@@ -377,7 +412,16 @@ async function copyLink() {
       <section id="request" ref="request" class="s-narrow block">
         <h2 class="s-h2">{{ building ? t('Tell me about your website') : t('Tell me about it') }}</h2>
         <p v-if="intro" class="s-lead">{{ intro }}</p>
-        <form class="s-card s-card-pad request" @submit.prevent="submit">
+        <div v-if="!isSignedIn" class="s-card s-card-pad request account">
+          <PixelMascot />
+          <h3 class="s-h3">{{ t('Sign in to send your request') }}</h3>
+          <p class="s-muted">{{ t('Your project stays in your account, so you can always find it and follow it. I keep what you chose until you\'re back.') }}</p>
+          <div class="row">
+            <RouterLink :to="{ path: '/auth', query: { mode: 'register', redirect: '/services' } }" class="s-btn s-btn-primary" @click="keepDraft">{{ t('Create an account') }}</RouterLink>
+            <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: '/services' } }" class="s-btn" @click="keepDraft">{{ t('Sign in') }}</RouterLink>
+          </div>
+        </div>
+        <form v-else class="s-card s-card-pad request" @submit.prevent="submit">
           <label class="s-field">
             <span class="s-label">{{ t('Full name') }}</span>
             <input v-model="form.fullName" class="s-input" dir="auto" required maxlength="120" autocomplete="name" />
@@ -458,6 +502,9 @@ async function copyLink() {
 aside { position: sticky; top: 6rem; display: grid; gap: 1rem; }
 
 .request { margin: 1.75rem 4px 0; }
+.account { display: grid; justify-items: center; gap: 1rem; text-align: center; }
+.account p { margin: 0; max-width: 28rem; line-height: 1.65; }
+.account .row { margin-top: .5rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-block: 1.1rem; }
 .pair .s-field { margin: 0; }
 .send { margin-top: 1.5rem; font-size: 1.6rem; }

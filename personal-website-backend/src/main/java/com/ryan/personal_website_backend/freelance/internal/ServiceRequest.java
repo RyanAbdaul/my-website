@@ -109,7 +109,7 @@ class ServiceRequest {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private ServiceKind service;
-    /** The account it was sent from; null for visitors who weren't signed in. */
+    /** The account it was sent from; null for requests from before one was needed, and for deleted accounts. */
     @Column(name = "student_id")
     private UUID studentId;
     /** The ready-made service it started from; null for none. */

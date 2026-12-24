@@ -43,7 +43,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-/** What a client fills in. {@code studentId} is null unless they are signed in. {@code plan} and {@code extras} only count for hosting. */
+/** What a client fills in. {@code studentId} is the account it comes from. {@code plan} and {@code extras} only count for hosting. */
 record RequestForm(UUID studentId, UUID packageId, ServiceKind service, String plan, Set<String> extras, String fullName, String phone, String email,
                    String description, String sampleUrl, List<MultipartFile> files) {
 }

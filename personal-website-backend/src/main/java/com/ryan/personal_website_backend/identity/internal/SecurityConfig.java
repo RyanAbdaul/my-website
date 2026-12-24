@@ -78,7 +78,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/students", "/auth/login", "/site/events",
-                                "/auth/password-reset", "/auth/password-reset/confirm", "/services/requests",
+                                "/auth/password-reset", "/auth/password-reset/confirm",
                                 // Whoever has the link of a request; its random id is the key.
                                 "/payments/services/*", "/services/requests/*/messages", "/services/requests/*/agree",
                                 "/services/requests/*/changes", "/services/requests/*/changes/preview", "/services/requests/*/changes/*/answer").permitAll()

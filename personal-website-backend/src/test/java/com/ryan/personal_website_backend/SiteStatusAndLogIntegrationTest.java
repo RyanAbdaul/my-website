@@ -42,7 +42,7 @@ class SiteStatusAndLogIntegrationTest extends AdminTestSupport {
         mvc.perform(get("/courses")).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.closed").value(true)).andExpect(header().exists("Retry-After"));
         as(student, get("/enrollments/me")).andExpect(status().isServiceUnavailable());
         mvc.perform(post("/auth/students").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isServiceUnavailable());
-        mvc.perform(post("/services/requests")).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/services/requests/" + java.util.UUID.randomUUID() + "/agree")).andExpect(status().isServiceUnavailable());
         as(student, get("/admin/courses")).andExpect(status().isForbidden());
 
         // The admin still gets in, sees everything, and the server counts as alive.

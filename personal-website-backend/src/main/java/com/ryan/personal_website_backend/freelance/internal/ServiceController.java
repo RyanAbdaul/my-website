@@ -46,7 +46,7 @@ class ServiceController {
         return new CatalogueView(prices.offers(), catalogue.active());
     }
 
-    /** Open to everyone: clients don't need an account. */
+    /** Needs an account, so that nobody loses the way back to their project. */
     @PostMapping(path = "/services/requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @RateLimit(RateLimitTier.STRICT)
