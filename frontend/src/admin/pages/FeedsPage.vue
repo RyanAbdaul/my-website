@@ -6,6 +6,7 @@ import type { FeedShort, FeedTag } from '@/lib/types'
 import { formatDate, timeAgo } from '../format'
 import type { AdminCourse, Page } from '../types'
 import PinButton from '../components/PinButton.vue'
+import TagInput from '../components/TagInput.vue'
 import { confirm, deletedToast, run } from '../ui'
 
 type AdminComment = { id: string; shortId: string; authorName: string; authorEmail: string | null; body: string; createdAt: string }
@@ -16,12 +17,11 @@ const shorts = ref<Page<AdminShort>>()
 const page = ref(0)
 const query = ref('')
 const courses = ref<AdminCourse[]>([])
-const knownTags = ref<FeedTag[]>([])
+const knownTags = ref<{ name: string; count: number }[]>([])
 
 const route = useRoute()
 const editing = ref<AdminShort | 'new' | null>(null)
 const form = ref<Form>(emptyForm())
-const tagInput = ref('')
 const busy = ref(false)
 
 const commentsFor = ref<FeedShort | null>(null)
@@ -38,10 +38,6 @@ function youtubeId(link: string) {
 }
 const previewId = computed(() => youtubeId(form.value.url))
 const urlInvalid = computed(() => form.value.url.trim().length > 0 && !previewId.value)
-const suggestions = computed(() => {
-  const term = tagInput.value.trim().replace(/^#/, '').toLowerCase()
-  return term ? knownTags.value.filter((t) => t.tag.includes(term) && !form.value.tags.includes(t.tag)).slice(0, 6) : []
-})
 
 async function load() {
   const params = new URLSearchParams({ page: String(page.value) })
@@ -49,7 +45,7 @@ async function load() {
   shorts.value = await run(() => api<Page<AdminShort>>(`/admin/feeds?${params}`))
 }
 async function loadTags() {
-  knownTags.value = await api<FeedTag[]>('/feeds/tags').catch(() => [])
+  knownTags.value = (await api<FeedTag[]>('/feeds/tags').catch(() => [])).map(({ tag, count }) => ({ name: tag, count }))
 }
 onMounted(async () => {
   await load()
@@ -78,7 +74,6 @@ function toLocalInput(iso: string) {
 function openNew() {
   editing.value = 'new'
   form.value = emptyForm()
-  tagInput.value = ''
 }
 function openEdit(short: AdminShort) {
   editing.value = short
@@ -90,22 +85,8 @@ function openEdit(short: AdminShort) {
     publishedAt: toLocalInput(short.publishedAt),
     draft: short.draft,
   }
-  tagInput.value = ''
 }
-function addTag(name = tagInput.value) {
-  const clean = name.replace(/,/g, '').replace(/^#+/, '').trim().toLowerCase().replace(/\s+/g, '-')
-  if (clean && !form.value.tags.includes(clean)) form.value.tags.push(clean)
-  tagInput.value = ''
-}
-function onTagKey(event: KeyboardEvent) {
-  if (event.key === 'Enter' || event.key === ',') {
-    event.preventDefault()
-    addTag()
-  } else if (event.key === 'Backspace' && !tagInput.value) form.value.tags.pop()
-}
-
 async function save() {
-  addTag()
   const existing = editing.value !== 'new' ? editing.value : null
   const body = {
     url: form.value.url.trim(),
@@ -186,13 +167,7 @@ const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
         </div>
         <div class="a-field">
           <span class="a-label">Tags</span>
-          <div class="tags a-input" @click="($refs.tagField as HTMLInputElement)?.focus()">
-            <span v-for="(tag, i) in form.tags" :key="tag" class="a-badge a-badge-accent">#{{ tag }}<button type="button" class="x" :aria-label="`Remove ${tag}`" @click.stop="form.tags.splice(i, 1)">×</button></span>
-            <input ref="tagField" v-model="tagInput" placeholder="Add tags… (Enter)" @keydown="onTagKey" @blur="addTag()" />
-          </div>
-          <div v-if="suggestions.length" class="a-row" style="margin-top: 6px">
-            <button v-for="tag in suggestions" :key="tag.tag" type="button" class="a-btn a-btn-sm" @mousedown.prevent="addTag(tag.tag)">#{{ tag.tag }} <span class="a-muted">{{ tag.count }}</span></button>
-          </div>
+          <TagInput v-model="form.tags" :known="knownTags" hashtags />
         </div>
         <div class="a-grid-2">
           <div class="a-field">
@@ -279,9 +254,6 @@ const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 .preview { aspect-ratio: 9 / 16; overflow: hidden; background: var(--a-raised); border: 1px solid var(--a-border); display: grid; place-items: center; text-align: center; padding: 0; }
 .preview span { padding: 12px; }
 .preview img { width: 100%; height: 100%; object-fit: cover; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: text; }
-.tags input { flex: 1; min-width: 120px; border: 0; background: transparent; color: inherit; outline: none; }
-.x { border: 0; background: none; color: inherit; cursor: var(--cursor-pointer); padding: 0 0 0 4px; }
 .thumb { width: 40px; height: 54px; object-fit: cover; display: block; }
 .comment { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 520px; }
 </style>

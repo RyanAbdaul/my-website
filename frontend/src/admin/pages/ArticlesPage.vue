@@ -6,6 +6,7 @@ import { marked } from 'marked'
 import { api } from '@/lib/api'
 import { formatDate } from '../format'
 import PinButton from '../components/PinButton.vue'
+import TagInput from '../components/TagInput.vue'
 import type { AdminCourse, Article, LinkedInPublication, Tag } from '../types'
 import { confirm, deletedToast, run } from '../ui'
 
@@ -18,7 +19,6 @@ const form = ref({ title: '', content: '', tags: [] as string[], videoUrl: '', c
 /** The article as it was last saved; undefined for a new one. */
 const saved = ref<Article>()
 const courses = ref<AdminCourse[]>([])
-const tagInput = ref('')
 const preview = ref(false)
 const busy = ref(false)
 const linkedIn = ref<LinkedInPublication>()
@@ -27,10 +27,6 @@ const articleId = computed(() => route.params.articleId as string | undefined)
 const editing = computed(() => route.name === 'admin-article-new' || !!articleId.value)
 const visible = computed(() => (articles.value ?? []).filter((a) => a.title.toLowerCase().includes(query.value.toLowerCase())))
 const rendered = computed(() => DOMPurify.sanitize(marked.parse(form.value.content || '', { async: false }) as string))
-const suggestions = computed(() => {
-  const term = tagInput.value.trim().toLowerCase()
-  return term ? tags.value.filter((t) => t.name.toLowerCase().includes(term) && !form.value.tags.includes(t.name)).slice(0, 6) : []
-})
 
 async function load() {
   articles.value = (await run(() => api<Article[]>('/admin/articles'))) ?? []
@@ -52,18 +48,6 @@ onMounted(async () => {
   if (editing.value) await openEditor()
 })
 watch(() => route.fullPath, () => editing.value && openEditor())
-
-function addTag(name = tagInput.value) {
-  const clean = name.replace(/,/g, '').trim()
-  if (clean && !form.value.tags.some((t) => t.toLowerCase() === clean.toLowerCase())) form.value.tags.push(clean)
-  tagInput.value = ''
-}
-function onTagKey(event: KeyboardEvent) {
-  if (event.key === 'Enter' || event.key === ',') {
-    event.preventDefault()
-    addTag()
-  } else if (event.key === 'Backspace' && !tagInput.value) form.value.tags.pop()
-}
 
 const publicPath = (article: Article) => `${article.youtubeId ? '/videos' : '/articles'}/${article.id}`
 
@@ -137,13 +121,7 @@ async function shareOnLinkedIn() {
       <div class="editor">
         <div class="a-card a-card-pad">
           <input v-model="form.title" class="a-input title" placeholder="Title" />
-          <div class="tags a-input" @click="($refs.tagField as HTMLInputElement)?.focus()">
-            <span v-for="(tag, i) in form.tags" :key="tag" class="a-badge a-badge-accent">{{ tag }}<button class="x" :aria-label="`Remove ${tag}`" @click.stop="form.tags.splice(i, 1)">×</button></span>
-            <input ref="tagField" v-model="tagInput" placeholder="Add tags…" @keydown="onTagKey" @blur="addTag()" />
-          </div>
-          <div v-if="suggestions.length" class="a-row" style="margin-top: 6px">
-            <button v-for="tag in suggestions" :key="tag.id" class="a-btn a-btn-sm" @mousedown.prevent="addTag(tag.name)">{{ tag.name }}</button>
-          </div>
+          <TagInput v-model="form.tags" :known="tags" />
           <div class="a-grid-2 a-field">
             <div>
               <label class="a-label" for="article-video">YouTube video (makes it a video reflection)</label>
@@ -183,9 +161,6 @@ async function shareOnLinkedIn() {
 .editor { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 260px; align-items: start; }
 @media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
 .title { font-size: 1.3rem; font-weight: 650; margin-bottom: 10px; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: text; }
-.tags input { flex: 1; min-width: 120px; border: 0; background: transparent; color: inherit; outline: none; }
-.x { border: 0; background: none; color: inherit; cursor: var(--cursor-pointer); padding: 0 0 0 4px; }
 .content { min-height: 55svh; font-size: 14px; }
 .prose { line-height: 1.7; min-height: 55svh; }
 .prose :deep(pre) { background: #000; padding: 12px; overflow: auto; }
