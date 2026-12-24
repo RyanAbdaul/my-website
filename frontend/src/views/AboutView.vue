@@ -3,24 +3,27 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '@/lib/api'
 import { EMAIL, WHATSAPP } from '@/lib/contact'
 import { locale, t } from '@/lib/i18n'
-import type { Certificate, OwnerProfile, Project, WorkExperience } from '@/lib/types'
+import { loadSocialLinks } from '@/lib/social'
+import { PHOTO_PLACE, type Certificate, type OwnerProfile, type Project, type WorkExperience } from '@/lib/types'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
-import PixelPortrait from '@/components/pixel/PixelPortrait.vue'
+import TimelineFight from '@/components/pixel/TimelineFight.vue'
+import AboutArt from '@/components/site/AboutArt.vue'
+import SocialLinks from '@/components/site/SocialLinks.vue'
 import ProjectCard from '@/components/site/ProjectCard.vue'
 import ryan from '@/assets/about/ryan.webp'
 
-/** How many results of each job are shown before the "more" toggle. */
-const SHOWN_HIGHLIGHTS = 2
-
 const profile = ref<OwnerProfile | null>(null)
 const profileReady = ref(false)
+/** Sites that already have an icon in the row of social links, so they aren't listed twice. */
+const socialUrls = ref('')
 const photoFailed = ref(false)
 const experiences = ref<WorkExperience[]>([])
 const projects = ref<Project[]>([])
 const certificates = ref<Certificate[]>([])
 
 onMounted(() => {
+  void loadSocialLinks().then((links) => (socialUrls.value = links.map((link) => link.url).join(' ')))
   // The photo waits for this answer, so the built-in one doesn't flash before an uploaded one.
   api<OwnerProfile>('/profile').then((p) => (profile.value = p)).catch(() => undefined).finally(() => (profileReady.value = true))
   api<WorkExperience[]>('/work-experiences').then((list) => (experiences.value = list)).catch(() => undefined)
@@ -52,15 +55,14 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
           <a v-if="projects.length" href="#projects" class="s-btn">{{ t('See projects') }}</a>
           <a v-else-if="experiences.length" href="#experience" class="s-btn">{{ t('See experience') }}</a>
         </div>
+        <SocialLinks class="social-icons" />
         <ul class="social">
-          <li v-if="profile?.linkedinUrl"><a :href="profile.linkedinUrl" target="_blank" rel="noopener">LinkedIn <PixelIcon name="external" :scale="1.5" /></a></li>
-          <li v-if="profile?.githubUrl"><a :href="profile.githubUrl" target="_blank" rel="noopener">GitHub <PixelIcon name="external" :scale="1.5" /></a></li>
+          <li v-if="profile?.linkedinUrl && !socialUrls.includes('linkedin.com/')"><a :href="profile.linkedinUrl" target="_blank" rel="noopener">LinkedIn <PixelIcon name="external" :scale="1.5" /></a></li>
+          <li v-if="profile?.githubUrl && !socialUrls.includes('github.com/')"><a :href="profile.githubUrl" target="_blank" rel="noopener">GitHub <PixelIcon name="external" :scale="1.5" /></a></li>
           <li><a :href="`mailto:${EMAIL}`">{{ t('Email') }} <PixelIcon name="mail" :scale="1.5" /></a></li>
         </ul>
       </div>
-      <div class="art">
-        <PixelPortrait v-if="profileReady" class="me" :src="photo" :alt="name" @error="photoFailed = true" />
-      </div>
+      <AboutArt :src="profileReady ? photo : null" :alt="name" :place="photo === ryan ? PHOTO_PLACE : profile!.photoPlace" @error="photoFailed = true" />
     </div>
     <div class="s-ground ground" aria-hidden="true" />
   </section>
@@ -78,23 +80,21 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
   <section v-if="experiences.length" id="experience" class="s-section">
     <div class="s-container">
       <h2 class="s-h2">{{ t('Where I\'ve worked') }}</h2>
-      <ol class="timeline">
-        <li v-for="item in experiences" :key="item.id">
-          <span class="dot" aria-hidden="true" />
-          <p class="s-small s-muted when">{{ period(item) }}</p>
-          <h3 class="s-h3"><bdi>{{ item.role }}</bdi> <span class="company">{{ t('at {company}', { company: item.company }) }}</span></h3>
-          <p class="s-muted summary" dir="auto">{{ item.summary }}</p>
-          <ul v-if="item.highlights?.length" class="highlights">
-            <li v-for="point in item.highlights.slice(0, SHOWN_HIGHLIGHTS)" :key="point"><bdi>{{ point }}</bdi></li>
-          </ul>
-          <details v-if="item.highlights?.length > SHOWN_HIGHLIGHTS" class="rest">
-            <summary><PixelIcon name="down" :scale="1.5" class="arrow" /> {{ t('{count} more', { count: item.highlights.length - SHOWN_HIGHLIGHTS }) }}</summary>
-            <ul class="highlights">
-              <li v-for="point in item.highlights.slice(SHOWN_HIGHLIGHTS)" :key="point"><bdi>{{ point }}</bdi></li>
+      <div class="timeline-box">
+        <!-- Switched on and off in the admin, under Profile. Off, the timeline is a plain one. -->
+        <TimelineFight v-if="profileReady && profile?.animatedTimeline !== false" :key="locale" />
+        <ol class="timeline">
+          <li v-for="item in experiences" :key="item.id">
+            <span class="dot" aria-hidden="true" />
+            <p class="s-small s-muted when">{{ period(item) }}</p>
+            <h3 class="s-h3"><bdi>{{ item.role }}</bdi> <span class="company">{{ t('at {company}', { company: item.company }) }}</span></h3>
+            <p class="s-muted summary" dir="auto">{{ item.summary }}</p>
+            <ul v-if="item.highlights?.length" class="highlights">
+              <li v-for="point in item.highlights" :key="point"><bdi>{{ point }}</bdi></li>
             </ul>
-          </details>
-        </li>
-      </ol>
+          </li>
+        </ol>
+      </div>
     </div>
   </section>
 
@@ -132,35 +132,26 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 <style scoped>
 .hero { position: relative; overflow: hidden; background: var(--color-canvas) url('@/assets/pixel/sky.png') center bottom 48px / 1920px 570px repeat-x; image-rendering: pixelated; }
 .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem 3rem; align-items: center; }
-.copy { padding-block: 3.5rem; }
+.copy { position: relative; z-index: 1; padding-block: 3.5rem; }
 .role { margin: 1.25rem 0 0; font-family: var(--font-pixel); font-size: clamp(1.9rem, 3.6vw, 2.6rem); font-weight: 500; line-height: 1; color: var(--color-gold); }
 .other-roles { margin: .6rem 0 0; font-size: 1.1rem; line-height: 1.5; color: #e4d8ff; }
 .bio { white-space: pre-line; color: #e4d8ff; }
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0; margin-inline-start: -4px; }
+.social-icons { margin-top: 1.75rem; }
 .social { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin: 1.5rem 0 0; padding: 0; }
 .social a { display: inline-flex; align-items: center; gap: .5rem; padding-block: .35rem; font-family: var(--font-pixel); font-size: 1.4rem; font-weight: 450; line-height: 1; color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .social a:hover { color: var(--color-gold); }
 
-/* A stepped moon behind the photo lifts the dark hair and jacket off the night sky. */
-.art { position: relative; align-self: end; display: grid; justify-items: center; padding-top: 2.5rem; min-height: 24rem; align-items: end; }
-.art::before {
-  content: ''; position: absolute; left: 50%; bottom: -10%; width: min(100%, 34rem); aspect-ratio: 1; transform: translateX(-50%);
-  background: var(--color-primary);
-  clip-path: polygon(30% 0, 70% 0, 70% 4%, 80% 4%, 80% 10%, 90% 10%, 90% 20%, 96% 20%, 96% 30%, 100% 30%, 100% 100%, 0 100%, 0 30%, 4% 30%, 4% 20%, 10% 20%, 10% 10%, 20% 10%, 20% 4%, 30% 4%);
-}
-.me { position: relative; width: min(100%, 31rem); image-rendering: auto; }
 .ground { position: relative; height: 48px; }
 @media (max-width: 860px) {
   .hero-grid { grid-template-columns: 1fr; gap: 0; }
   .copy { padding-block: 2.5rem 0; }
-  .art { padding-top: 2rem; min-height: 0; }
-  .me { width: min(88%, 24rem); aspect-ratio: 1; }
-  .art::before { width: min(96%, 26rem); }
 }
 
 .first { margin-top: 2rem; }
 .more-projects { margin-top: 2rem; }
 
+.timeline-box { position: relative; }
 .timeline { list-style: none; margin: 2.75rem 0 0; padding: 0; padding-inline-start: 2.5rem; display: grid; gap: 3rem; background: repeating-linear-gradient(var(--color-secondary) 0 6px, transparent 6px 16px) 7px 0 / 6px 100% no-repeat; }
 .timeline:dir(rtl) { background-position: calc(100% - 7px) 0; }
 .timeline > li { position: relative; }
@@ -171,11 +162,6 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 .highlights { margin: .8rem 0 0; padding-inline-start: 1.2rem; list-style: square; color: var(--color-ink); line-height: 1.7; max-width: 46rem; }
 .highlights li + li { margin-top: .3rem; }
 .highlights li::marker { color: var(--color-gold); }
-.rest summary { display: inline-flex; align-items: center; gap: .5rem; margin-top: .8rem; padding-block: .3rem; list-style: none; font-family: var(--font-pixel); font-size: 1.3rem; font-weight: 450; line-height: 1; color: var(--color-accent); }
-.rest summary::-webkit-details-marker { display: none; }
-.rest summary:hover { color: var(--color-gold); }
-.rest[open] .arrow { transform: rotate(180deg); }
-.rest .highlights { margin-top: .4rem; }
 
 .certificates { display: grid; gap: 1.5rem; margin-top: 2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
 .cert img { width: 100%; aspect-ratio: 1.55; object-fit: cover; display: block; border-bottom: 4px solid var(--color-line); }

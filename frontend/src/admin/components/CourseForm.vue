@@ -13,6 +13,7 @@ const form = ref({
   price: String(props.initial?.price ?? 0),
   thumbnailLink: props.initial?.thumbnailLink ?? '',
   status: (props.initial?.status ?? 'DRAFT') as CourseStatus,
+  freeLessons: String(props.initial?.freeLessons ?? 3),
 })
 const statuses: { id: CourseStatus; hint: string }[] = [
   { id: 'DRAFT', hint: 'Hidden while you build it' },
@@ -28,6 +29,7 @@ function submit() {
     price: Number(form.value.price) || 0,
     thumbnailLink: form.value.thumbnailLink.trim() || null,
     status: form.value.status,
+    freeLessons: Number(form.value.freeLessons) || 0,
   })
 }
 </script>
@@ -48,6 +50,11 @@ function submit() {
           <option v-for="status in statuses" :key="status.id" :value="status.id">{{ courseStatusLabel[status.id] }} — {{ status.hint }}</option>
         </select>
       </div>
+    </div>
+    <div class="a-field">
+      <label class="a-label" for="courseform-f5">Free videos at the start</label>
+      <input id="courseform-f5" v-model="form.freeLessons" class="a-input" style="max-width: 120px" type="number" min="0" max="1000" step="1" required />
+      <p class="a-hint">Anyone can watch the first videos before paying. 0 turns this off. A paid course always keeps at least one video locked. You can also open single videos or whole units in Content.</p>
     </div>
     <div class="a-field">
       <CoverPicker v-model="form.thumbnailLink" :title="form.title" />

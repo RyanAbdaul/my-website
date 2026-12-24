@@ -49,6 +49,7 @@ function applySound() {
   muted.value = userMuted.value || !canPlaySound.value
   if (muted.value) command('mute')
   else {
+    soundAskedAt = performance.now()
     command('unMute')
     command('setVolume', [100])
     command('playVideo')
@@ -56,6 +57,7 @@ function applySound() {
 }
 function toggleSound() {
   canPlaySound.value = true // clicking the button is itself an interaction
+  soundRefused.value = false
   userMuted.value = !muted.value
   localStorage.setItem(MUTE_KEY, String(userMuted.value))
   applySound()
@@ -67,13 +69,115 @@ function onPlayerLoad() {
 function onPlayerMessage(event: MessageEvent) {
   if (event.origin !== YT_ORIGIN || event.source !== player.value?.contentWindow) return
   try {
-    const data = JSON.parse(String(event.data)) as { event?: string }
+    const data = JSON.parse(String(event.data)) as { event?: string; info?: PlayerInfo | null }
     if (data.event === 'onReady') applySound()
+    else if ((data.event === 'infoDelivery' || data.event === 'initialDelivery') && data.info) onPlayerInfo(data.info)
   } catch {
     /* not a player message */
   }
 }
 const current = computed(() => shorts.value?.[active.value] ?? null)
+
+// ------------------------------------------------------------ phones: the video alone, controls on demand
+
+/*
+ * On a phone everything lies on top of the video, so it fades once the video plays. A tap pauses and brings it
+ * back; another tap plays on. The tap layer only covers the player while the player obeys us: phones may refuse
+ * to start a video (or its sound) without a tap on the player itself, and then the tap has to reach it.
+ */
+const QUIET_AFTER = 2500
+type PlayerInfo = { playerState?: number; currentTime?: number; duration?: number }
+const PLAYING = 1
+const PAUSED = 2
+
+const phoneScreen = window.matchMedia('(max-width: 760px)')
+const phone = ref(phoneScreen.matches)
+const onPhoneScreen = () => (phone.value = phoneScreen.matches)
+
+const awake = ref(true)
+const quiet = computed(() => phone.value && !awake.value)
+/** The header and the tags come with a tap; swiping to the next short only brings its title and buttons. */
+const bars = ref(true)
+const barsHidden = computed(() => phone.value && !(awake.value && bars.value))
+/** The visible short has really played, so commands work on it. */
+const started = ref(false)
+const paused = ref(false)
+const soundRefused = ref(false)
+const time = ref(0)
+const length = ref(0)
+const tapLayer = computed(() => phone.value && started.value && !soundRefused.value)
+
+let playerState: number | undefined
+let soundAskedAt = -Infinity
+let pauseAsked = false
+let holdTimeUntil = 0
+let quietTimer: ReturnType<typeof setTimeout> | undefined
+let playTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Shows the controls, and hides them again after a moment if the video is playing. */
+function wake() {
+  awake.value = true
+  clearTimeout(quietTimer)
+  if (!started.value || paused.value) return
+  quietTimer = setTimeout(() => {
+    // Not while the menu is open or someone moves through the buttons with a keyboard.
+    const inUse = document.querySelector('.site-header .nav.open, .site-header .menu, .site-header :focus-visible, .feeds :focus-visible')
+    if (inUse) wake()
+    else awake.value = false
+  }, QUIET_AFTER)
+}
+function onPlayerInfo(info: PlayerInfo) {
+  if (info.duration) length.value = info.duration
+  if (info.currentTime !== undefined && performance.now() > holdTimeUntil) time.value = info.currentTime
+  if (info.playerState === undefined || info.playerState === playerState) return
+  playerState = info.playerState
+  if (playerState === PLAYING) {
+    clearTimeout(playTimer)
+    pauseAsked = false
+    started.value = true
+    paused.value = false
+    wake()
+  } else if (playerState === PAUSED) {
+    if (phone.value && !pauseAsked && performance.now() - soundAskedAt < 1500) {
+      // Turning the sound on stopped the video: this phone only allows it from the player itself.
+      soundRefused.value = true
+      canPlaySound.value = false
+      applySound()
+      command('playVideo')
+      return
+    }
+    paused.value = true
+    wake()
+  }
+}
+let firstTap = false
+function onTapStart() {
+  firstTap = !canPlaySound.value && !userMuted.value
+}
+function onTap() {
+  bars.value = true
+  if (commentsOpen.value) commentsOpen.value = false
+  else if (firstTap) wake() // that tap turned the sound on
+  else if (paused.value) {
+    command('playVideo')
+    clearTimeout(playTimer)
+    playTimer = setTimeout(() => (started.value = false), 1500) // no answer: let the next tap reach the player
+  } else {
+    pauseAsked = true
+    command('pauseVideo')
+  }
+}
+function seek(event: Event) {
+  time.value = Number((event.target as HTMLInputElement).value)
+  holdTimeUntil = performance.now() + 600
+  command('seekTo', [time.value, true])
+  wake()
+}
+/** Touching any control keeps them all on screen a little longer. */
+function onTouch(event: Event) {
+  if (!(event.target as Element | null)?.closest?.('.tap-layer')) wake()
+}
+watch(barsHidden, (hidden) => document.body.classList.toggle('feeds-bars-hidden', hidden))
 
 // ------------------------------------------------------------ loading
 
@@ -152,6 +256,7 @@ function onScroll() {
 }
 
 watch(active, (index) => {
+  bars.value = false
   updatePlayer()
   syncUrl()
   if (shorts.value && index >= shorts.value.length - 3) void loadMore()
@@ -179,7 +284,7 @@ function syncUrl() {
   if (window.location.pathname + window.location.search !== path) {
     window.history.replaceState({ ...window.history.state, current: path }, '', path)
   }
-  document.title = `${current.value ? `${current.value.title} · ` : ''}${t('Feeds')} · BashMobarmeg Academy`
+  document.title = `${current.value ? `${current.value.title} · ` : ''}${t('Feeds')} · Ryan Abdaul`
 }
 
 // ------------------------------------------------------------ tags
@@ -209,7 +314,7 @@ function onKey(event: KeyboardEvent) {
   }
 }
 function markInteracted() {
-  if (canPlaySound.value) return
+  if (canPlaySound.value || soundRefused.value) return
   canPlaySound.value = true
   applySound()
 }
@@ -313,9 +418,20 @@ function updatePlayer() {
   const id = current.value?.youtubeId
   if (!id) return
   const params = new URLSearchParams({
-    autoplay: '1', mute: muted.value ? '1' : '0', playsinline: '1', loop: '1', playlist: id, rel: '0', modestbranding: '1',
+    autoplay: '1', mute: muted.value ? '1' : '0', playsinline: '1', rel: '0', modestbranding: '1',
+    // The one-video playlist also keeps YouTube from drawing its own Shorts buttons over ours.
+    loop: '1', playlist: id,
     enablejsapi: '1', origin: window.location.origin,
   })
+  if (phone.value) params.set('controls', '0') // ours fade, YouTube's would stay
+  clearTimeout(playTimer)
+  playerState = undefined
+  pauseAsked = false
+  started.value = false
+  paused.value = false
+  time.value = 0
+  length.value = 0
+  wake()
   playerSrc.value = `https://www.youtube-nocookie.com/embed/${id}?${params}`
 }
 const signInLink = computed(() => ({ path: '/auth', query: { mode: 'login', redirect: current.value ? `/feeds/${current.value.id}` : '/feeds' } }))
@@ -330,21 +446,29 @@ onMounted(() => {
   window.addEventListener('keydown', markInteracted)
   window.addEventListener('touchend', markInteracted)
   window.addEventListener('message', onPlayerMessage)
+  window.addEventListener('pointerdown', onTouch)
+  window.addEventListener('focusin', onTouch)
+  phoneScreen.addEventListener('change', onPhoneScreen)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
-  document.body.classList.remove('feeds-page')
+  clearTimeout(quietTimer)
+  clearTimeout(playTimer)
+  document.body.classList.remove('feeds-page', 'feeds-bars-hidden')
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('pointerdown', markInteracted)
   window.removeEventListener('keydown', markInteracted)
   window.removeEventListener('touchend', markInteracted)
   window.removeEventListener('message', onPlayerMessage)
+  window.removeEventListener('pointerdown', onTouch)
+  window.removeEventListener('focusin', onTouch)
+  phoneScreen.removeEventListener('change', onPhoneScreen)
 })
 </script>
 
 <template>
-  <div class="feeds">
-    <div v-if="tags.length" class="tagbar" role="group" :aria-label="t('Filter shorts by tag')">
+  <div class="feeds" :class="{ quiet, 'bars-hidden': barsHidden }">
+    <div v-if="tags.length" class="tagbar" @scroll.passive="wake" role="group" :aria-label="t('Filter shorts by tag')">
       <button class="s-chip s-chip-plain" :aria-pressed="!selected.length" @click="clearTags">{{ t('All') }}</button>
       <button v-for="tag in tags" :key="tag.tag" class="s-chip s-chip-plain" dir="ltr" :aria-pressed="selected.includes(tag.tag)" @click="toggle(tag.tag)">
         #{{ tag.tag }}
@@ -389,7 +513,10 @@ onBeforeUnmount(() => {
             allowfullscreen
           />
           <img v-else :src="thumb(short.youtubeId)" :alt="''" :loading="Math.abs(index - active) <= 1 ? 'eager' : 'lazy'" decoding="async" />
-          <button v-if="index === active && !canPlaySound && !userMuted" class="tap-sound" @click="markInteracted"><PixelIcon name="mute" />{{ t('Tap for sound') }}</button>
+          <button v-if="index === active && tapLayer" class="tap-layer" :aria-label="paused ? t('Play') : t('Pause')" @pointerdown="onTapStart" @click="onTap">
+            <span v-if="paused" class="play"><PixelIcon name="play" :scale="4" /></span>
+          </button>
+          <button v-if="index === active && !canPlaySound && !userMuted && !soundRefused" class="tap-sound" @click="markInteracted"><PixelIcon name="mute" />{{ t('Tap for sound') }}</button>
         </div>
 
         <div class="actions">
@@ -399,7 +526,7 @@ onBeforeUnmount(() => {
           </button>
           <button class="action" :aria-label="muted ? t('Turn sound on') : t('Mute')" :aria-pressed="!muted" @click="toggleSound">
             <PixelIcon :name="muted ? 'mute' : 'sound'" />
-            <span>{{ muted ? t('Sound off') : t('Sound on') }}</span>
+            <span class="sound-label">{{ muted ? t('Sound off') : t('Sound on') }}</span>
           </button>
           <button class="action" :aria-label="t('Share')" @click="share(short)">
             <PixelIcon name="share" />
@@ -407,6 +534,10 @@ onBeforeUnmount(() => {
           </button>
           <span class="s-small s-muted date">{{ formatDate(short.publishedAt) }}</span>
         </div>
+        <input
+          v-if="phone && index === active && length" class="seek" dir="ltr" type="range" min="0" :max="length" step="0.1" :value="time"
+          :style="{ '--done': `${(time / length) * 100}%` }" :aria-label="t('Position in the video')" @input="seek"
+        />
       </section>
       </template>
       <div v-if="loadingMore" class="more s-small s-muted">{{ t('Loading more…') }}</div>
@@ -507,21 +638,41 @@ onBeforeUnmount(() => {
 .drawer:dir(rtl):is(.drawer-enter-from, .drawer-leave-to) { transform: translateX(-2rem); }
 
 @media (max-width: 760px) {
-  /* Phones: full-screen video with the caption overlaid at the bottom. */
+  /* Phones: the video fills the screen, and what lies on it fades while it plays. */
+  .feeds { height: 100svh; background: #000; }
   .card { display: flex; padding: 0; gap: 0; }
-  .frame { box-shadow: none; width: 100%; aspect-ratio: auto; max-height: none; }
-  .info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; justify-self: stretch; padding-block: 3.5rem 1rem; padding-inline: 1rem 5rem; background: linear-gradient(transparent 0 12%, rgb(19 9 41 / .35) 12% 30%, rgb(19 9 41 / .65) 30%); pointer-events: none; }
+  .card.card-state { padding: 9rem 1rem 1rem; }
+  .frame { box-shadow: none; width: 100%; aspect-ratio: auto; max-height: none; background-color: #000; }
+  .tagbar { position: absolute; z-index: 4; inset: 4.5rem 0 auto; background: var(--color-canvas); }
+  .tap-layer { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; border: 0; background: none; color: #000; -webkit-tap-highlight-color: transparent; }
+  .tap-layer:focus-visible { outline: 3px solid var(--color-gold); outline-offset: -6px; }
+  .play { --px: 3px; padding: 1rem; background: var(--color-gold); box-shadow: var(--outline); }
+  .tap-sound { top: 9rem; }
+  .info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; justify-self: stretch; padding-block: 3rem 2.25rem; padding-inline: 1rem 5rem; background: linear-gradient(transparent, rgb(0 0 0 / .75)); pointer-events: none; }
   .info > * { pointer-events: auto; }
-  .card:has(iframe) .info { padding-bottom: 4rem; }
-  .title { font-size: 1.7rem; }
-  .actions { position: absolute; inset-inline-end: .6rem; bottom: 9rem; z-index: 3; padding: 0; text-shadow: 0 2px 0 #000; }
-  .card:has(iframe) .actions { bottom: 11rem; }
+  .title { font-size: 1.7rem; text-shadow: 0 2px 0 #000; }
+  .info .chips, .sound-label { display: none; }
+  .actions { position: absolute; inset-inline-end: .6rem; bottom: 2.75rem; z-index: 3; padding: 0; text-shadow: 0 2px 0 #000; }
+
+  .seek { position: absolute; z-index: 4; inset: auto 0 0; width: 100%; height: 1.75rem; margin: 0; appearance: none; background: linear-gradient(var(--color-gold) 0 0) left bottom / var(--done) 5px no-repeat, linear-gradient(rgb(255 255 255 / .3) 0 0) left bottom / 100% 5px no-repeat; }
+  .seek::-webkit-slider-runnable-track { height: 100%; }
+  .seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: calc(1.75rem - 14px); background: var(--color-gold); border: 3px solid #000; border-radius: 0; }
+  .seek::-moz-range-track { background: none; }
+  .seek::-moz-range-thumb { width: 10px; height: 10px; background: var(--color-gold); border: 3px solid #000; border-radius: 0; }
+
+  .tagbar, .info, .actions, .tap-sound, .seek { transition: opacity .3s steps(6); }
+  .bars-hidden .tagbar, .quiet :is(.info, .actions, .tap-sound) { opacity: 0; }
+  .bars-hidden .tagbar, .quiet :is(.info, .info > *, .actions, .tap-sound, .seek) { pointer-events: none; }
+  .quiet .seek { opacity: .45; }
+  .quiet .seek::-webkit-slider-thumb { opacity: 0; }
+  .quiet .seek::-moz-range-thumb { opacity: 0; }
+
   .nav-buttons { display: none; }
   .drawer { inset: auto 0 0; width: 100%; height: 70%; }
   .drawer-enter-from, .drawer-leave-to, .drawer:dir(rtl):is(.drawer-enter-from, .drawer-leave-to) { transform: translateY(2rem); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .drawer-enter-active, .drawer-leave-active { transition: none; }
+  .drawer-enter-active, .drawer-leave-active, .tagbar, .info, .actions, .tap-sound, .seek { transition: none; }
 }
 </style>
 
@@ -529,4 +680,12 @@ onBeforeUnmount(() => {
 /* The feed is a full-screen app: no footer and no page scroll behind it (only the feed scrolls). */
 body.feeds-page .site-footer { display: none; }
 body.feeds-page main { min-height: 0; }
+/* On phones the header lies on the video too, and fades with the rest. */
+@media (max-width: 760px) {
+  body.feeds-page .site-header { position: fixed; inset: 0 0 auto; transition: opacity .3s steps(6); }
+  body.feeds-bars-hidden .site-header { opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.feeds-page .site-header { transition: none; }
+}
 </style>

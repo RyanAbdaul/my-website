@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '@/lib/api'
 import AlertsCard from '../components/AlertsCard.vue'
 import { formatDateTime, money, timeAgo } from '../format'
-import { paymentsVersion, submissionsVersion } from '../notifications'
+import { paymentsVersion, requestsVersion, submissionsVersion } from '../notifications'
 import type { Dashboard, Today, TodayItem } from '../types'
 import { run } from '../ui'
 
@@ -16,12 +16,16 @@ async function load() {
   })
 }
 onMounted(load)
-watch([paymentsVersion, submissionsVersion], load)
+watch([paymentsVersion, submissionsVersion, requestsVersion], load)
 
 const kinds: Record<string, { label: string; tone: string }> = {
   PAYMENT: { label: 'Payment', tone: 'a-badge-warn' },
   REFUND: { label: 'Send refund', tone: 'a-badge-danger' },
   SUBMISSION: { label: 'Code', tone: 'a-badge-accent' },
+  SERVICE_REQUEST: { label: 'Client', tone: 'a-badge-ok' },
+  CLIENT_CHANGE: { label: 'Addition', tone: 'a-badge-ok' },
+  CLIENT_MESSAGE: { label: 'Message', tone: 'a-badge-ok' },
+  CLIENT_PROBLEM: { label: 'Problem', tone: 'a-badge-danger' },
   DRAFT_ARTICLE: { label: 'Article', tone: '' },
   DRAFT_REFLECTION: { label: 'Reflection', tone: '' },
   DRAFT_LESSON: { label: 'Lesson', tone: '' },
@@ -53,7 +57,7 @@ const backup = computed(() => {
 
     <section class="a-card">
       <div v-if="!today" class="a-card-pad"><div class="a-skeleton" style="height: 150px" /></div>
-      <div v-else-if="!today.waiting.length" class="a-empty"><b>All caught up</b>New payments and code to review appear here by themselves.</div>
+      <div v-else-if="!today.waiting.length" class="a-empty"><b>All caught up</b>New payments, clients and code to review appear here by themselves.</div>
       <RouterLink v-for="item in today?.waiting" :key="item.link" :to="item.link" class="item">
         <span class="a-badge" :class="kinds[item.kind]?.tone">{{ kinds[item.kind]?.label ?? item.kind }}</span>
         <span class="text"><b>{{ item.title }}</b><small class="a-muted">{{ item.subtitle }}</small></span>

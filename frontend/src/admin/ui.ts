@@ -17,7 +17,7 @@ export function closeToast(id: number) {
   toasts.value = toasts.value.filter((item) => item.id !== id)
 }
 
-export type TrashKind = 'course' | 'section' | 'unit' | 'lesson' | 'article' | 'short' | 'event'
+export type TrashKind = 'course' | 'section' | 'unit' | 'lesson' | 'article' | 'short' | 'event' | 'service-request' | 'service-package'
 /** Says that something was deleted and offers to bring it back; `after` refreshes the page once it is. */
 export function deletedToast(message: string, kind: TrashKind, id: string, after: () => unknown) {
   toast(message, 'success', {

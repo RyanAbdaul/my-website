@@ -5,7 +5,8 @@ import { api } from '@/lib/api'
 import AModal from '../components/AModal.vue'
 import AuthImage from '../components/AuthImage.vue'
 import InstapayModal from '../components/InstapayModal.vue'
-import { formatDateTime, methodLabel, money, statusLabel, timeAgo } from '../format'
+import { billNumber } from '@/lib/format'
+import { formatDateTime, methodLabel, money, statusLabel, timeAgo, whatsappLink } from '../format'
 import { paymentsVersion, refreshPending } from '../notifications'
 import type { AdminPayment, Page, PaymentStatus } from '../types'
 import { confirm, copy, run } from '../ui'
@@ -19,7 +20,7 @@ const tabs: { id: Filter; label: string }[] = [
   { id: 'ALL', label: 'All' },
 ]
 const rejectReasons = [
-  "The amount doesn't match the course price.",
+  "The amount doesn't match the price.",
   "The screenshot doesn't show the date and the amount.",
   'The receipt screenshot is unclear or incomplete.',
   "We couldn't find this transfer on our side.",
@@ -109,10 +110,10 @@ async function act(path: string, body: object | undefined, success: string) {
   if (filter.value === 'PENDING' && updated.status !== 'REFUNDED' && next && next.id !== updated.id) open(next)
 }
 
-const approve = () => act('approve', { note: note.value || null }, 'Approved — the course is now open for the student.')
+const approve = () => act('approve', { note: note.value || null }, selected.value?.serviceRequestId ? 'Approved. The client sees it on their payment page.' : 'Approved — the course is now open for the student.')
 const reject = () => act('reject', { reason: note.value }, 'Payment rejected. Remember to return the money.')
 async function refund() {
-  if (selected.value?.status === 'APPROVED') {
+  if (selected.value?.status === 'APPROVED' && !selected.value.serviceRequestId) {
     const ok = await confirm({
       title: 'Refund and remove access?',
       message: `${selected.value.studentName} will lose access to “${selected.value.courseTitle}”.`,
@@ -165,12 +166,12 @@ function senderLabel(payment: AdminPayment) {
       <div v-else class="a-table-wrap">
         <table class="a-table">
           <thead>
-            <tr><th>Student</th><th>Course</th><th>Amount</th><th>Method</th><th>Submitted</th><th>Status</th></tr>
+            <tr><th>From</th><th>For</th><th>Amount</th><th>Method</th><th>Submitted</th><th>Status</th></tr>
           </thead>
           <tbody>
             <tr v-for="payment in result.items" :key="payment.id" class="a-clickable" @click="open(payment)">
               <td><b>{{ payment.studentName }}</b><div class="a-small a-muted">{{ payment.studentEmail }}</div></td>
-              <td>{{ payment.courseTitle }}</td>
+              <td>{{ payment.courseTitle }}<div v-if="payment.status === 'APPROVED'" class="a-small a-muted a-mono">{{ billNumber(payment.id) }}</div></td>
               <td><b>{{ money(payment.amount, payment.currency) }}</b></td>
               <td>{{ methodLabel[payment.method] }}</td>
               <td class="a-muted" :title="formatDateTime(payment.createdAt)">{{ timeAgo(payment.createdAt) }}</td>
@@ -208,13 +209,15 @@ function senderLabel(payment: AdminPayment) {
               <dd class="a-row"><b class="a-mono">{{ selected.senderAccount }}</b><button class="a-btn a-btn-ghost a-btn-sm" @click="copy(selected.senderAccount)">Copy</button></dd>
               <dt>Contact phone</dt>
               <dd class="a-row"><span class="a-mono">{{ selected.contactPhone }}</span><button class="a-btn a-btn-ghost a-btn-sm" @click="copy(selected.contactPhone)">Copy</button>
-                <a class="a-btn a-btn-ghost a-btn-sm" :href="`https://wa.me/2${selected.contactPhone.replace(/^\+?2?/, '')}`" target="_blank" rel="noopener">WhatsApp</a></dd>
-              <dt>Student</dt>
+                <a class="a-btn a-btn-ghost a-btn-sm" :href="whatsappLink(selected.contactPhone)" target="_blank" rel="noopener">WhatsApp</a></dd>
+              <dt>{{ selected.serviceRequestId ? 'Client' : 'Student' }}</dt>
               <dd>
                 <RouterLink v-if="selected.studentId" :to="`/admin/students/${selected.studentId}`" style="color: var(--color-accent)">{{ selected.studentName }}</RouterLink>
+                <RouterLink v-else-if="selected.serviceRequestId" :to="`/admin/requests/${selected.serviceRequestId}`" style="color: var(--color-accent)">{{ selected.studentName }}: see the request</RouterLink>
                 <span v-else>{{ selected.studentName }} (account deleted)</span>
                 <div class="a-small a-muted">{{ selected.studentEmail }}</div>
               </dd>
+              <template v-if="selected.status === 'APPROVED'"><dt>Bill number</dt><dd class="a-mono">{{ billNumber(selected.id) }}</dd></template>
               <template v-if="selected.studentNote"><dt>Their note</dt><dd>{{ selected.studentNote }}</dd></template>
               <template v-if="selected.adminNote"><dt>Your note</dt><dd>{{ selected.adminNote }}</dd></template>
               <template v-if="selected.refundReference"><dt>Refund ref.</dt><dd class="a-mono">{{ selected.refundReference }}</dd></template>
@@ -225,7 +228,7 @@ function senderLabel(payment: AdminPayment) {
 
           <!-- Actions -->
           <div v-if="mode === 'reject'" class="a-card a-card-pad a-stack">
-            <label class="a-label" for="reject-reason">Why are you rejecting it? The student will see this.</label>
+            <label class="a-label" for="reject-reason">Why are you rejecting it? They will see this.</label>
             <div class="a-row">
               <button v-for="reason in rejectReasons" :key="reason" class="a-btn a-btn-sm" @click="note = reason">{{ reason }}</button>
             </div>
@@ -241,7 +244,7 @@ function senderLabel(payment: AdminPayment) {
               Send {{ money(selected.amount, selected.currency) }} back to <b class="a-mono">{{ selected.senderAccount }}</b> via {{ methodLabel[selected.method] }}, then mark it as refunded.
             </div>
             <button class="a-btn" :class="selected.status === 'REJECTED' ? 'a-btn-primary big' : 'a-btn-danger'" @click="mode = 'refund'">
-              {{ selected.status === 'REJECTED' ? 'I sent the money back…' : 'Refund & remove access…' }}
+              {{ selected.status === 'REJECTED' ? 'I sent the money back…' : selected.serviceRequestId ? 'Refund…' : 'Refund & remove access…' }}
             </button>
           </template>
 
@@ -257,7 +260,7 @@ function senderLabel(payment: AdminPayment) {
       </div>
       <template v-if="selected.status === 'PENDING' && mode === 'view'" #footer>
         <button class="a-btn a-btn-danger" :disabled="busy" @click="mode = 'reject'">Reject…</button>
-        <button class="a-btn a-btn-ok approve" :disabled="busy" @click="approve">✓ Approve & open the course</button>
+        <button class="a-btn a-btn-ok approve" :disabled="busy" @click="approve">✓ {{ selected.serviceRequestId ? 'Approve' : 'Approve & open the course' }}</button>
       </template>
     </AModal>
   </div>

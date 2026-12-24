@@ -50,11 +50,11 @@ class AssignmentService implements AssignmentQueries {
 
     // ------------------------------------------------------------ students
 
-    /** Resources and assignments of a lesson. Requires access to the course (free previews are readable). */
+    /** Resources and assignments of a lesson. Requires access to the course (free lessons are readable). */
     LessonExtras extras(UUID lessonId, UUID studentId, boolean admin) {
         Lesson lesson = admin ? curriculum.lesson(lessonId) : curriculum.publishedLesson(lessonId);
         boolean enrolled = admin || enrollments.hasAccess(studentId, lesson.getCourse().getId());
-        if (!enrolled && !lesson.isFreePreview()) throw new ForbiddenException("You are not enrolled in this course.");
+        if (!enrolled && !curriculum.isFree(lesson)) throw new ForbiddenException("You are not enrolled in this course.");
 
         List<Assignment> assignments = assignmentRepo.findByLessonIdOrderByOrderIndexAsc(lessonId);
         Map<UUID, List<AssignmentSubmission>> mine = studentId == null || assignments.isEmpty() ? Map.of()

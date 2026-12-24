@@ -52,3 +52,10 @@ export const courseStatusLabel: Record<CourseStatus, string> = {
   COMPLETED: 'Complete',
   ARCHIVED: 'Archived',
 }
+
+/** Opens a chat with a number saved as 010…, +2010… or with another country's code. */
+export function whatsappLink(phone: string, text = '') {
+  const digits = phone.replace(/\D/g, '').replace(/^00/, '')
+  const international = phone.trim().startsWith('+') || digits.startsWith('20') ? digits : `20${digits.replace(/^0/, '')}`
+  return `https://wa.me/${international}${text ? `?text=${encodeURIComponent(text)}` : ''}`
+}

@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.course.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -12,7 +13,7 @@ import java.util.UUID;
 // ---------------------------------------------------------------- student-facing
 
 /** {@code downloadUrl} is set for uploaded files (needs the student's token); {@code url} for links. */
-record ResourceView(UUID id, String title, String url, String fileName, Long fileSize, String downloadUrl) {
+record ResourceView(UUID id, @Localized String title, String url, String fileName, Long fileSize, String downloadUrl) {
 }
 
 record SubmissionView(UUID id, UUID assignmentId, String code, String studentNote, String status, String feedback,
@@ -20,16 +21,16 @@ record SubmissionView(UUID id, UUID assignmentId, String code, String studentNot
 }
 
 /** The model solution is only included once one of the student's submissions has been reviewed. */
-record AssignmentView(UUID id, UUID lessonId, String title, String instructions, String language, String starterCode,
-                      String solution, String solutionExplanation, List<SubmissionView> submissions) {
+record AssignmentView(UUID id, UUID lessonId, @Localized String title, @Localized String instructions, String language, String starterCode,
+                      String solution, @Localized String solutionExplanation, List<SubmissionView> submissions) {
 }
 
 record LessonExtras(UUID lessonId, List<ResourceView> resources, List<AssignmentView> assignments, boolean canSubmit) {
 }
 
 /** One row per assignment the student worked on, with their latest attempt. */
-record MyAssignmentRow(UUID assignmentId, String assignmentTitle, UUID lessonId, String lessonTitle, UUID courseId,
-                       String courseTitle, int attempts, SubmissionView latest) {
+record MyAssignmentRow(UUID assignmentId, @Localized String assignmentTitle, UUID lessonId, @Localized String lessonTitle, UUID courseId,
+                       @Localized String courseTitle, int attempts, SubmissionView latest) {
 }
 
 record SubmitRequest(@NotBlank @Size(max = 100_000, message = "is too long") String code,

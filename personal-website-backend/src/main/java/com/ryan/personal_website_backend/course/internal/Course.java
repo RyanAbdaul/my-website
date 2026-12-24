@@ -55,6 +55,10 @@ class Course {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** This many videos from the start are free to watch; see {@link CurriculumService}. */
+    @Column(name = "free_lessons", nullable = false)
+    private int freeLessons = 3;
+
     boolean isFree() {
         return price.signum() == 0;
     }

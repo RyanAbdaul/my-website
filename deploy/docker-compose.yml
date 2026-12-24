@@ -1,4 +1,4 @@
-# Production stack for Bashmobarmeg Academy on the shared Contabo VPS.
+# Production stack for the Ryan Abdaul website on the shared Contabo VPS.
 # Caddy lives in the Velox stack and reaches the backend over the velox-prod_default network.
 #   cd deploy && cp .env.example .env && nano .env && ./deploy.sh
 name: bashmobarmeg

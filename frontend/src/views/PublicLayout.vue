@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import SiteFooter from '@/components/SiteFooter.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
-import { t } from '@/lib/i18n'
+import { lang, t } from '@/lib/i18n'
 </script>
 
 <template>
   <a href="#main" class="skip">{{ t('Skip to content') }}</a>
   <SiteHeader />
-  <main id="main"><RouterView /></main>
+  <!-- Content comes from the server in one language, so a page starts again when that changes. Pages with a long form keep what was typed. -->
+  <main id="main"><RouterView v-slot="{ Component, route }"><component :is="Component" :key="route.meta.bothLanguages ? 'both' : lang" /></RouterView></main>
   <SiteFooter />
 </template>
 

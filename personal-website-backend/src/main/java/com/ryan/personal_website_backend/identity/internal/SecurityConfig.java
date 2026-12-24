@@ -48,9 +48,10 @@ class SecurityConfig {
             "/articles", "/articles/**", "/tags", "/tags/**",
             "/auth/options",
             "/projects", "/work-experiences", "/certificates", "/profile",
-            "/payments/methods",
-            "/site/hero", "/site/pins",
+            "/payments/methods", "/payments/services/*",
+            "/site/hero", "/site/pins", "/site/social",
             "/events", "/events/*",
+            "/services", "/services/requests/*", "/services/requests/*/messages/*/files/*",
             "/feeds", "/feeds/**",
             "/uploads/**",
             "/actuator/health", "/actuator/info",
@@ -77,7 +78,10 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/students", "/auth/login",
-                                "/auth/password-reset", "/auth/password-reset/confirm").permitAll()
+                                "/auth/password-reset", "/auth/password-reset/confirm", "/services/requests",
+                                // Whoever has the link of a request; its random id is the key.
+                                "/payments/services/*", "/services/requests/*/messages", "/services/requests/*/agree",
+                                "/services/requests/*/changes", "/services/requests/*/changes/preview", "/services/requests/*/changes/*/answer").permitAll()
                         .requestMatchers("/admin/**", "/linkedin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, userDetailsService),

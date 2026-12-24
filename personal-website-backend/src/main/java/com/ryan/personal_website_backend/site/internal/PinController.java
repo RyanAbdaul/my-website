@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.site.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.BadRequestException;
 import com.ryan.personal_website_backend.shared.NotFoundException;
@@ -70,7 +71,7 @@ interface PinRepo extends JpaRepository<Pin, UUID> {
 }
 
 /** {@code visible} is false once the pin has ended, or while its item is a draft or in the trash. */
-record PinView(UUID id, String kind, UUID targetId, String title, String link, boolean onHome, Instant until, boolean visible) {
+record PinView(UUID id, String kind, UUID targetId, @Localized String title, String link, boolean onHome, Instant until, boolean visible) {
 }
 
 /** Without {@code targetId} it is an announcement; its link may be a page of this site or a full web address. */

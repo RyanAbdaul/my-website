@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.upload-dir=target/test-uploads",
         "app.rate-limit.strict.requests=1000",
         "app.youtube.oembed-url=http://localhost:1/oembed",
+        "app.exchange-rate-url=http://localhost:1/rate",
 })
 abstract class AdminTestSupport {
 
@@ -70,7 +71,7 @@ abstract class AdminTestSupport {
         INBOX.clear();
         CollectingPush.DELIVERED.clear();
         jdbc.update("DELETE FROM users WHERE email LIKE '%@tools.test'");
-        for (String table : List.of("pins", "events", "shorts", "articles", "courses", "payment_requests", "push_subscriptions", "saved_replies", "admin_activity", "backup_runs")) {
+        for (String table : List.of("pins", "social_links", "events", "shorts", "articles", "courses", "payment_requests", "push_subscriptions", "saved_replies", "service_requests", "admin_activity", "backup_runs")) {
             jdbc.update("DELETE FROM " + table);
         }
         register("Admin", "admin@tools.test");

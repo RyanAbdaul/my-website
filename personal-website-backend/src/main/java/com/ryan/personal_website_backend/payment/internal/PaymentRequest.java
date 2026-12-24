@@ -42,6 +42,10 @@ class PaymentRequest {
     @Column(name = "course_id")
     private UUID courseId;
 
+    /** Set instead of the student and course when a client pays for a service. */
+    @Column(name = "service_request_id")
+    private UUID serviceRequestId;
+
     @Column(name = "course_title", nullable = false)
     private String courseTitle;
 

@@ -68,6 +68,8 @@ app:
   youtube:
     # Gives the title of a pasted video link; no key needed.
     oembed-url: https://www.youtube.com/oembed
+  # A dollar's price in pounds, for the Services page. Free, no key; their terms ask for a link on the page.
+  exchange-rate-url: ${EXCHANGE_RATE_URL:https://open.er-api.com/v6/latest/USD}
   linkedin:
     client-id: ${LINKEDIN_CLIENT_ID:}
     client-secret: ${LINKEDIN_CLIENT_SECRET:}
@@ -89,7 +91,7 @@ management:
 
 info:
   app:
-    name: Bashmobarmeg Academy
+    name: Ryan Abdaul
     description: Teaching programming
     version: 1.0.1
 

@@ -19,7 +19,8 @@ export type Lesson = {
   title: string
   videoLink: string | null
   durationMinutes: number | null
-  freePreview: boolean
+  /** Anyone can watch it, without an account. */
+  free: boolean
   orderIndex: number | null
   locked: boolean
   resourceCount?: number
@@ -92,7 +93,10 @@ export type SiteEvent = {
   recordingUrl: string | null
 }
 export type Tag = { id: string; name: string }
-export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
+/** How the photo stands on the About page, in % of its square place: at size 100 the whole photo fits, `x` is its middle, `y` its bottom edge. */
+export type PhotoPlace = { size: number; x: number; y: number }
+export const PHOTO_PLACE: PhotoPlace = { size: 100, x: 50, y: 100 }
+export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; photoPlace: PhotoPlace; animatedTimeline: boolean; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
 export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[] }
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string }
 export type WorkExperience = { id: string; company: string; role: string; startDate: string; endDate: string | null; summary: string; highlights: string[] }
@@ -133,3 +137,97 @@ export type MyAssignment = {
   attempts: number
   latest: Submission
 }
+
+export type ServiceKind = 'WEBSITE_CODE' | 'WEBSITE_HANDOVER' | 'WEBSITE_MANAGED' | 'HOST_FRONTEND' | 'HOST_WEBSITE' | 'HOST_DATABASE' | 'BUG_FIX' | 'FEATURE' | 'CUSTOM'
+export type PricePeriod = 'MONTH' | 'YEAR' | 'ONCE'
+/** Prices in pounds. `extras` holds what each extra costs together with this plan. */
+export type ServicePlan = { code: string; vcpu: number; ramGb: number; diskGb: number; usdMonth: number; monthly: number; setup: number; extras: Record<string, number> }
+/** `atCost`: another company's price, with nothing added. `choice`: only one extra with the same value can be chosen. */
+export type ExtraOffer = {
+  code: string
+  period: PricePeriod
+  atCost: boolean
+  choice: string | null
+  group: ExtraGroup
+  /** The technical name, shown small under the plain one. */
+  techName: string | null
+  nameEn: string
+  nameAr: string
+  textEn: string | null
+  textAr: string | null
+  /** When it is worth it, and when it isn't. */
+  adviceEn: string | null
+  adviceAr: string | null
+  /** The same for an online clothes shop. */
+  exampleEn: string | null
+  exampleAr: string | null
+  /** The smallest server it is recommended for. */
+  recommendedFrom: string | null
+}
+export type ExtraGroup = 'CARE' | 'DATABASE' | 'SAFETY' | 'VISITORS' | 'FEATURES'
+/** A ready-made service. `hosted`: a website with a server to choose. The lists hold codes of extras. */
+export type ServicePackage = {
+  id: string
+  area: 'WEBSITE' | 'BUSINESS' | 'CODE'
+  icon: string
+  titleEn: string
+  titleAr: string
+  techName: string | null
+  textEn: string
+  textAr: string
+  explainEn: string | null
+  explainAr: string | null
+  /** One on each line. */
+  featuresEn: string | null
+  featuresAr: string | null
+  hosted: boolean
+  plan: string | null
+  selected: string[]
+  recommended: string[]
+  free: string[]
+  active: boolean
+}
+/** Which extras fit a service, and whether it runs on a server the client pays for. */
+export type ServiceOffer = { kind: ServiceKind; server: 'NONE' | 'OPTIONAL' | 'REQUIRED'; extras: string[] }
+/** `withoutServer`: extras that cost the same with any server, and without one. */
+export type ServiceOffers = { usdToEgp: number; rateUpdatedAt: string; plans: ServicePlan[]; extras: ExtraOffer[]; withoutServer: Record<string, number>; services: ServiceOffer[]; packages: ServicePackage[] }
+/** With its name in both languages. */
+export type PriceLine = { code: string; period: PricePeriod; egp: number; en: string; ar: string }
+export type RequestReceipt = { id: string; lines: PriceLine[]; amountDue: number | null }
+/** `amount` is null when there is nothing to pay. The newest payment comes first. */
+export type ServicePayment = { service: ServiceKind; packageEn: string | null; packageAr: string | null; plan: string | null; amount: number | null; currency: string; payments: MyPayment[] }
+
+/** What a bill says: what someone has, and every approved payment, the newest first. `due`: what is still open. */
+export type Bill = { title: string; lines: { name: string; cost: string }[]; payments: MyPayment[]; due?: number | null; name?: string | null }
+
+export type RequestStatus = 'NEW' | 'CONTACTED' | 'AGREED' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'DECLINED'
+export type ProjectFile = { name: string; size: number; url: string }
+export type ProjectMessage = { id: string; fromClient: boolean; problem: boolean; body: string; answered: boolean; createdAt: string; files: ProjectFile[] }
+export type ProjectTerms = { included: string; changeRounds: number | null; changeRoundsUsed: number; deliveryDate: string | null; refundRule: string | null; agreedAt: string | null }
+export type ChangeStatus = 'REQUESTED' | 'OFFERED' | 'BUILDING' | 'DELIVERED' | 'DECLINED'
+/** Something added later: asked for by the client, or offered to them. `dueNow` and `monthly` (of the whole project) are there until it is decided. */
+export type ProjectChange = { id: string; fromClient: boolean; status: ChangeStatus; title: string | null; note: string | null; plan: string | null; lines: PriceLine[]; dueNow: number | null; monthly: number | null; createdAt: string }
+export type ChangePreview = { lines: PriceLine[]; dueNow: number; monthly: number }
+/** What a client sees behind their private link. */
+export type ClientProject = {
+  service: ServiceKind
+  /** The ready-made service it started from. */
+  packageEn: string | null
+  packageAr: string | null
+  plan: string | null
+  status: RequestStatus
+  createdAt: string
+  description: string
+  lines: PriceLine[]
+  previewUrl: string | null
+  waitingFor: string | null
+  terms: ProjectTerms | null
+  messages: ProjectMessage[]
+  /** Newest first. */
+  changes: ProjectChange[]
+  freeExtras: string[]
+  /** The account that sent the request lists it under My projects. */
+  inAccount: boolean
+}
+/** `toAgree`: the terms wait for a yes. */
+export type MyProject = { id: string; service: ServiceKind; packageEn: string | null; packageAr: string | null; plan: string | null; status: RequestStatus; createdAt: string; waitingFor: string | null; toAgree: boolean; amountDue: number | null; offers: number; newMessage: boolean }

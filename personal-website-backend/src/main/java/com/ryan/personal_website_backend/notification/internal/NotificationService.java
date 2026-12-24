@@ -1,6 +1,8 @@
 package com.ryan.personal_website_backend.notification.internal;
 
 import com.ryan.personal_website_backend.course.AssignmentSubmitted;
+import com.ryan.personal_website_backend.freelance.ServiceRequested;
+import com.ryan.personal_website_backend.freelance.ServiceUpdate;
 import com.ryan.personal_website_backend.payment.PaymentSubmitted;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +57,17 @@ class NotificationService {
                 "New assignment to review: " + event.assignmentTitle(),
                 event.studentName() + " submitted an answer in \"" + event.courseTitle() + "\".",
                 "/admin/submissions/" + event.submissionId());
+    }
+
+    @ApplicationModuleListener
+    void on(ServiceRequested event) {
+        create("SERVICE_REQUESTED", "New client: " + event.clientName(), "They want " + event.what() + ".",
+                "/admin/requests/" + event.requestId());
+    }
+
+    @ApplicationModuleListener
+    void on(ServiceUpdate event) {
+        create("SERVICE_UPDATE", event.title(), event.text(), "/admin/requests/" + event.requestId());
     }
 
     // ------------------------------------------------------------ queries & commands

@@ -28,7 +28,8 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
     private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
 
     /** Requests that change nothing worth remembering. */
-    private static final Set<String> IGNORED = Set.of("/admin/notifications/{id}/read", "/admin/notifications/read-all", "/admin/push/test");
+    private static final Set<String> IGNORED = Set.of("/admin/notifications/{id}/read", "/admin/notifications/read-all", "/admin/push/test",
+            "/admin/service-requests/{id}/messages/answered");
 
     private static final Map<String, String> ACTIONS = Map.ofEntries(
             Map.entry("POST /admin/payments/{id}/approve", "Approved a payment"),
@@ -55,6 +56,20 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("POST /admin/events", "Created an event"),
             Map.entry("PUT /admin/events/{id}", "Edited an event"),
             Map.entry("DELETE /admin/events/{id}", "Deleted an event"),
+            Map.entry("PUT /admin/service-requests/{id}", "Updated a service request"),
+            Map.entry("POST /admin/service-requests/{id}/messages", "Wrote to a client"),
+            Map.entry("POST /admin/service-requests/{id}/offers", "Made an offer to a client"),
+            Map.entry("POST /admin/service-offers", "Made an offer to every client"),
+            Map.entry("POST /admin/service-requests/{id}/changes/{changeId}/price", "Priced a client's wish"),
+            Map.entry("POST /admin/service-requests/{id}/changes/{changeId}/status", "Updated a client's wish"),
+            Map.entry("DELETE /admin/service-requests/{id}", "Deleted a service request"),
+            Map.entry("PUT /admin/service-prices", "Changed the service prices"),
+            Map.entry("POST /admin/service-extras", "Added an extra"),
+            Map.entry("POST /admin/service-packages", "Added a service"),
+            Map.entry("PUT /admin/service-packages/{id}", "Edited a service"),
+            Map.entry("PUT /admin/service-packages/order", "Reordered the services"),
+            Map.entry("DELETE /admin/service-packages/{id}", "Deleted a service"),
+            Map.entry("PUT /admin/translations", "Translated a text"),
             Map.entry("PUT /admin/pins", "Pinned something"),
             Map.entry("DELETE /admin/pins/{id}", "Removed a pin"),
             Map.entry("POST /admin/trash/{kind}/{id}/restore", "Restored something from the trash"),
@@ -67,6 +82,8 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("POST /admin/push/subscriptions", "Turned on alerts for a device"),
             Map.entry("DELETE /admin/push/subscriptions/{id}", "Turned off alerts for a device"),
             Map.entry("PUT /admin/profile", "Edited the profile"),
+            Map.entry("PUT /admin/profile/animated-timeline", "Switched the About page animation"),
+            Map.entry("PUT /admin/site/social", "Changed the social links"),
             Map.entry("PUT /admin/site/hero", "Changed the home page art"));
 
     private final JdbcTemplate jdbc;

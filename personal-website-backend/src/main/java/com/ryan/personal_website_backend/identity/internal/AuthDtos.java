@@ -1,6 +1,10 @@
 package com.ryan.personal_website_backend.identity.internal;
 
 import com.ryan.personal_website_backend.shared.WebLink;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -47,13 +51,30 @@ record ChangePasswordRequest(
 ) {
 }
 
-record OwnerProfileResponse(UUID id, String name, String headline, String biography, String photoUrl,
+/**
+ * How the photo stands on the About page, in % of its square place.
+ *
+ * @param size 100 when the whole photo just fits
+ * @param x    its middle, from the left
+ * @param y    its bottom edge, from the top; 100 is on the ground
+ */
+record PhotoPlace(@NotNull @DecimalMin("20") @DecimalMax("250") Double size,
+                  @NotNull @DecimalMin("-50") @DecimalMax("150") Double x,
+                  @NotNull @DecimalMin("-50") @DecimalMax("200") Double y) {
+
+    static final PhotoPlace USUAL = new PhotoPlace(100d, 50d, 100d);
+}
+
+record OwnerProfileResponse(UUID id, String name, String headline, String biography, String photoUrl, PhotoPlace photoPlace, boolean animatedTimeline,
                             String cvUrl, String linkedinUrl, String githubUrl) {
 }
 
-/** The CV is not here: it changes only through its own upload and delete endpoints. */
+record AnimatedTimelineRequest(@NotNull Boolean animated) {
+}
+
+/** The CV is not here: it changes only through its own upload and delete endpoints. Without a photo place, that stays as it is. */
 record UpdateOwnerProfileRequest(
-        @NotBlank String name, String headline, String biography, String photoUrl,
+        @NotBlank String name, String headline, String biography, String photoUrl, @Valid PhotoPlace photoPlace,
         @Pattern(regexp = WebLink.PATTERN, message = WebLink.MESSAGE) String linkedinUrl,
         @Pattern(regexp = WebLink.PATTERN, message = WebLink.MESSAGE) String githubUrl) {
 }

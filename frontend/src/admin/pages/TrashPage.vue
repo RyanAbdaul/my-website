@@ -7,7 +7,7 @@ import { run } from '../ui'
 
 const items = ref<TrashedItem[]>()
 const keptForDays = ref(30)
-const kindLabel: Record<string, string> = { course: 'Course', section: 'Section', unit: 'Unit', lesson: 'Video', article: 'Article', short: 'Short', event: 'Event' }
+const kindLabel: Record<string, string> = { course: 'Course', section: 'Section', unit: 'Unit', lesson: 'Video', article: 'Article', short: 'Short', event: 'Event', 'service-request': 'Client request', 'service-package': 'Service' }
 
 async function load() {
   const found = await run(() => api<{ keptForDays: number; items: TrashedItem[] }>('/admin/trash'))

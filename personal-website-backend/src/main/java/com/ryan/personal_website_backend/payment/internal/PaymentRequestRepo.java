@@ -19,6 +19,10 @@ interface PaymentRequestRepo extends JpaRepository<PaymentRequest, UUID> {
 
     boolean existsByStudentIdAndCourseIdAndStatus(UUID studentId, UUID courseId, PaymentStatus status);
 
+    List<PaymentRequest> findByServiceRequestIdOrderByCreatedAtDesc(UUID serviceRequestId);
+
+    boolean existsByServiceRequestIdAndStatus(UUID serviceRequestId, PaymentStatus status);
+
     @Query("""
             SELECT p FROM PaymentRequest p
             WHERE p.status IN :statuses

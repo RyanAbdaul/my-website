@@ -36,7 +36,7 @@ test('no plain English text is left in the templates', () => {
   const left = []
   for (const { file, text } of sources.filter((s) => s.file.endsWith('.vue'))) {
     const template = text.slice(text.indexOf('<template>'), text.lastIndexOf('</template>')).replace(/<!--[\s\S]*?-->/g, '')
-    for (const [, words] of template.matchAll(/>([^<>{}]*[A-Za-z]{2}[^<>{}]*)</g)) if (!/^\s*(BashMobarmeg|Academy|BashMobarmeg Academy|LinkedIn|GitHub|WhatsApp|IP|VF)?\s*$/.test(words) && !/["=]/.test(words)) left.push(`${file}: ${words.trim()}`)
+    for (const [, words] of template.matchAll(/>([^<>{}]*[A-Za-z]{2}[^<>{}]*)</g)) if (!/^\s*(Ryan|Abdaul|Ryan Abdaul|LinkedIn|GitHub|WhatsApp|IP|VF)?\s*$/.test(words) && !/["=]/.test(words)) left.push(`${file}: ${words.trim()}`)
     for (const [, words] of template.matchAll(/\s(?:placeholder|aria-label|title|alt)="([^"]*[a-z]{2}[^"]*)"/g)) if (!/^(01x+|BASH-XXXX-XXXX)$/.test(words)) left.push(`${file}: ${words}`)
   }
   assert.deepEqual(left, [])

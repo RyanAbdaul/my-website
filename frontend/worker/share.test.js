@@ -36,7 +36,7 @@ test('a shared course has its own title, text and picture', async () => {
   assert.equal(tag(html, 'og:description'), 'Go from zero .')
   assert.equal(tag(html, 'og:image'), `${SITE}/share/spring-forest.png`)
   assert.equal(tag(html, 'og:url'), `${SITE}/courses/${ID}`)
-  assert.match(html, /<title>Build REST APIs with Spring Boot · BashMobarmeg Academy<\/title>/)
+  assert.match(html, /<title>Build REST APIs with Spring Boot · Ryan Abdaul<\/title>/)
   assert.equal(html.match(/<title>/g).length, 1)
   assert.match(html, /id="app"/)
 })

@@ -387,7 +387,7 @@ class ApiIntegrationTest {
 
     private String createCourse(String title, String price) throws Exception {
         return JsonPath.read(body(as(admin, post("/admin/courses")).content(
-                "{\"title\":\"" + title + "\",\"description\":\"d\",\"price\":" + price + ",\"status\":\"ACTIVE\"}")), "$.id");
+                "{\"title\":\"" + title + "\",\"description\":\"d\",\"price\":" + price + ",\"status\":\"ACTIVE\",\"freeLessons\":0}")), "$.id");
     }
 
     private String register(String name, String email) throws Exception {

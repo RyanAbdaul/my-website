@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.payment.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import com.ryan.personal_website_backend.payment.PaymentMethod;
 import com.ryan.personal_website_backend.payment.PaymentStatus;
 import jakarta.validation.constraints.NotBlank;
@@ -31,13 +32,17 @@ record InstapaySettings(
 }
 
 /** What a student sees about their own payments. */
-record MyPaymentResponse(UUID id, UUID courseId, String courseTitle, BigDecimal amount, String currency,
+record MyPaymentResponse(UUID id, UUID courseId, @Localized String courseTitle, BigDecimal amount, String currency,
                          PaymentMethod method, PaymentStatus status, String adminNote, Instant createdAt,
                          Instant reviewedAt) {
 }
 
+/** A client's payment page. {@code amount} is null when there is nothing to pay; the newest payment comes first. */
+record ServicePaymentResponse(String service, String packageEn, String packageAr, String plan, BigDecimal amount, String currency, java.util.List<MyPaymentResponse> payments) {
+}
+
 /** Everything the admin needs to verify a payment and, if needed, send the money back. */
-record AdminPaymentResponse(UUID id, UUID studentId, String studentName, String studentEmail, UUID courseId,
+record AdminPaymentResponse(UUID id, UUID studentId, String studentName, String studentEmail, UUID courseId, UUID serviceRequestId,
                             String courseTitle, BigDecimal amount, String currency, PaymentMethod method,
                             String senderAccount, String contactPhone, String studentNote, String receiptUrl,
                             PaymentStatus status, String adminNote, String refundReference, Instant createdAt,

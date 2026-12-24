@@ -68,10 +68,10 @@ class EventReminders {
                 Open the event page to join: %3$s
 
                 %1$s
-                يبدأ الساعة %2$s بتوقيت القاهرة.
-                افتح صفحة الحدث للانضمام: %3$s
+                هيبدأ الساعة %2$s بتوقيت القاهرة.
+                افتح صفحة اللقاء عشان تدخل: %3$s
 
-                BashMobarmeg Academy
+                Ryan Abdaul
                 """.formatted(reminder.title(), time, link);
     }
 }

@@ -136,7 +136,7 @@ async function save() {
         <input v-model="row.title" class="a-input" placeholder="Title" :aria-label="`Video ${index + 1} title`" />
         <input v-model="row.videoLink" :aria-label="`Video ${index + 1} link`" class="a-input" :style="invalidLink(row) ? { borderColor: 'var(--a-danger)' } : {}" placeholder="https://video link" />
         <input v-model="row.durationMinutes" :aria-label="`Video ${index + 1} minutes`" class="a-input min" type="number" min="0" placeholder="min" />
-        <label class="a-check" title="Free preview: anyone can watch this video"><input v-model="row.freePreview" type="checkbox" />Preview</label>
+        <label class="a-check" title="Free: anyone can watch this video"><input v-model="row.freePreview" type="checkbox" />Free</label>
         <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Remove row" @click="rows.splice(index, 1)">✕</button>
       </div>
       <button class="a-btn a-btn-sm a-btn-ghost" @click="rows.push({ title: '', videoLink: '', durationMinutes: '', freePreview: false })">+ Another row</button>

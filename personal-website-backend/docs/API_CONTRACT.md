@@ -1,4 +1,4 @@
-# Bashmobarmeg API contract
+# Ryan Abdaul API contract
 
 ## Connection and conventions
 
@@ -57,6 +57,8 @@ Links work once, for 30 minutes. A reset signs the account out everywhere else.
 ## Ryan profile
 
 The public about profile belongs to Ryan alone. It is not a member resource.
+There is one profile. Every admin account reads and edits that same one.
+`photoPlace` (`size`, `x`, `y`, in % of the photo's square place) says how the photo stands on the About page; an update without it keeps the old one.
 
 `AdminProfile`: `{ "id", "name", "headline", "biography", "photoUrl", "cvUrl", "linkedinUrl", "githubUrl" }`
 
@@ -66,6 +68,7 @@ The public about profile belongs to Ryan alone. It is not a member resource.
 | `GET` | `/admin/profile` | `ADMIN` | — | `200 AdminProfile` |
 | `PUT` | `/admin/profile` | `ADMIN` | `UpdateAdminProfile` | `200 AdminProfile` |
 | `POST` | `/admin/profile/photo` | `ADMIN` | Multipart field `photo` | `200 AdminProfile` |
+| `PUT` | `/admin/profile/animated-timeline` | `ADMIN` | `{ animated }`: the character on the About page timeline | `200 AdminProfile` |
 | `POST` | `/admin/profile/cv` | `ADMIN` | Multipart field `cv` (PDF, up to 10 MB; replaces the old file) | `200 AdminProfile` |
 | `DELETE` | `/admin/profile/cv` | `ADMIN` | — | `200 AdminProfile` |
 
@@ -74,6 +77,17 @@ The public about profile belongs to Ryan alone. It is not a member resource.
 ```
 
 Photo uploads accept JPG, PNG, or WebP files up to 5 MB. The returned `photoUrl` is publicly readable below `/uploads/admin-profile/`.
+
+## Social links
+
+The icons in the footer and on the About page, in the order they are shown.
+`SocialLink`: `{ name, url, icon, color, visible }`. `icon` is a drawn icon (`pixel:tiktok`) or an uploaded picture; `color` looks like `#8328e6`; `url` must start with `https://` or `http://`.
+
+| Method | Path | Access | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/site/social` | Public | — | `200 SocialLink[]`, only the visible ones |
+| `GET` | `/admin/site/social` | `ADMIN` | — | `200 SocialLink[]` |
+| `PUT` | `/admin/site/social` | `ADMIN` | `{ links: SocialLink[] }`: the whole list, up to 20; links left out are removed | `200 SocialLink[]` |
 
 ## Courses, lessons, and sections
 

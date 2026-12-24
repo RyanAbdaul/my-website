@@ -57,12 +57,12 @@ class PasswordResetMailer {
     }
 
     private enum Text {
-        ENGLISH("ltr", "Reset your BashMobarmeg Academy password", "Choose a new password",
+        ENGLISH("ltr", "Reset your Ryan Abdaul password", "Choose a new password",
                 "Someone asked to reset the password of your account. Use this link to choose a new one:",
                 "The link works once, for %d minutes. If you didn't ask for it, ignore this email and nothing changes."),
-        ARABIC("rtl", "تغيير كلمة السر في BashMobarmeg Academy", "اختر كلمة سر جديدة",
-                "وصلنا طلب لتغيير كلمة السر لحسابك. استخدم هذا الرابط لاختيار كلمة سر جديدة:",
-                "الرابط يعمل مرة واحدة ولمدة %d دقيقة. إذا لم تطلب ذلك، تجاهل هذه الرسالة ولن يتغير شيء.");
+        ARABIC("rtl", "تغيير كلمة السر في Ryan Abdaul", "اختار كلمة سر جديدة",
+                "وصلنا طلب لتغيير كلمة السر بتاعة حسابك. افتح اللينك ده واختار كلمة سر جديدة:",
+                "اللينك بيشتغل مرة واحدة، ولمدة %d دقيقة. لو مش انت اللي طلبت، سيب الرسالة دي ومفيش حاجة هتتغير.");
 
         private final String direction;
         private final String subject;
@@ -79,7 +79,7 @@ class PasswordResetMailer {
         }
 
         String plain(String link) {
-            return intro + "\n\n" + link + "\n\n" + note + "\n\nBashMobarmeg Academy\n";
+            return intro + "\n\n" + link + "\n\n" + note + "\n\nRyan Abdaul\n";
         }
 
         /** The link holds only our own address and a URL-safe token, so nothing needs escaping. */
@@ -87,7 +87,7 @@ class PasswordResetMailer {
             return """
                     <div dir="%s" style="background:#1c0f3a;padding:32px 16px;font-family:Arial,sans-serif;color:#ffffff">
                       <div style="max-width:480px;margin:0 auto;background:#2b1759;border:4px solid #000000;padding:28px">
-                        <p style="margin:0 0 20px;font-size:20px;font-weight:bold">BashMobarmeg <span style="color:#c9a6ff">Academy</span></p>
+                        <p style="margin:0 0 20px;font-size:20px;font-weight:bold">Ryan <span style="color:#c9a6ff">Abdaul</span></p>
                         <p style="margin:0 0 24px;font-size:16px;line-height:1.6">%s</p>
                         <p style="margin:0 0 24px"><a href="%s" style="display:inline-block;background:#8328e6;border:4px solid #000000;color:#ffffff;font-size:18px;font-weight:bold;padding:12px 20px;text-decoration:none">%s</a></p>
                         <p style="margin:0;font-size:14px;line-height:1.6;color:#c5b8e2">%s</p>

@@ -4,6 +4,8 @@ import com.ryan.personal_website_backend.course.AccessSource;
 import com.ryan.personal_website_backend.course.CourseAccess;
 import com.ryan.personal_website_backend.course.CourseCatalog;
 import com.ryan.personal_website_backend.course.CourseSummary;
+import com.ryan.personal_website_backend.freelance.ServiceBill;
+import com.ryan.personal_website_backend.freelance.ServiceBilling;
 import com.ryan.personal_website_backend.identity.StudentRef;
 import com.ryan.personal_website_backend.payment.PaymentMethod;
 import com.ryan.personal_website_backend.payment.PaymentQueries;
@@ -53,6 +55,7 @@ class PaymentService implements PaymentQueries, TodaySource {
     private final PaymentSettingsRepo settingsRepo;
     private final CourseCatalog catalog;
     private final CourseAccess access;
+    private final ServiceBilling services;
     private final FileStorage fileStorage;
     private final ApplicationEventPublisher events;
 
@@ -65,14 +68,14 @@ class PaymentService implements PaymentQueries, TodaySource {
             methods.add(new PaymentMethodInfo(PaymentMethod.INSTAPAY, "InstaPay", instapay.address(), instapay.phone(),
                     instapay.qrUrl(), properties.instapay().accountName(), "Your InstaPay phone number, email or IPA address",
                     "e.g. 01012345678 or yourname@instapay",
-                    "Send the exact course price with InstaPay, then upload a screenshot of the success screen."));
+                    "Send the exact amount with InstaPay, then upload a screenshot of the success screen."));
         }
         var vodafone = properties.vodafoneCash();
         if (vodafone.configured()) {
             methods.add(new PaymentMethodInfo(PaymentMethod.VODAFONE_CASH, "Vodafone Cash", vodafone.number(), null,
                     null, vodafone.accountName(), "The Vodafone Cash wallet number you paid from",
                     "e.g. 01012345678",
-                    "Transfer the exact course price to this wallet, then upload a screenshot of the confirmation message."));
+                    "Transfer the exact amount to this wallet, then upload a screenshot of the confirmation message."));
         }
         return new PaymentOptionsResponse(properties.currency(), properties.reviewTime(), methods);
     }
@@ -83,21 +86,13 @@ class PaymentService implements PaymentQueries, TodaySource {
         CourseSummary course = catalog.require(courseId);
         if (!course.purchasable()) throw new BadRequestException("This course is not available for purchase.");
         if (course.free()) throw new BadRequestException("This course is free — just enroll.");
-        if (method == null) throw new BadRequestException("Choose a payment method.");
-        if (options().methods().stream().noneMatch(info -> info.method() == method)) {
-            throw new BadRequestException("This payment method is not available right now.");
-        }
+        requireAvailable(method);
         if (access.hasAccess(student.id(), courseId)) {
             throw new ConflictException("You already have access to this course.");
         }
         if (repo.existsByStudentIdAndCourseIdAndStatus(student.id(), courseId, PaymentStatus.PENDING)) {
             throw new ConflictException("You already sent a payment for this course. We'll review it soon.");
         }
-
-        String phone = normalizePhone(contactPhone, "contact phone");
-        String sender = required(senderAccount, "the account you paid from").trim();
-        if (method == PaymentMethod.VODAFONE_CASH) sender = normalizePhone(sender, "Vodafone Cash number");
-        if (sender.length() > 255) throw new BadRequestException("The sender account is too long.");
 
         PaymentRequest payment = new PaymentRequest();
         payment.setStudentId(student.id());
@@ -106,10 +101,52 @@ class PaymentService implements PaymentQueries, TodaySource {
         payment.setCourseId(course.id());
         payment.setCourseTitle(course.title());
         payment.setAmount(course.price());
+        payment.setContactPhone(normalizePhone(contactPhone, "contact phone"));
+        return send(payment, method, senderAccount, note, receipt);
+    }
+
+    /** Clients have no account: whoever has the link of the request can pay for it. */
+    ServicePaymentResponse servicePage(UUID requestId) {
+        ServiceBill bill = services.bill(requestId);
+        return new ServicePaymentResponse(bill.service(), bill.packageEn(), bill.packageAr(), bill.plan(), bill.amount(), properties.currency(),
+                repo.findByServiceRequestIdOrderByCreatedAtDesc(requestId).stream().map(PaymentService::mine).toList());
+    }
+
+    @Transactional
+    ServicePaymentResponse submitForService(UUID requestId, PaymentMethod method, String senderAccount, String note, MultipartFile receipt) {
+        ServiceBill bill = services.bill(requestId);
+        if (repo.existsByServiceRequestIdAndStatus(requestId, PaymentStatus.PENDING)) {
+            throw new ConflictException("You already sent a payment. We'll review it soon.");
+        }
+        if (bill.amount() == null) throw new ConflictException("There is nothing to pay right now.");
+        requireAvailable(method);
+
+        PaymentRequest payment = new PaymentRequest();
+        payment.setServiceRequestId(requestId);
+        payment.setStudentName(bill.clientName());
+        payment.setStudentEmail(bill.email());
+        payment.setContactPhone(bill.phone());
+        payment.setCourseTitle(bill.title());
+        payment.setAmount(bill.amount());
+        send(payment, method, senderAccount, note, receipt);
+        return servicePage(requestId);
+    }
+
+    private void requireAvailable(PaymentMethod method) {
+        if (method == null) throw new BadRequestException("Choose a payment method.");
+        if (options().methods().stream().noneMatch(info -> info.method() == method)) {
+            throw new BadRequestException("This payment method is not available right now.");
+        }
+    }
+
+    /** What a payment for a course and one for a service have in common. */
+    private MyPaymentResponse send(PaymentRequest payment, PaymentMethod method, String senderAccount, String note, MultipartFile receipt) {
+        String sender = required(senderAccount, "the account you paid from").trim();
+        if (method == PaymentMethod.VODAFONE_CASH) sender = normalizePhone(sender, "Vodafone Cash number");
+        if (sender.length() > 255) throw new BadRequestException("The sender account is too long.");
         payment.setCurrency(properties.currency());
         payment.setMethod(method);
         payment.setSenderAccount(sender);
-        payment.setContactPhone(phone);
         payment.setStudentNote(note == null || note.isBlank() ? null : note.trim());
         payment.setReceiptKey(fileStorage.storeImage(receipt, "payment-receipts", FileStorage.Visibility.PRIVATE));
         repo.save(payment);
@@ -142,15 +179,18 @@ class PaymentService implements PaymentQueries, TodaySource {
         return fileStorage.loadPrivate(payment(id).getReceiptKey());
     }
 
-    /** Opens the course for the student. */
+    /** Opens the course for the student, or takes the money off a client's bill. */
     @Transactional
     AdminPaymentResponse approve(UUID id, ApproveRequest request) {
         PaymentRequest payment = payment(id);
         requireStatus(payment, PaymentStatus.PENDING);
-        if (payment.getStudentId() == null || payment.getCourseId() == null) {
+        if (payment.getServiceRequestId() != null) {
+            services.settle(payment.getServiceRequestId(), payment.getAmount());
+        } else if (payment.getStudentId() == null || payment.getCourseId() == null) {
             throw new ConflictException("The student account or the course no longer exists.");
+        } else {
+            access.grant(payment.getStudentId(), payment.getCourseId(), AccessSource.PAYMENT);
         }
-        access.grant(payment.getStudentId(), payment.getCourseId(), AccessSource.PAYMENT);
         payment.setStatus(PaymentStatus.APPROVED);
         payment.setAdminNote(request == null ? null : blankToNull(request.note()));
         payment.setReviewedAt(Instant.now());
@@ -282,7 +322,7 @@ class PaymentService implements PaymentQueries, TodaySource {
 
     private static AdminPaymentResponse admin(PaymentRequest p) {
         return new AdminPaymentResponse(p.getId(), p.getStudentId(), p.getStudentName(), p.getStudentEmail(),
-                p.getCourseId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
+                p.getCourseId(), p.getServiceRequestId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
                 p.getSenderAccount(), p.getContactPhone(), p.getStudentNote(),
                 "/api/admin/payments/" + p.getId() + "/receipt", p.getStatus(), p.getAdminNote(),
                 p.getRefundReference(), p.getCreatedAt(), p.getReviewedAt(), p.getRefundedAt());

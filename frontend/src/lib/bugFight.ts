@@ -4,14 +4,15 @@ import { ICONS, PALETTE } from './sprites'
  * The small boy fighting bugs, drawn one low-resolution frame at a time. The scene is a loop of three hits;
  * everything is worked out from the frame number, so it never drifts and any frame can be shown on its own.
  */
-export const FIGHT_W = 180
+/** Wider than any page, so the bugs walk in from the page's edge and never appear in the middle of it. */
+export const FIGHT_W = 640
 export const FIGHT_H = 46
 export const FIGHT_FPS = 12
 /** A good still, for visitors who prefer no motion: the moment a slash lands. */
 export const FIGHT_STILL = 32
 
 const rows = (art: string) => art.trim().split('\n').map((line) => line.trim())
-const HEAD = rows(`
+export const HEAD = rows(`
   .....K..K.K.......
   ..K.KKKKKKK.K.....
   ..KKKKKKKKKKKK.K..
@@ -26,14 +27,14 @@ const HEAD = rows(`
   ..KKSSSSSWWWWSKK..
   ...KKDSSSSSSDKK...
 `)
-const TORSO = rows(`
+export const TORSO = rows(`
   ...KQODDDDDDOQK...
   ....KOPQZZQPOK....
   ....KOOOZZOOOK....
   ....KQOOZZOOQK....
   ....KKKKKKKKKK....
 `)
-const LEGS = {
+export const LEGS = {
   stand: rows(`
     ...KJJJJKKJJJJK...
     ...KBBBBKKBBBBK...
@@ -60,7 +61,7 @@ const SHELL = `
   .KKK11K111K112K
   ..KKK22222222K.
 `
-const BUG = [
+export const BUG = [
   rows(SHELL + '  ..KKKKKKKKKKK..\n  .K..K...K..K...\n'),
   rows(SHELL + '  ..KKKKKKKKKKK..\n  ...K..K...K..K.\n'),
 ]
@@ -78,7 +79,7 @@ const WINGS = [
     KIIIIIIIIK.
   `),
 ]
-const SHELLS = { red: ['R', 'M'], green: ['L', 'V'], violet: ['F', 'O'] } as const
+export const SHELLS = { red: ['R', 'M'], green: ['L', 'V'], violet: ['F', 'O'] } as const
 
 type Move = 'slash' | 'leap' | 'slam'
 /** `at` is the frame each blow lands. */
@@ -157,11 +158,15 @@ export function drawFight(image: ImageData, frame: number) {
     const colors: Record<string, string> = flash ? { 1: 'W', 2: 'W', K: 'W' } : { 1: light, 2: dark }
     const step = Math.floor(frame / 2) % 2
     const floor = GROUND - 9
-    if (f < 0) {
-      const x = HIT_X - f * BUG_SPEED
-      const y = flying ? floor - 13 + Math.round(Math.sin(f * 0.6) * 1.5) : floor
+    // Those on their way: the next one, and behind it the ones of later rounds.
+    for (let away = f < 0 ? -f : LOOP - f; HIT_X + away * BUG_SPEED < FIGHT_W; away += LOOP) {
+      const x = HIT_X + away * BUG_SPEED
+      const y = flying ? floor - 13 - Math.round(Math.sin(away * 0.6) * 1.5) : floor
       if (flying) sprite(WINGS[step]!, x + 3, y - 3)
-      sprite(BUG[step]!, x, y, colors)
+      sprite(BUG[step]!, x, y, flash ? { 1: light, 2: dark } : colors)
+    }
+    if (f < 0) {
+      // Not here yet.
     } else if (hit.move === 'slam') {
       // Flattened, then gone.
       if (f <= 6) sprite([BUG[0]![2]!, BUG[0]![5]!, BUG[0]![6]!], HIT_X, GROUND - 3, colors)

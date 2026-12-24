@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.event.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
 import com.ryan.personal_website_backend.shared.ActivityNote;
@@ -31,7 +32,7 @@ import java.util.UUID;
  * @param startsAtCairo the same moment on a clock in Cairo, which is how events are announced and edited
  * @param joinUrl       only for students who signed up, and the admin
  */
-record EventView(UUID id, String title, String description, Instant startsAt, LocalDateTime startsAtCairo, Instant endsAt,
+record EventView(UUID id, @Localized String title, @Localized String description, Instant startsAt, LocalDateTime startsAtCairo, Instant endsAt,
                  int durationMinutes, Integer capacity, long signups, boolean signedUp, boolean cancelled, boolean draft,
                  String joinUrl, String recordingUrl) {
 }

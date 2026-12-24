@@ -40,9 +40,13 @@ class StudentDirectoryImpl implements StudentDirectory {
     }
 
     @Override
+    public Optional<StudentRef> findByEmail(String email) {
+        return studentRepo.findByUser_Email(email).map(StudentDirectoryImpl::toRef);
+    }
+
+    @Override
     public StudentRef requireByEmail(String email) {
-        return studentRepo.findByUser_Email(email)
-                .map(StudentDirectoryImpl::toRef)
+        return findByEmail(email)
                 .orElseThrow(() -> new NotFoundException("No student profile exists for this account."));
     }
 

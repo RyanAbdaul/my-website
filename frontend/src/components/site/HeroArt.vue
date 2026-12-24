@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { HeroLayer, HeroSettings } from '@/lib/hero'
-import boy640 from '@/assets/hero/coding-boy-640.webp'
-import boy1100 from '@/assets/hero/coding-boy-1100.webp'
+import boy from '@/assets/hero/boy-purple.png'
 import PixelSword from '@/components/pixel/PixelSword.vue'
 
 /**
@@ -27,7 +26,7 @@ const sword = computed(() => props.hero.sword)
   <div class="hero-art" :class="{ editing }">
     <div class="layer" data-layer="character" :class="{ selected: selected === 'character' }" :style="style(character)">
       <img v-if="character.imageUrl" :src="character.imageUrl" alt="" draggable="false" fetchpriority="high" decoding="async" />
-      <img v-else :srcset="`${boy640} 640w, ${boy1100} 1100w`" sizes="(max-width: 860px) 80vw, 560px" :src="boy1100" alt="" width="1100" height="1100" draggable="false" fetchpriority="high" decoding="async" />
+      <img v-else class="pixels" :src="boy" alt="" width="140" height="140" draggable="false" fetchpriority="high" decoding="async" />
     </div>
     <div v-if="hero.swordVisible" class="layer" data-layer="sword" :class="{ selected: selected === 'sword' }" :style="style(sword)">
       <div v-if="sword.imageUrl" :class="{ float: hero.swordFloat && !editing }">
@@ -42,6 +41,8 @@ const sword = computed(() => props.hero.sword)
 .hero-art { position: relative; aspect-ratio: 1; width: 100%; }
 .layer { position: absolute; }
 .layer img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+/* The built-in character is stored one image pixel per art pixel; uploaded pictures scale normally. */
+.layer .pixels { image-rendering: pixelated; }
 .float { animation: float 3.6s steps(6) infinite alternate; }
 @keyframes float { to { transform: translateY(-12px); } }
 .editing .layer { cursor: grab; touch-action: none; }

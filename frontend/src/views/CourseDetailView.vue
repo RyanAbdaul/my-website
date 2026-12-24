@@ -38,7 +38,7 @@ const rejected = computed(() => {
 })
 const sectionCount = computed(() => sections.value.length)
 const rating = computed(() => (reviews.value.length ? reviews.value.reduce((sum, r) => sum + r.rating, 0) / reviews.value.length : 0))
-const firstPreview = computed(() => sections.value.flatMap((s) => s.units.flatMap((u) => u.lessons)).find((l) => l.freePreview))
+const freeLessons = computed(() => sections.value.flatMap((s) => s.units.flatMap((u) => u.lessons)).filter((l) => l.free))
 const alreadyReviewed = computed(() => !!currentUser.value?.name && reviews.value.some((r) => r.studentName === currentUser.value?.name))
 const signInLink = computed(() => ({ path: '/auth', query: { mode: 'register', redirect: route.fullPath } }))
 
@@ -52,7 +52,7 @@ onMounted(async () => {
     course.value = details
     sections.value = outline
     reviews.value = list
-    document.title = `${details.title} · BashMobarmeg Academy`
+    document.title = `${details.title} · Ryan Abdaul`
   } catch {
     notFound.value = true
     return
@@ -162,7 +162,7 @@ async function submitReview() {
               <p class="s-hint">{{ t('Transfer the price with InstaPay or Vodafone Cash, upload a screenshot, and the course opens once we approve it.') }}</p>
             </template>
 
-            <button v-if="firstPreview && !enrolled" class="s-btn s-btn-block" style="margin-top: .75rem" @click="preview = firstPreview"><PixelIcon name="play" />{{ t('Watch a free preview') }}</button>
+            <RouterLink v-if="freeLessons[0] && !enrolled && !isAdmin" :to="{ name: 'course-content', params: { courseId }, query: { lesson: freeLessons[0].id } }" class="s-btn s-btn-block" style="margin-top: .75rem"><PixelIcon name="play" />{{ t('Watch {videos} free', { videos: plural(freeLessons.length, 'video') }) }}</RouterLink>
 
             <div v-if="isSignedIn && !enrolled && !free && !pending" class="code">
               <button v-if="!showCode" class="link" @click="showCode = true">{{ t('Have an access code?') }}</button>

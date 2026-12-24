@@ -64,6 +64,22 @@ class PaymentController {
         return payments.mine(studentDirectory.requireByEmail(authentication.getName()).id());
     }
 
+    @GetMapping("/payments/services/{requestId}")
+    ServicePaymentResponse servicePage(@PathVariable UUID requestId) {
+        return payments.servicePage(requestId);
+    }
+
+    @PostMapping(path = "/payments/services/{requestId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @RateLimit(RateLimitTier.STRICT)
+    ServicePaymentResponse payForService(@PathVariable UUID requestId,
+                                         @RequestParam PaymentMethod method,
+                                         @RequestParam String senderAccount,
+                                         @RequestParam(required = false) String note,
+                                         @RequestParam MultipartFile receipt) {
+        return payments.submitForService(requestId, method, senderAccount, note, receipt);
+    }
+
     // ------------------------------------------------------------ admin
 
     @GetMapping("/admin/payments")

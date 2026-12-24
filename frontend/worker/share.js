@@ -2,7 +2,7 @@
 // worker writes the page's title, description and picture into the HTML it serves.
 import { ITEM_SCENE, isPictureUrl, itemFor, parseCover } from '../src/lib/sprites.ts'
 
-const SITE = 'BashMobarmeg Academy'
+const SITE = 'Ryan Abdaul'
 const API_TIMEOUT_MS = 2500
 const BOTS = /bot\b|crawl|spider|facebookexternalhit|facebookcatalog|whatsapp|slack|discord|telegram|embedly|preview|pinterest|skype|vkshare|redditbot/i
 
@@ -29,6 +29,7 @@ const PAGES = {
   '/articles': { title: 'Articles', description: 'Lessons learned while building software and teaching it.', ...card('book') },
   '/videos': { title: 'Video reflections', description: 'What I learned making each video, what I would change, and the code.', ...card('idea') },
   '/events': { title: 'Live events', description: 'Join live, ask your questions, or watch the recording later.', ...card('rocket') },
+  '/services': { title: 'Services', description: 'Websites at the price of the server, bug fixes and new features.', ...card('web') },
   '/feeds': { title: 'Programming shorts', description: 'One programming idea at a time, in under a minute.', ...card('phone') },
 }
 

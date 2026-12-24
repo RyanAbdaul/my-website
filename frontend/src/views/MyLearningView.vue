@@ -4,16 +4,19 @@ import { useRouter } from 'vue-router'
 import CourseCover from '@/components/pixel/CourseCover.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import ProgressTrail from '@/components/pixel/ProgressTrail.vue'
+import BillDownload from '@/components/site/BillDownload.vue'
+import ProjectList from '@/components/site/ProjectList.vue'
 import { api } from '@/lib/api'
 import { currentUser, verifyAdminAccess } from '@/lib/auth'
 import { formatDate, price } from '@/lib/format'
 import { key, t } from '@/lib/i18n'
-import type { MyAssignment, MyCourse, MyPayment, SubmissionStatus } from '@/lib/types'
+import type { MyAssignment, MyCourse, MyPayment, MyProject, SubmissionStatus } from '@/lib/types'
 
 const router = useRouter()
 const courses = ref<MyCourse[] | null>(null)
 const payments = ref<MyPayment[]>([])
 const assignments = ref<MyAssignment[]>([])
+const projects = ref<MyProject[]>([])
 const assignmentFilter = ref<'ALL' | SubmissionStatus>('ALL')
 const visibleAssignments = computed(() =>
   assignments.value.filter((a) => assignmentFilter.value === 'ALL' || a.latest.status === assignmentFilter.value),
@@ -30,11 +33,13 @@ const accountMessage = ref('')
 const accountError = ref('')
 
 onMounted(async () => {
-  const [mine, paid, work] = await Promise.all([
+  const [mine, paid, work, services] = await Promise.all([
     api<MyCourse[]>('/enrollments/me').catch(() => []),
     api<MyPayment[]>('/payments/me').catch(() => []),
     api<MyAssignment[]>('/assignments/me').catch(() => []),
+    api<MyProject[]>('/services/mine').catch(() => []),
   ])
+  projects.value = services
   assignments.value = work
   courses.value = mine
   payments.value = paid
@@ -86,6 +91,13 @@ async function changePassword() {
   <section class="s-section" style="padding-bottom: 2.25rem">
     <div class="s-container">
       <h1 class="s-h1">{{ currentUser?.name ? t('Welcome back, {name}', { name: currentUser.name.split(' ')[0]! }) : t('Welcome back') }}</h1>
+    </div>
+  </section>
+
+  <section v-if="projects.length" id="projects" class="s-container" style="margin-bottom: 2.5rem">
+    <div class="s-card s-card-pad">
+      <h2 class="s-h3">{{ t('My projects') }}</h2>
+      <ProjectList :projects="projects" />
     </div>
   </section>
 
@@ -147,10 +159,12 @@ async function changePassword() {
             <span class="s-small s-muted">{{ t('{price} with {method}, {date}', { price: price(payment.amount, payment.currency), method: payment.method === 'INSTAPAY' ? t('InstaPay') : t('Vodafone Cash'), date: formatDate(payment.createdAt) }) }}</span>
             <span v-if="payment.status === 'PENDING'" class="s-small s-muted">{{ t('We\'ll open the course within 24–48 hours.') }} <RouterLink v-if="payment.courseId" :to="{ name: 'checkout', params: { courseId: payment.courseId } }" class="s-accent">{{ t('Check the status') }}</RouterLink></span>
             <span v-if="payment.adminNote && payment.status !== 'APPROVED'" class="s-small note">“<bdi>{{ payment.adminNote }}</bdi>”</span>
+            <BillDownload v-if="payment.status === 'APPROVED'" class="bill" :bill="{ title: payment.courseTitle, lines: [], payments: [payment], name: currentUser?.name }" />
           </div>
           <span class="s-chip" :class="statusClass[payment.status]">{{ t(statusText[payment.status]) }}</span>
         </li>
       </ul>
+      <p v-if="payments.some((payment) => payment.status === 'APPROVED')" class="s-hint">{{ t('Keep the bill with you, in case there is ever a problem.') }}</p>
     </div>
 
     <div class="side">
@@ -199,6 +213,7 @@ async function changePassword() {
 .payments li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1rem 0; border-top: 3px solid var(--color-line); }
 .payments li > div { display: grid; gap: .25rem; min-width: 0; }
 .note { color: var(--color-danger); }
+.bill { margin-top: .5rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .3rem; }
 .assignment-link { color: inherit; text-decoration: none; }
 .assignment-link:hover { color: var(--color-gold); }

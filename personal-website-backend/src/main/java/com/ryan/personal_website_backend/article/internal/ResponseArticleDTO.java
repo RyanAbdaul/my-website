@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.article.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -13,7 +14,9 @@ import java.util.UUID;
 @Builder
 public class ResponseArticleDTO {
     private UUID id;
+    @Localized
     private String title;
+    @Localized
     private String content;
     /** When it was published; for a draft, when it was started. */
     private Timestamp createTime;
@@ -22,5 +25,6 @@ public class ResponseArticleDTO {
     private String youtubeId;
     private UUID courseId;
     /** Null when visitors can't open the course. */
+    @Localized
     private String courseTitle;
 }

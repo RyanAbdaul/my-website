@@ -3,6 +3,7 @@ package com.ryan.personal_website_backend;
 import com.ryan.personal_website_backend.notification.internal.CollectingPush;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.mock.web.MockMultipartFile;
@@ -18,12 +19,14 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -82,6 +85,36 @@ class AdminToolsIntegrationTest extends AdminTestSupport {
         as(admin, post("/admin/push/subscriptions"), PHONE.formatted("x").replace("BCVx", "????")).andExpect(status().isBadRequest());
     }
 
+    /** The site has one owner: whichever admin account saves the profile, visitors see it. */
+    @Test
+    void everyAdminEditsTheSamePublicProfile() throws Exception {
+        String profile = "{\"name\":\"Ryan\",\"headline\":\"%s\"}";
+        ok(as(admin, put("/admin/profile"), profile.formatted("Teacher")));
+        String second = register("Second", "second@tools.test");
+        jdbc.update("INSERT INTO user_authorities (user_id, authority) SELECT id, 'ROLE_ADMIN' FROM users WHERE email = 'second@tools.test'");
+        second = read(mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"second@tools.test\",\"password\":\"password123\"}")), "$.token");
+
+        as(second, get("/admin/profile")).andExpect(jsonPath("$.headline").value("Teacher"));
+        ok(as(second, put("/admin/profile"), profile.formatted("Engineer")));
+        mvc.perform(get("/profile")).andExpect(jsonPath("$.headline").value("Engineer"));
+        as(admin, get("/admin/profile")).andExpect(jsonPath("$.headline").value("Engineer"));
+
+        // The photo's size and place; saving without them changes nothing.
+        String placed = "{\"name\":\"Ryan\",\"photoPlace\":{\"size\":%s,\"x\":45,\"y\":104.5}}";
+        mvc.perform(get("/profile")).andExpect(jsonPath("$.photoPlace.size").value(100.0));
+        ok(as(admin, put("/admin/profile"), placed.formatted("85")));
+        ok(as(admin, put("/admin/profile"), profile.formatted("Engineer")));
+        mvc.perform(get("/profile")).andExpect(jsonPath("$.photoPlace.size").value(85.0)).andExpect(jsonPath("$.photoPlace.y").value(104.5));
+        as(admin, put("/admin/profile"), placed.formatted("900")).andExpect(status().isBadRequest());
+
+        // The switch for the animated timeline stays as it is when the profile is saved.
+        mvc.perform(get("/profile")).andExpect(jsonPath("$.animatedTimeline").value(true));
+        ok(as(admin, put("/admin/profile/animated-timeline"), "{\"animated\":false}"));
+        ok(as(admin, put("/admin/profile"), profile.formatted("Engineer")));
+        mvc.perform(get("/profile")).andExpect(jsonPath("$.animatedTimeline").value(false)).andExpect(jsonPath("$.photoPlace.size").value(85.0));
+        mvc.perform(put("/admin/profile/animated-timeline").contentType(MediaType.APPLICATION_JSON).content("{\"animated\":true}")).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void savedRepliesAndVideoLookup() throws Exception {
         String reply = "{\"title\":\"NOT IN\",\"body\":\"NOT IN fails with NULLs.\"}";
@@ -93,6 +126,35 @@ class AdminToolsIntegrationTest extends AdminTestSupport {
         as(admin, get("/admin/youtube").param("url", "https://youtube.com/shorts/abcdefghijk?si=x")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.youtubeId").value("abcdefghijk")).andExpect(jsonPath("$.isShort").value(true)).andExpect(jsonPath("$.title").isEmpty());
         as(admin, get("/admin/youtube").param("url", "https://evil.example/abcdefghijk")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void socialLinksKeepTheirOrderAndHiddenOnesStayPrivate() throws Exception {
+        String tiktok = social("TikTok", "https://www.tiktok.com/@ryan", "pixel:tiktok", "#111111", true);
+        String github = social("GitHub", "https://github.com/ryan", "/api/uploads/site/cat.webp", "#8328E6", true);
+        String hidden = social("X", "https://x.com/ryan", "pixel:x", "#000000", false);
+        ok(as(admin, put("/admin/site/social"), "{\"links\":[" + tiktok + "," + hidden + "," + github + "]}"));
+        mvc.perform(get("/site/social")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("TikTok")).andExpect(jsonPath("$[1].color").value("#8328e6"));
+        as(admin, get("/admin/site/social")).andExpect(jsonPath("$", hasSize(3))).andExpect(jsonPath("$[1].visible").value(false));
+
+        ok(as(admin, put("/admin/site/social"), "{\"links\":[" + github + "," + tiktok + "]}")); // reordered, one removed
+        mvc.perform(get("/site/social")).andExpect(jsonPath("$", hasSize(2))).andExpect(jsonPath("$[0].name").value("GitHub"));
+        as(admin, get("/admin/activity")).andExpect(content().string(containsString("Changed the social links")));
+
+        for (String bad : List.of(social("X", "javascript:alert(1)", "pixel:x", "#000000", true), social("X", "", "pixel:x", "#000000", true),
+                social("X", "https://x.com", "pixel:x", "red;}", true), social("X", "https://x.com", "javascript:x", "#000000", true))) {
+            as(admin, put("/admin/site/social"), "{\"links\":[" + bad + "]}").andExpect(status().isBadRequest());
+        }
+        String student = register("Student", "social@tools.test");
+        as(student, put("/admin/site/social"), "{\"links\":[]}").andExpect(status().isForbidden());
+        mvc.perform(get("/site/social")).andExpect(jsonPath("$", hasSize(2)));
+        ok(as(admin, put("/admin/site/social"), "{\"links\":[]}"));
+        mvc.perform(get("/site/social")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    private static String social(String name, String url, String icon, String color, boolean visible) {
+        return "{\"name\":\"%s\",\"url\":\"%s\",\"icon\":\"%s\",\"color\":\"%s\",\"visible\":%s}".formatted(name, url, icon, color, visible);
     }
 
     @Test

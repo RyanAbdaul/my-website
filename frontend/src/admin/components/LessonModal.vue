@@ -22,6 +22,7 @@ const unitOptions = computed(() =>
     section.units.map((unit) => ({ id: unit.id, label: `${section.orderIndex}.${unit.orderIndex}  ${section.title} › ${unit.title}` })),
   ),
 )
+const unitIsFree = computed(() => props.curriculum.sections.some((section) => section.units.some((unit) => unit.id === props.lesson.unitId && unit.freePreview)))
 const embed = computed(() => {
   const link = form.value.videoLink
   const youtube = link.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)?.[1]
@@ -61,7 +62,9 @@ async function save() {
       <iframe v-if="embed" :src="embed" class="preview" title="Video preview" allowfullscreen loading="lazy" />
       <div class="a-grid-2 a-field">
         <div><label class="a-label" for="lessonmodal-f3">Duration (minutes)</label><input id="lessonmodal-f3" v-model="form.durationMinutes" class="a-input" type="number" min="0" /></div>
-        <div style="align-self: end; padding-bottom: 10px"><label class="a-check"><input v-model="form.freePreview" type="checkbox" />Free preview — anyone can watch</label></div>
+        <div style="align-self: end; padding-bottom: 10px"><label class="a-check"><input v-model="form.freePreview" type="checkbox" />Free: anyone can watch</label>
+          <p v-if="lesson.free && !lesson.freePreview" class="a-hint">Already free because {{ unitIsFree ? 'its whole unit is free' : 'it is one of the first videos of the course' }}.</p>
+        </div>
       </div>
       <div class="a-field"><label class="a-check"><input v-model="form.draft" type="checkbox" />Draft: students can't see it yet</label></div>
       <div class="a-field">

@@ -94,6 +94,10 @@ async function saveRename() {
   const path = item.kind === 'section' ? `/admin/sections/${item.id}` : `/admin/units/${item.id}`
   if (await change(path, 'PUT', { title: item.title.trim() })) renaming.value = null
 }
+const openUnit = (unit: Unit, free: boolean) =>
+  change(`/admin/units/${unit.id}`, 'PUT', { title: unit.title, description: unit.description, freePreview: free }, free ? 'Anyone can watch this unit now.' : 'This unit is no longer free.')
+const whyFree = (unit: Unit, lesson: Lesson) =>
+  lesson.freePreview ? 'Anyone can watch it: you marked this video as free' : unit.freePreview ? 'Anyone can watch it: the whole unit is free' : 'Anyone can watch it: it is one of the first videos of the course'
 async function removeSection(section: Section) {
   const count = section.units.reduce((sum, unit) => sum + unit.lessons.length, 0)
   const ok = await confirm({ title: `Delete “${section.title}”?`, message: `This deletes ${section.units.length} unit(s) and ${count} video(s) inside it. You can bring it back from the trash for 30 days.`, confirmLabel: 'Delete section', danger: true })
@@ -167,7 +171,9 @@ async function saveDetails(input: CourseInput) {
   busy.value = true
   const saved = await run(() => api<CourseDetails>(`/admin/courses/${courseId}`, { method: 'PUT', body: JSON.stringify(input) }), 'Course details saved.')
   busy.value = false
-  if (saved) course.value = saved
+  if (!saved) return
+  course.value = saved
+  await reloadCurriculum() // the price and the number of free videos change what is free
 }
 async function deleteCourse() {
   if (!course.value) return
@@ -213,7 +219,7 @@ async function deleteCourse() {
     <template v-if="tab === 'content'">
       <div v-if="!curriculum" class="a-stack"><div v-for="n in 3" :key="n" class="a-skeleton" style="height: 90px" /></div>
       <template v-else>
-        <p class="a-muted a-small" style="margin: 0 0 12px"><span class="mouse">Drag ⋮⋮ handles to reorder or move videos between units. </span>Changes save instantly.</p>
+        <p class="a-muted a-small" style="margin: 0 0 12px"><span class="mouse">Drag ⋮⋮ handles to reorder or move videos between units. </span>Changes save instantly.<template v-if="course?.freeLessons"> The first {{ course.freeLessons === 1 ? 'video is' : `${course.freeLessons} videos are` }} free. <button class="link" @click="tab = 'details'">Change</button></template></p>
 
         <section v-if="curriculum.unassignedLessons.length" class="a-card unassigned">
           <div class="a-card-head"><h3>Not in a unit yet ({{ curriculum.unassignedLessons.length }})</h3><span class="a-small a-muted">Students can't see these — drag them into a unit or edit to choose one.</span></div>
@@ -261,6 +267,7 @@ async function deleteCourse() {
                 </template>
                 <h3 v-else @dblclick="renaming = { kind: 'unit', id: unit.id, title: unit.title }"><span class="a-muted">Unit {{ section.orderIndex }}.{{ unit.orderIndex }} ·</span> {{ unit.title }}</h3>
                 <div class="a-spacer" />
+                <label class="a-check a-small" title="Anyone can watch every video in this unit, also the ones you add later"><input type="checkbox" :checked="unit.freePreview" :disabled="busy" @click.prevent="openUnit(unit, !unit.freePreview)" />Free unit</label>
                 <button class="a-btn a-btn-sm" @click="addVideosFor = { unitId: unit.id }">+ Videos</button>
                 <button class="a-btn a-btn-ghost a-btn-sm" @click="renaming = { kind: 'unit', id: unit.id, title: unit.title }">Rename</button>
                 <button class="a-btn a-btn-ghost a-btn-sm danger" @click="removeUnit(unit)">Delete</button>
@@ -277,7 +284,7 @@ async function deleteCourse() {
                 <span class="num a-muted">{{ lesson.orderIndex }}</span>
                 <span class="title" @dblclick="editingLesson = lesson">{{ lesson.title }}</span>
                 <span v-if="lesson.draft" class="a-badge a-badge-warn">Draft</span>
-                <span v-if="lesson.freePreview" class="a-badge a-badge-accent">Preview</span>
+                <span v-if="lesson.free" class="a-badge a-badge-accent" :title="whyFree(unit, lesson)">Free</span>
                 <span v-if="!lesson.videoLink" class="a-badge a-badge-warn">No video link</span>
                 <button v-if="lesson.resourceCount" class="a-badge extra" title="Resources" @click="extrasFor = { lesson, tab: 'resources' }">📎 {{ lesson.resourceCount }}</button>
                 <button v-if="lesson.assignmentCount" class="a-badge a-badge-accent extra" title="Assignments" @click="extrasFor = { lesson, tab: 'assignments' }">📝 {{ lesson.assignmentCount }}</button>
@@ -380,6 +387,7 @@ async function deleteCourse() {
   .lesson .tools { flex: 1 1 100%; flex-wrap: wrap; }
   .units { padding: 8px; }
 }
+.link { background: none; border: 0; padding: 0; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: var(--cursor-pointer); }
 .danger:hover { color: var(--a-danger); }
 .extra { cursor: var(--cursor-pointer); background: transparent; }
 </style>

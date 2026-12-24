@@ -42,15 +42,15 @@ const steps = [
   <section class="hero">
     <div class="s-container hero-grid">
       <div class="copy">
-        <h1 class="s-h1">{{ t('Code. Learn.') }}<br />{{ t('Build the future.') }}</h1>
-        <p class="s-lead">{{ t('Project-first programming courses that take you from your first line of code to real, working applications, explained simply.') }}</p>
+        <h1 class="s-h1">{{ t('Master the basics.') }}<br />{{ t('Put AI to work.') }}</h1>
+        <p class="s-lead">{{ t('Anyone can ask AI for code. You stand out when you understand it. Learn programming by building real projects, explained simply from the first line.') }}</p>
         <div class="cta">
           <RouterLink to="/courses" class="s-btn s-btn-primary">{{ t('Browse courses') }}</RouterLink>
           <RouterLink v-if="isSignedIn" to="/learn" class="s-btn">{{ t('Continue learning') }}</RouterLink>
           <a v-else href="#how" class="s-btn">{{ t('How it works') }}</a>
         </div>
       </div>
-      <!-- Before the art, so the bugs come out from behind the big character. -->
+      <!-- Before the art, so the bugs pass behind the big character. -->
       <BugFight class="bug-fight" />
       <div class="art" aria-hidden="true">
         <HeroArt v-if="hero" :hero="hero" />
@@ -142,14 +142,16 @@ const steps = [
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0; margin-inline-start: -4px; }
 /* The boy stands behind the ground, so his picture's cut edge never shows. */
 .art { position: relative; align-self: end; justify-self: end; aspect-ratio: 1; max-width: 560px; width: 100%; }
-.bug-fight { position: absolute; inset-inline-start: 0; bottom: 64px; width: 720px; }
+.bug-fight { position: absolute; left: 0; bottom: 64px; width: 2560px; max-width: none; }
+/* In Arabic the big character stands on the left, so the fight starts beside him. The bugs always come from the right edge. */
+[dir='rtl'] .bug-fight { left: calc(min(560px, 47%) - 60px); }
 .hero-ground { position: absolute; z-index: 1; inset: auto 0 0; height: 64px; border-bottom: 4px solid var(--color-line); }
 @media (max-width: 860px) {
   /* Phones: the big character fills the ground, so the fight gets a tunnel underneath it. */
   .hero { --tunnel: 168px; background-position: center bottom calc(48px + var(--tunnel)); }
   .hero::after { content: ''; position: absolute; inset: auto 0 0; height: var(--tunnel); background: linear-gradient(var(--color-line) 0 4px, transparent 4px), url('@/assets/pixel/edge.png') 0 100% / 64px 16px repeat-x, var(--color-well); image-rendering: pixelated; }
   .hero-ground { bottom: var(--tunnel); }
-  .bug-fight { z-index: 1; inset-inline-start: -16px; bottom: 16px; width: 540px; }
+  .bug-fight, [dir='rtl'] .bug-fight { z-index: 1; left: -16px; bottom: 16px; width: 1920px; }
   .hero-grid { grid-template-columns: 1fr; gap: 0; min-height: 0; padding-bottom: calc(64px + var(--tunnel)); }
   .copy { padding-block: 2.5rem 1rem; }
   .art { justify-self: center; max-width: min(300px, 74vw); margin-top: 3.5rem; }

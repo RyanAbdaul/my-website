@@ -40,6 +40,10 @@ class Unit implements Positioned {
     @Column(name = "order_index")
     private Integer orderIndex;
 
+    /** Every video in the unit is free to watch, also the ones added later. */
+    @Column(name = "free_preview", nullable = false)
+    private boolean freePreview;
+
     @CreationTimestamp
     @Column(name = "created_time", updatable = false)
     private Timestamp createTime;

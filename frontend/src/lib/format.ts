@@ -3,6 +3,9 @@ import { locale, t } from './i18n'
 export const price = (amount: number | null | undefined, currency = 'EGP') =>
   amount == null ? '' : Number(amount) === 0 ? t('Free') : `${Number(amount).toLocaleString('en-US')} ${t(currency)}`
 
+/** On the bill and in the admin panel, so a client's bill can be found. */
+export const billNumber = (paymentId: string) => `RA-${paymentId.slice(0, 8).toUpperCase()}`
+
 export function duration(totalMinutes: number | null | undefined) {
   if (!totalMinutes) return ''
   const hours = Math.floor(totalMinutes / 60)

@@ -24,7 +24,7 @@ const page = window.location.origin + route.path
 onMounted(async () => {
   try {
     event.value = await api<SiteEvent>(`/events/${route.params.eventId}`)
-    document.title = `${event.value.title} · BashMobarmeg Academy`
+    document.title = `${event.value.title} · Ryan Abdaul`
   } catch (reason) {
     problem.value = reason instanceof ApiError && reason.status === 404 ? 'missing' : 'failed'
   }

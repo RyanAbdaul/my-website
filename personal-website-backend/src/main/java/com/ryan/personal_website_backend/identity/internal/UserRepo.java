@@ -13,5 +13,5 @@ interface UserRepo extends JpaRepository<User, UUID> {
 
     boolean existsByAuthorities_Authority(String authority);
 
-    Optional<User> findFirstByAuthorities_AuthorityAndDisplayNameIsNotNull(String authority);
+    Optional<User> findFirstByAuthorities_AuthorityAndDisplayNameIsNotNullOrderByCreatedAtAsc(String authority);
 }

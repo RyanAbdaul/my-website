@@ -5,7 +5,11 @@ import { t } from './i18n'
 export async function downloadWithAuth(url: string, fileName: string) {
   const response = await fetch(url, { headers: { Authorization: `Bearer ${authToken.value}` } })
   if (!response.ok) throw new Error(t('The file could not be downloaded.'))
-  const blobUrl = URL.createObjectURL(await response.blob())
+  saveFile(await response.blob(), fileName)
+}
+
+export function saveFile(file: Blob, fileName: string) {
+  const blobUrl = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = blobUrl
   link.download = fileName

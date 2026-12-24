@@ -1,4 +1,5 @@
 // Shapes returned by the backend's admin endpoints.
+import type { ExtraOffer, PriceLine, ProjectFile, RequestStatus, ServiceKind } from '@/lib/types'
 
 export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
 export type AccessSource = 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
@@ -26,6 +27,8 @@ export type CourseInput = {
   price: number
   thumbnailLink: string | null
   status: CourseStatus
+  /** This many videos from the start are free to watch. */
+  freeLessons: number
 }
 
 export type Lesson = {
@@ -35,13 +38,15 @@ export type Lesson = {
   title: string
   videoLink: string | null
   durationMinutes: number | null
+  /** Marked by hand as free; `free` also counts its unit and the first videos of the course. */
   freePreview: boolean
+  free: boolean
   orderIndex: number | null
   resourceCount?: number
   assignmentCount?: number
   draft?: boolean
 }
-export type Unit = { id: string; sectionId: string; title: string; description: string | null; orderIndex: number; lessons: Lesson[] }
+export type Unit = { id: string; sectionId: string; title: string; description: string | null; orderIndex: number; freePreview: boolean; lessons: Lesson[] }
 export type Section = { id: string; courseId: string; title: string; description: string | null; orderIndex: number; units: Unit[] }
 export type Curriculum = { courseId: string; courseTitle: string; sections: Section[]; unassignedLessons: Lesson[] }
 
@@ -96,6 +101,8 @@ export type AdminPayment = {
   studentName: string
   studentEmail: string
   courseId: string | null
+  /** Set when a client paid for a service instead of a course. */
+  serviceRequestId: string | null
   courseTitle: string
   amount: number
   currency: string
@@ -196,7 +203,7 @@ export type WorkExperience = {
   highlights: string[]
   displayOrder?: number
 }
-export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
+export type { OwnerProfile } from '@/lib/types'
 
 export type ResourceItem = { id: string; title: string; url: string | null; fileName: string | null; fileSize: number | null; downloadUrl: string | null }
 export type AdminAssignment = {
@@ -244,3 +251,42 @@ export type SubmissionDetail = {
   solutionExplanation: string | null
   previousAttempts: SubmissionAttempt[]
 }
+
+export type ServiceRequest = {
+  id: string
+  service: ServiceKind
+  packageEn: string | null
+  packageAr: string | null
+  plan: string | null
+  fullName: string
+  phone: string
+  email: string
+  description: string
+  sampleUrl: string | null
+  usdToEgp: number | null
+  lines: PriceLine[]
+  amountDue: number | null
+  files: ProjectFile[]
+  status: RequestStatus
+  adminNote: string | null
+  createdAt: string
+  previewUrl: string | null
+  waitingFor: string | null
+  included: string | null
+  changeRounds: number | null
+  changeRoundsUsed: number
+  deliveryDate: string | null
+  refundRule: string | null
+  agreedAt: string | null
+  /** The client's last words have no answer yet. */
+  unanswered: boolean
+}
+export type ServicePrices = {
+  usdToEgp: number
+  rateUpdatedAt: string
+  plans: { code: string; vcpu: number; ramGb: number; diskGb: number; usdMonth: number; usdSetup: number; usdBackup: number; active: boolean }[]
+  extras: AdminExtra[]
+}
+export type AdminExtra = Omit<ExtraOffer, 'atCost'> & { price: number; currency: 'USD' | 'EGP'; adds: 'BACKUP' | 'SERVER' | null; provider: string | null; active: boolean; custom: boolean; forHosting: boolean }
+/** `translation` is null while it is missing. */
+export type ContentText = { kind: string; text: string; to: 'ar' | 'en'; translation: string | null }

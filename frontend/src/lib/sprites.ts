@@ -1,5 +1,5 @@
 /** Hand-drawn sprites, one character per pixel ('.' is transparent). Colours live in PALETTE. */
-const rows = (art: string) => art.trim().split('\n').map((line) => line.trim())
+export const rows = (art: string) => art.trim().split('\n').map((line) => line.trim())
 
 export const PALETTE: Record<string, string> = {
   K: '#000000', H: '#4b3a73', S: '#b0602f', D: '#7f3f1d', W: '#ffffff', E: '#2a1408',

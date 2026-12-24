@@ -16,6 +16,10 @@ export const paymentsVersion = ref(0)
 export const pendingSubmissions = ref(0)
 /** Bumped when a new assignment submission arrives. */
 export const submissionsVersion = ref(0)
+/** New requests, and projects where a client waits for an answer. */
+export const waitingClients = ref(0)
+/** Bumped when a client asks for a service, writes or agrees. */
+export const requestsVersion = ref(0)
 
 let controller: AbortController | null = null
 let retryDelay = 3000
@@ -24,12 +28,14 @@ let baseTitle = ''
 
 export async function refreshPending() {
   try {
-    const [payments, submissions] = await Promise.all([
+    const [payments, submissions, requests] = await Promise.all([
       api<{ totalItems: number }>('/admin/payments?status=PENDING&size=1'),
       api<{ totalItems: number }>('/admin/submissions?status=PENDING&size=1'),
+      api<{ count: number }>('/admin/service-requests/waiting'),
     ])
     pendingPayments.value = payments.totalItems
     pendingSubmissions.value = submissions.totalItems
+    waitingClients.value = requests.count
   } catch {
     /* ignore: shown on next refresh */
   }
@@ -124,6 +130,7 @@ function handleEvent(raw: string) {
     toast(notification.title, 'info')
     if (notification.type.startsWith('PAYMENT')) paymentsVersion.value++
     if (notification.type.startsWith('ASSIGNMENT')) submissionsVersion.value++
+    if (notification.type.startsWith('SERVICE')) requestsVersion.value++
     void refreshPending()
     void showWhileHidden(notification)
   }

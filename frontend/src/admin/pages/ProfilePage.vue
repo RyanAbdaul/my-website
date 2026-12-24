@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '@/lib/api'
 import { formatDate } from '../format'
 import type { LinkedInConnection, OwnerProfile } from '../types'
+import { PHOTO_PLACE } from '@/lib/types'
 import ImageUpload from '../components/ImageUpload.vue'
+import PhotoPlacer from '../components/PhotoPlacer.vue'
 import { confirm, run } from '../ui'
 
-const form = ref({ name: '', headline: '', biography: '', photoUrl: '', linkedinUrl: '', githubUrl: '' })
+const form = ref({ name: '', headline: '', biography: '', photoUrl: '', photoPlace: { ...PHOTO_PLACE }, linkedinUrl: '', githubUrl: '' })
+const savedPlace = ref('')
+const moved = computed(() => !!savedPlace.value && savedPlace.value !== JSON.stringify(form.value.photoPlace))
 const cvUrl = ref<string | null>(null)
 const cvBusy = ref(false)
 const linkedIn = ref<LinkedInConnection>()
@@ -15,19 +19,22 @@ const busy = ref(false)
 onMounted(async () => {
   const profile = await run(() => api<OwnerProfile>('/admin/profile'))
   cvUrl.value = profile?.cvUrl ?? null
-  if (profile) form.value = { name: profile.name ?? '', headline: profile.headline ?? '', biography: profile.biography ?? '', photoUrl: profile.photoUrl ?? '', linkedinUrl: profile.linkedinUrl ?? '', githubUrl: profile.githubUrl ?? '' }
+  if (profile) form.value = { name: profile.name ?? '', headline: profile.headline ?? '', biography: profile.biography ?? '', photoUrl: profile.photoUrl ?? '', photoPlace: profile.photoPlace, linkedinUrl: profile.linkedinUrl ?? '', githubUrl: profile.githubUrl ?? '' }
+  animated.value = profile?.animatedTimeline
+  if (profile) savedPlace.value = JSON.stringify(profile.photoPlace)
   linkedIn.value = await api<LinkedInConnection>('/linkedin/connection').catch(() => undefined)
 })
 
-async function save() {
+async function save(success = 'Saved. The About page shows it now.') {
   busy.value = true
-  await run(() => api('/admin/profile', { method: 'PUT', body: JSON.stringify(form.value) }), 'Profile saved.')
+  const saved = await run(() => api<OwnerProfile>('/admin/profile', { method: 'PUT', body: JSON.stringify(form.value) }), success)
+  if (saved) savedPlace.value = JSON.stringify(saved.photoPlace)
   busy.value = false
 }
-/** A new photo is saved right away, like before. */
+/** A new photo is saved right away. */
 async function onPhoto(url: string) {
   form.value.photoUrl = url
-  await run(() => api('/admin/profile', { method: 'PUT', body: JSON.stringify(form.value) }), 'Photo updated — it now shows on the About page.')
+  await save('Photo updated. The About page shows it now.')
 }
 /** The CV is saved right away too, separately from the form. */
 async function onCv(event: Event) {
@@ -41,6 +48,15 @@ async function onCv(event: Event) {
   cvBusy.value = false
   input.value = ''
   if (profile) cvUrl.value = profile.cvUrl
+}
+/** Saved at once, and without the rest of the form. */
+const animated = ref<boolean>()
+async function animateTimeline(event: Event) {
+  const input = event.target as HTMLInputElement
+  const on = input.checked
+  const profile = await run(() => api<OwnerProfile>('/admin/profile/animated-timeline', { method: 'PUT', body: JSON.stringify({ animated: on }) }), on ? 'Animation on. The About page shows it now.' : 'Animation off. The About page has the plain timeline.')
+  if (profile) animated.value = profile.animatedTimeline
+  input.checked = !!animated.value
 }
 async function removeCv() {
   if (!(await confirm({ title: 'Remove your CV?', message: 'The download button disappears from the About page and the file is deleted.', confirmLabel: 'Remove', danger: true }))) return
@@ -57,10 +73,15 @@ async function connectLinkedIn() {
   <div class="a-page">
     <div class="a-page-head"><div><h1>Profile & LinkedIn</h1><p>Your public “about me” and the LinkedIn account new articles are shared to.</p></div></div>
     <div class="layout">
-      <form class="a-card a-card-pad" @submit.prevent="save">
-        <div style="margin-bottom: 18px; max-width: 220px">
-          <ImageUpload :model-value="form.photoUrl" folder="site" label="Your photo (About page)" aspect="5 / 6" :removable="false" @uploaded="onPhoto" />
-          <p class="a-hint">A PNG with the background cut out looks best. Without one, the About page uses your built-in photo.</p>
+      <form class="a-card a-card-pad" @submit.prevent="save()">
+        <div class="photo">
+          <div>
+            <ImageUpload :model-value="form.photoUrl" folder="site" label="Your photo (About page)" aspect="5 / 6" :removable="false" @uploaded="onPhoto" />
+            <p class="a-hint">A PNG with the background cut out looks best. Without one, the About page uses your built-in photo.</p>
+          </div>
+          <PhotoPlacer v-if="savedPlace && form.photoUrl" v-model="form.photoPlace" :src="form.photoUrl">
+            <button type="button" class="a-btn a-btn-primary" :disabled="!moved || busy" @click="save()">{{ moved ? 'Save' : 'Saved' }}</button>
+          </PhotoPlacer>
         </div>
         <div class="a-field"><label class="a-label" for="profilepage-f1">Name</label><input id="profilepage-f1" v-model="form.name" class="a-input" required /></div>
         <div class="a-field"><label class="a-label" for="profilepage-f2">Headline</label><input id="profilepage-f2" v-model="form.headline" class="a-input" placeholder="e.g. Software engineer & teacher" /></div>
@@ -70,6 +91,11 @@ async function connectLinkedIn() {
         <div class="a-row" style="justify-content: flex-end; margin-top: 16px"><button class="a-btn a-btn-primary" :disabled="busy">Save profile</button></div>
       </form>
       <div class="a-stack">
+      <section v-if="animated !== undefined" class="a-card a-card-pad a-stack">
+        <h2>About page animation</h2>
+        <label class="a-check"><input type="checkbox" role="switch" :checked="animated" @change="animateTimeline" />Animate the timeline</label>
+        <p class="a-muted a-small">Your small character walks down “Where I've worked” and fights bugs while people scroll. <a href="/about#experience" target="_blank" rel="noopener" style="color: var(--color-accent)">See it</a></p>
+      </section>
       <section class="a-card a-card-pad a-stack">
         <h2>Your CV</h2>
         <span class="a-badge" :class="cvUrl ? 'a-badge-ok' : 'a-badge-warn'">{{ cvUrl ? 'On your About page' : 'Not uploaded' }}</span>
@@ -105,6 +131,8 @@ async function connectLinkedIn() {
 .cv { position: relative; justify-content: center; }
 .cv:has(:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .cv-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: start; margin-bottom: 22px; }
+@media (max-width: 1100px) { .photo { grid-template-columns: 1fr; } .photo > :first-child { max-width: 170px; } }
 .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 </style>

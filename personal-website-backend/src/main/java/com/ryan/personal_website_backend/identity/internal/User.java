@@ -74,6 +74,20 @@ public class User implements UserDetails {
     @Column(name = "photo_url", columnDefinition = "TEXT")
     private String photoUrl;
 
+    /** On the About page, in % of the photo's square place. Null: the usual, see {@link PhotoPlace}. */
+    @Column(name = "photo_size")
+    private Double photoSize;
+
+    @Column(name = "photo_x")
+    private Double photoX;
+
+    @Column(name = "photo_y")
+    private Double photoY;
+
+    /** Whether the small character walks down the timeline on the About page. */
+    @Column(name = "animated_timeline", nullable = false)
+    private boolean animatedTimeline = true;
+
     @Column(name = "cv_url", columnDefinition = "TEXT")
     private String cvUrl;
 

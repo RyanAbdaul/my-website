@@ -46,7 +46,7 @@ onMounted(async () => {
     course.value = details
     sections.value = outline
     enrolled.value = isEnrolled
-    document.title = `${details.title} · BashMobarmeg Academy`
+    document.title = `${details.title} · Ryan Abdaul`
     let resume: string | null = null
     if (canTrack.value) {
       const progress = await api<CourseProgress>(`/progress/course/${courseId}/me`).catch(() => null)

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isSignedIn } from '../lib/auth'
-import { enterArea, key, t } from '../lib/i18n'
+import { watch } from 'vue'
+import { enterArea, key, lang, t } from '../lib/i18n'
 import HomeView from '../views/HomeView.vue'
 import PublicLayout from '../views/PublicLayout.vue'
 
@@ -9,6 +10,8 @@ declare module 'vue-router' {
     admin?: boolean
     requiresAuth?: boolean
     title?: string
+    /** The page has its content in both languages, so it doesn't load again when the language changes. */
+    bothLanguages?: boolean
   }
 }
 
@@ -31,7 +34,7 @@ const router = createRouter({
           path: 'courses/:courseId/checkout',
           name: 'checkout',
           component: () => import('../views/CheckoutView.vue'),
-          meta: { requiresAuth: true, title: key('Checkout') },
+          meta: { requiresAuth: true, bothLanguages: true, title: key('Checkout') },
         },
         { path: 'articles', name: 'articles', component: () => import('../views/ArticlesView.vue'), meta: { title: key('Articles') } },
         { path: 'articles/:articleId', name: 'article-detail', component: () => import('../views/ArticleDetailView.vue') },
@@ -40,9 +43,13 @@ const router = createRouter({
         { path: 'events', name: 'events', component: () => import('../views/EventsView.vue'), meta: { title: key('Events') } },
         { path: 'events/:eventId', name: 'event-detail', component: () => import('../views/EventDetailView.vue') },
         { path: 'feeds/:shortId?', name: 'feeds', component: () => import('../views/FeedsView.vue'), meta: { title: key('Feeds') } },
+        { path: 'services', name: 'services', component: () => import('../views/ServicesView.vue'), meta: { bothLanguages: true, title: key('Services') } },
+        { path: 'services/project/:requestId', name: 'service-project', component: () => import('../views/ServiceProjectView.vue'), meta: { bothLanguages: true, title: key('Your project') } },
+        { path: 'services/pay/:requestId', name: 'service-pay', component: () => import('../views/ServicePayView.vue'), meta: { bothLanguages: true, title: key('Payment') } },
         { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: key('About') } },
         { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: key('My learning') } },
-        { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { title: key('Sign in') } },
+        { path: 'projects', name: 'projects', component: () => import('../views/ProjectsView.vue'), meta: { requiresAuth: true, title: key('My projects') } },
+        { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { bothLanguages: true, title: key('Sign in') } },
         { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: key('Not found') } },
       ],
     },
@@ -61,6 +68,9 @@ const router = createRouter({
         { path: '', name: 'admin', component: () => import('../admin/pages/TodayPage.vue') },
         { path: 'add', name: 'admin-add', component: () => import('../admin/pages/QuickAddPage.vue') },
         { path: 'events/:eventId?', name: 'admin-events', component: () => import('../admin/pages/EventsPage.vue') },
+        { path: 'requests/:requestId?', name: 'admin-requests', component: () => import('../admin/pages/RequestsPage.vue') },
+        { path: 'translations', name: 'admin-translations', component: () => import('../admin/pages/TranslationsPage.vue') },
+        { path: 'service-prices', name: 'admin-service-prices', component: () => import('../admin/pages/ServicePricesPage.vue') },
         { path: 'pins', name: 'admin-pins', component: () => import('../admin/pages/PinsPage.vue') },
         { path: 'trash', name: 'admin-trash', component: () => import('../admin/pages/TrashPage.vue') },
         { path: 'activity', name: 'admin-activity', component: () => import('../admin/pages/ActivityPage.vue') },
@@ -76,6 +86,7 @@ const router = createRouter({
         { path: 'feeds', name: 'admin-feeds', component: () => import('../admin/pages/FeedsPage.vue') },
         { path: 'portfolio', name: 'admin-portfolio', component: () => import('../admin/pages/PortfolioPage.vue') },
         { path: 'home-page', name: 'admin-home-page', component: () => import('../admin/pages/HomePageEditor.vue') },
+        { path: 'social', name: 'admin-social', component: () => import('../admin/pages/SocialLinksPage.vue') },
         { path: 'profile', name: 'admin-profile', component: () => import('../admin/pages/ProfilePage.vue') },
       ],
     },
@@ -96,10 +107,12 @@ router.onError((error, to) => {
   if (error === missingFile) window.reloadForUpdate?.(to.fullPath)
 })
 
+const setTitle = (title: string | undefined) =>
+  (document.title = title ? `${t(title)} · Ryan Abdaul` : t('Ryan Abdaul — learn programming by building'))
 router.afterEach((to, from) => {
   // Query-only changes (e.g. switching lessons) keep the page's own title.
-  if (to.path === from.path) return
-  document.title = to.meta.title ? `${t(to.meta.title)} · BashMobarmeg Academy` : t('BashMobarmeg Academy — learn programming by building')
+  if (to.path !== from.path) setTitle(to.meta.title)
 })
+watch(lang, () => router.currentRoute.value.meta.title && setTitle(router.currentRoute.value.meta.title))
 
 export default router

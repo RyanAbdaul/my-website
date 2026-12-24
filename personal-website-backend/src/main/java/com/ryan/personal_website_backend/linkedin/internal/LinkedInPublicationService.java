@@ -20,8 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,6 +36,7 @@ public class LinkedInPublicationService {
     private final LinkedInPublicationRepo publicationRepo;
     private final ArticleLookup articleLookup;
     private final LinkedInTokenCipher tokenCipher;
+    private final LinkedInPoster poster;
     private final RestClient restClient = RestClient.create();
 
     @Value("${app.linkedin.client-id:}")
@@ -48,12 +47,6 @@ public class LinkedInPublicationService {
 
     @Value("${app.linkedin.redirect-uri:}")
     private String redirectUri;
-
-    @Value("${app.linkedin.api-version:202603}")
-    private String apiVersion;
-
-    @Value("${app.public-site-url}")
-    private String publicSiteUrl;
 
     public LinkedInConnectionResponse connectionStatus() {
         LinkedInConnection connection = connectionRepo.findAll()
@@ -264,70 +257,13 @@ public class LinkedInPublicationService {
 
         try {
 
-            Map<String, Object> post = new LinkedHashMap<>();
-
-            post.put(
-                    "author",
-                    connection.getPersonUrn()
-            );
-
-            post.put(
-                    "commentary",
-                    commentary(article)
-            );
-
-            post.put(
-                    "visibility",
-                    "PUBLIC"
-            );
-
-            post.put(
-                    "distribution",
-                    Map.of(
-                            "feedDistribution",
-                            "MAIN_FEED",
-
-                            "targetEntities",
-                            List.of(),
-
-                            "thirdPartyDistributionChannels",
-                            List.of()
+            String postUrn = poster.post(
+                    article,
+                    connection.getPersonUrn(),
+                    tokenCipher.decrypt(
+                            connection.getEncryptedAccessToken()
                     )
             );
-
-            post.put(
-                    "lifecycleState",
-                    "PUBLISHED"
-            );
-
-            post.put(
-                    "isReshareDisabledByAuthor",
-                    false
-            );
-
-            String postUrn = restClient.post()
-                    .uri("https://api.linkedin.com/rest/posts")
-                    .header(
-                            HttpHeaders.AUTHORIZATION,
-                            "Bearer "
-                                    + tokenCipher.decrypt(
-                                    connection.getEncryptedAccessToken()
-                            )
-                    )
-                    .header(
-                            "Linkedin-Version",
-                            apiVersion
-                    )
-                    .header(
-                            "X-Restli-Protocol-Version",
-                            "2.0.0"
-                    )
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(post)
-                    .retrieve()
-                    .toBodilessEntity()
-                    .getHeaders()
-                    .getFirst("x-restli-id");
 
             publication.setStatus(PUBLISHED);
 
@@ -365,50 +301,6 @@ public class LinkedInPublicationService {
                                 null
                         )
                 );
-    }
-
-    private String commentary(ArticleSnapshot article) {
-
-        String tags = article.tags()
-                .stream()
-                .map(tag ->
-                        "#" + tag.replaceAll(
-                                "[^A-Za-z0-9]",
-                                ""
-                        )
-                )
-                .filter(tag -> tag.length() > 1)
-                .reduce(
-                        "",
-                        (left, right) ->
-                                left + " " + right
-                );
-
-        String excerpt = article.content() == null
-                ? ""
-                : article.content()
-                .replaceAll(
-                        "[#*_>`\\-]",
-                        " "
-                )
-                .replaceAll(
-                        "\\s+",
-                        " "
-                )
-                .trim();
-
-        if (excerpt.length() > 260) {
-            excerpt = excerpt.substring(0, 257) + "...";
-        }
-
-        return article.title()
-                + "\n\n"
-                + excerpt
-                + "\n\nEnjoyed this article? Visit my website for more insights and updates: "
-                + publicSiteUrl.replaceAll("/$", "")
-                + "/articles/"
-                + article.id()
-                + tags;
     }
 
     private LinkedInPublicationResponse response(

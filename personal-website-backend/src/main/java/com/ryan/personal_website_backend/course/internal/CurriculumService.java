@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -36,7 +37,7 @@ class CurriculumService {
 
     /**
      * The outline a viewer sees. {@code canWatch} decides, per lesson, whether the video link is revealed
-     * (free-preview lessons are always revealed).
+     * (free lessons are always revealed).
      */
     List<SectionView> outline(UUID courseId, boolean viewerIsAdmin, Predicate<Lesson> canWatch) {
         catalog.require(courseId, viewerIsAdmin);
@@ -47,7 +48,7 @@ class CurriculumService {
         Course course = catalog.require(courseId, true);
         Map<UUID, long[]> counts = extraCounts(courseId);
         List<LessonView> unassigned = lessonRepo.findByCourseIdAndUnitIsNullOrderByOrderIndexAsc(courseId).stream()
-                .map(lesson -> view(lesson, true, counts)).toList();
+                .map(lesson -> view(lesson, true, lesson.isFreePreview(), counts)).toList();
         return new CurriculumResponse(courseId, course.getTitle(), buildSections(courseId, lesson -> true, true), unassigned);
     }
 
@@ -56,26 +57,56 @@ class CurriculumService {
         Map<UUID, long[]> counts = extraCounts(courseId);
         Map<UUID, List<Unit>> unitsBySection = unitRepo.findByCourseId(courseId).stream()
                 .collect(Collectors.groupingBy(unit -> unit.getSection().getId()));
-        Map<UUID, List<Lesson>> lessonsByUnit = lessonRepo.findByCourseId(courseId).stream()
-                .filter(lesson -> lesson.getUnit() != null && (withDrafts || !lesson.isDraft()))
+        List<Lesson> lessons = lessonRepo.findByCourseId(courseId).stream()
+                .filter(lesson -> lesson.getUnit() != null && (withDrafts || !lesson.isDraft())).toList();
+        Set<UUID> free = freeLessons(lessons);
+        Map<UUID, List<Lesson>> lessonsByUnit = lessons.stream()
                 .collect(Collectors.groupingBy(lesson -> lesson.getUnit().getId()));
 
         return sections.stream().map(section -> new SectionView(
                 section.getId(), courseId, section.getTitle(), section.getDescription(), section.getOrderIndex(),
                 sorted(unitsBySection.getOrDefault(section.getId(), List.of())).stream().map(unit -> new UnitView(
-                        unit.getId(), section.getId(), unit.getTitle(), unit.getDescription(), unit.getOrderIndex(),
+                        unit.getId(), section.getId(), unit.getTitle(), unit.getDescription(), unit.getOrderIndex(), unit.isFreePreview(),
                         sorted(lessonsByUnit.getOrDefault(unit.getId(), List.of())).stream()
-                                .map(lesson -> view(lesson, lesson.isFreePreview() || canWatch.test(lesson), counts))
+                                .map(lesson -> view(lesson, free.contains(lesson.getId()) || canWatch.test(lesson), free.contains(lesson.getId()), counts))
                                 .toList()
                 )).toList()
         )).toList();
     }
 
-    static LessonView view(Lesson lesson, boolean revealVideo, Map<UUID, long[]> counts) {
+    /** Whether anyone can watch the lesson, without an account or a payment. */
+    boolean isFree(Lesson lesson) {
+        return freeLessons(lessonRepo.findByCourseId(lesson.getCourse().getId())).contains(lesson.getId());
+    }
+
+    /**
+     * The lessons of one course that anyone can watch: those the admin marked, those in a unit the admin marked, and
+     * the first few published ones. That last rule leaves at least one video of a paid course locked, so a course
+     * that is still short isn't given away.
+     */
+    private static Set<UUID> freeLessons(List<Lesson> ofCourse) {
+        List<Lesson> published = ofCourse.stream().filter(lesson -> lesson.getUnit() != null && !lesson.isDraft())
+                .sorted(COURSE_ORDER).toList();
+        Set<UUID> free = ofCourse.stream()
+                .filter(lesson -> lesson.isFreePreview() || lesson.getUnit() != null && lesson.getUnit().isFreePreview())
+                .map(Lesson::getId).collect(Collectors.toSet());
+        if (published.isEmpty()) return free;
+        Course course = published.getFirst().getCourse();
+        int most = course.isFree() ? published.size() : published.size() - 1;
+        published.stream().limit(Math.min(course.getFreeLessons(), most)).map(Lesson::getId).forEach(free::add);
+        return free;
+    }
+
+    private static final Comparator<Lesson> COURSE_ORDER = Comparator
+            .<Lesson, Positioned>comparing(lesson -> lesson.getUnit().getSection(), byPlace())
+            .thenComparing(Lesson::getUnit, byPlace())
+            .thenComparing(byPlace());
+
+    static LessonView view(Lesson lesson, boolean revealVideo, boolean free, Map<UUID, long[]> counts) {
         long[] extras = counts.getOrDefault(lesson.getId(), new long[2]);
         return new LessonView(lesson.getId(), lesson.getCourse().getId(),
                 lesson.getUnit() == null ? null : lesson.getUnit().getId(), lesson.getTitle(),
-                revealVideo ? lesson.getVideoLink() : null, lesson.getDurationMinutes(), lesson.isFreePreview(),
+                revealVideo ? lesson.getVideoLink() : null, lesson.getDurationMinutes(), lesson.isFreePreview(), free,
                 lesson.getOrderIndex(), lesson.getCreateTime() == null ? null : lesson.getCreateTime().toInstant(),
                 !revealVideo, extras[0], extras[1], lesson.isDraft());
     }
@@ -90,8 +121,12 @@ class CurriculumService {
 
     private static <T extends Positioned> List<T> sorted(List<T> items) {
         List<T> copy = new ArrayList<>(items);
-        copy.sort(Positioned.BY_POSITION.thenComparing(Positioned::getId, Comparator.nullsLast(Comparator.naturalOrder())));
+        copy.sort(byPlace());
         return copy;
+    }
+
+    private static Comparator<Positioned> byPlace() {
+        return Positioned.BY_POSITION.thenComparing(Positioned::getId, Comparator.nullsLast(Comparator.naturalOrder()));
     }
 
     // ------------------------------------------------------------ sections
@@ -148,6 +183,7 @@ class CurriculumService {
         unit.setSection(section);
         unit.setTitle(request.title().trim());
         unit.setDescription(blankToNull(request.description()));
+        if (request.freePreview() != null) unit.setFreePreview(request.freePreview());
         Positioned.insertAt(unitRepo.findBySectionIdOrderByOrderIndexAsc(sectionId), unit, request.position());
         unitRepo.save(unit);
         return adminCurriculum(section.getCourse().getId());
@@ -158,6 +194,7 @@ class CurriculumService {
         Unit unit = unit(unitId);
         unit.setTitle(request.title().trim());
         unit.setDescription(blankToNull(request.description()));
+        if (request.freePreview() != null) unit.setFreePreview(request.freePreview());
         if (request.position() != null) {
             Positioned.insertAt(unitRepo.findBySectionIdOrderByOrderIndexAsc(unit.getSection().getId()), unit,
                     request.position());

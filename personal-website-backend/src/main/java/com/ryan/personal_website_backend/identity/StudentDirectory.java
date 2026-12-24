@@ -17,6 +17,9 @@ public interface StudentDirectory {
     /** Throws {@code NotFoundException} when the student does not exist. */
     StudentRef require(UUID studentId);
 
+    /** Empty when the account has no student profile. */
+    Optional<StudentRef> findByEmail(String email);
+
     /** Resolves the student behind an authenticated principal (its email). */
     StudentRef requireByEmail(String email);
 

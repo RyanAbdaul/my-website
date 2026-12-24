@@ -99,6 +99,7 @@ class CatalogService implements CourseCatalog {
         course.setThumbnailLink(request.thumbnailLink() == null || request.thumbnailLink().isBlank()
                 ? null : request.thumbnailLink().trim());
         course.setStatus(request.status() == null ? CourseStatus.DRAFT : request.status());
+        if (request.freeLessons() != null) course.setFreeLessons(request.freeLessons());
     }
 
     // ------------------------------------------------------------ CourseCatalog API
@@ -136,7 +137,7 @@ class CatalogService implements CourseCatalog {
     static CourseResponse toResponse(Course course, long[] stats) {
         return new CourseResponse(course.getId(), course.getTitle(), course.getDescription(),
                 course.getCreateTime() == null ? null : course.getCreateTime().toInstant(),
-                course.getThumbnailLink(), course.getPrice(), course.getStatus(), stats[0], stats[1]);
+                course.getThumbnailLink(), course.getPrice(), course.getStatus(), stats[0], stats[1], course.getFreeLessons());
     }
 
     /** courseId → [lessonCount, totalMinutes] */

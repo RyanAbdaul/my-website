@@ -33,7 +33,7 @@ const minutes = (section: Section) => section.units.reduce((sum, unit) => sum + 
             <li v-for="lesson in unit.lessons" :key="lesson.id">
               <span class="icon" :class="{ locked: lesson.locked }" aria-hidden="true"><PixelIcon :name="lesson.locked ? 'lock' : 'play'" :scale="1.5" /></span>
               <span class="lesson-title" dir="auto">{{ lesson.title }}</span>
-              <button v-if="lesson.freePreview && !lesson.locked" class="s-chip" @click="emit('preview', lesson)">{{ t('Preview') }}</button>
+              <button v-if="lesson.free && !lesson.locked" class="s-chip" @click="emit('preview', lesson)">{{ t('Preview') }}</button>
               <span class="s-muted s-small">{{ duration(lesson.durationMinutes) }}</span>
             </li>
           </ul>

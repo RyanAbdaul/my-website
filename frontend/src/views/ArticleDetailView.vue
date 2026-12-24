@@ -20,7 +20,7 @@ const html = computed(() => DOMPurify.sanitize(marked.parse(article.value?.conte
 onMounted(async () => {
   try {
     article.value = await api<Article>(`/articles/${route.params.articleId}`)
-    document.title = `${article.value.title} · BashMobarmeg Academy`
+    document.title = `${article.value.title} · Ryan Abdaul`
   } catch {
     notFound.value = true
   }

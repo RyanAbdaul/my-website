@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.course.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import com.ryan.personal_website_backend.course.AccessSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -18,8 +19,8 @@ import java.util.UUID;
 
 // ---------------------------------------------------------------- responses
 
-record CourseResponse(UUID id, String title, String description, Instant createTime, String thumbnailLink,
-                      BigDecimal price, CourseStatus status, long lessonCount, long totalMinutes) {
+record CourseResponse(UUID id, @Localized String title, @Localized String description, Instant createTime, String thumbnailLink,
+                      BigDecimal price, CourseStatus status, long lessonCount, long totalMinutes, int freeLessons) {
 }
 
 record AdminCourseRow(UUID id, String title, String description, Instant createTime, String thumbnailLink,
@@ -27,17 +28,21 @@ record AdminCourseRow(UUID id, String title, String description, Instant createT
                       long enrollmentCount) {
 }
 
-/** {@code videoLink} is null and {@code locked} true when the viewer has no access to the lesson. */
-record LessonView(UUID id, UUID courseId, UUID unitId, String title, String videoLink, Integer durationMinutes,
-                  boolean freePreview, Integer orderIndex, Instant createTime, boolean locked,
+/**
+ * {@code videoLink} is null and {@code locked} true when the viewer has no access to the lesson.
+ * {@code free}: anyone can watch it. {@code freePreview}: because the admin marked this very lesson,
+ * not because of its unit or its place at the start of the course.
+ */
+record LessonView(UUID id, UUID courseId, UUID unitId, @Localized String title, String videoLink, Integer durationMinutes,
+                  boolean freePreview, boolean free, Integer orderIndex, Instant createTime, boolean locked,
                   long resourceCount, long assignmentCount, boolean draft) {
 }
 
-record UnitView(UUID id, UUID sectionId, String title, String description, Integer orderIndex,
-                List<LessonView> lessons) {
+record UnitView(UUID id, UUID sectionId, @Localized String title, @Localized String description, Integer orderIndex,
+                boolean freePreview, List<LessonView> lessons) {
 }
 
-record SectionView(UUID id, UUID courseId, String title, String description, Integer orderIndex,
+record SectionView(UUID id, UUID courseId, @Localized String title, @Localized String description, Integer orderIndex,
                    List<UnitView> units) {
 }
 
@@ -66,7 +71,7 @@ record AccessCodeResponse(UUID id, String code, UUID courseId, String courseTitl
                           Instant createdAt) {
 }
 
-record RedeemResponse(UUID courseId, String courseTitle) {
+record RedeemResponse(UUID courseId, @Localized String courseTitle) {
 }
 
 // ---------------------------------------------------------------- requests
@@ -76,7 +81,9 @@ record CourseRequest(
         @NotBlank String description,
         @NotNull @DecimalMin("0.0") BigDecimal price,
         String thumbnailLink,
-        CourseStatus status
+        CourseStatus status,
+        /** Null keeps it as it is; new courses without it get the default. */
+        @Min(0) @Max(1000) Integer freeLessons
 ) {
 }
 
@@ -86,7 +93,9 @@ record SectionRequest(@NotBlank @Size(max = 255) String title, @Size(max = 5000)
 }
 
 record UnitRequest(@NotBlank @Size(max = 255) String title, @Size(max = 5000) String description,
-                   @Min(1) Integer position) {
+                   @Min(1) Integer position,
+                   /** Null keeps it as it is. */
+                   Boolean freePreview) {
 }
 
 record LessonRequest(

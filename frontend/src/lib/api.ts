@@ -1,5 +1,5 @@
 import { authToken } from './auth'
-import { t } from './i18n'
+import { contentLanguage, t } from './i18n'
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -25,6 +25,7 @@ async function errorMessage(response: Response) {
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
+  headers.set('Accept-Language', contentLanguage.value)
   if (authToken.value) headers.set('Authorization', `Bearer ${authToken.value}`)
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
 

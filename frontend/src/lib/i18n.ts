@@ -25,6 +25,11 @@ const inAdmin = ref(false)
 /** What the page shows now. The admin panel is always in English. */
 export const lang = computed<Lang>(() => (inAdmin.value ? 'en' : chosen.value))
 
+/** What the server should send its own content in. The admin panel edits the originals, so it asks for no language. */
+export const contentLanguage = computed(() => (inAdmin.value ? '*' : chosen.value))
+/** For content that arrives in both languages. */
+export const inLanguage = (en: string | null | undefined, ar: string | null | undefined) => (lang.value === 'ar' ? ar || en : en || ar) || ''
+
 function applyToPage() {
   document.documentElement.lang = lang.value
   document.documentElement.dir = lang.value === 'ar' ? 'rtl' : 'ltr'

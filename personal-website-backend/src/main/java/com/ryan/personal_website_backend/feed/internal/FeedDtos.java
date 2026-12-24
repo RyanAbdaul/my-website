@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.feed.internal;
 
+import com.ryan.personal_website_backend.shared.Localized;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -7,11 +8,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-record ShortResponse(UUID id, String youtubeId, String title, List<String> tags, CourseLink course,
+record ShortResponse(UUID id, String youtubeId, @Localized String title, List<String> tags, CourseLink course,
                      Instant publishedAt, long commentCount, boolean draft) {
 }
 
-record CourseLink(UUID id, String title) {
+record CourseLink(UUID id, @Localized String title) {
 }
 
 record TagResponse(String tag, long count) {
