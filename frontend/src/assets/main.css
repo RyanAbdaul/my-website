@@ -9,9 +9,20 @@
   font-display: swap;
 }
 
+/* Google's Handjet has the joined Arabic letters but never lists Arabic as a script that uses them. Chrome on a
+   computer or Android copes; Apple's text engine (every browser on iPhone and iPad, and Safari) draws the letters
+   apart. This is Google's Arabic file with that entry added ('arab', a copy of 'DFLT', in GSUB and GPOS). */
+@font-face {
+  font-family: 'Handjet Arabic';
+  src: url('./pixel/handjet-arabic.woff2') format('woff2');
+  font-weight: 400 700;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+  font-display: swap;
+}
+
 @theme {
   /* Pixel type for headings and controls; a plain reading face for everything longer. Both cover Arabic. */
-  --font-pixel: 'Plain Zero', 'Handjet', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-pixel: 'Plain Zero', 'Handjet Arabic', 'Handjet', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --font-code: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 
