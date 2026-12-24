@@ -7,7 +7,15 @@ export default {
     const url = new URL(request.url)
     if (url.pathname.startsWith('/api/')) {
       const target = new URL(url.pathname + url.search, env.API_ORIGIN)
-      return fetch(new Request(target, request))
+      const forwarded = new Request(target, request)
+      // For the admin's log. Always written here, so a visitor can't make one up through the site.
+      forwarded.headers.set('X-Visitor-Address', request.headers.get('CF-Connecting-IP') ?? '')
+      try {
+        return await fetch(forwarded)
+      } catch {
+        // The server doesn't answer; the site shows its "back in a minute" page.
+        return Response.json({ error: 'The site is being updated. Please try again in a minute.' }, { status: 502 })
+      }
     }
     if (request.method === 'GET' && isPreviewBot(request)) return previewPage(request, env)
     return env.ASSETS.fetch(request)

@@ -48,6 +48,11 @@ app:
   mail:
     from: ${MAIL_FROM:}
   public-site-url: ${PUBLIC_SITE_URL:http://localhost:5173}
+  # "I'm not a robot" on the sign-in pages (Cloudflare Turnstile, free). Off until both keys are set.
+  human-check:
+    url: https://challenges.cloudflare.com/turnstile/v0/siteverify
+    site-key: ${TURNSTILE_SITE_KEY:}
+    secret-key: ${TURNSTILE_SECRET_KEY:}
   rate-limit:
     relaxed:
       requests: 60

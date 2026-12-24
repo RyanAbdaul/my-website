@@ -26,6 +26,16 @@ Add `Caddyfile.snippet` to `/opt/velox/deploy/Caddyfile` and reload Caddy (comma
 Set `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM` in `.env` (any SMTP provider), then run `deploy.sh`.
 Until then the "Forgot your password?" link stays hidden and event reminders are not sent.
 
+## "I'm not a robot"
+1. https://dash.cloudflare.com > Turnstile > Add widget. Hostname `my-website.ryanabdaul.workers.dev`, mode Managed.
+2. Put the two keys in `.env` as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, then run `deploy.sh`.
+
+Until both are set there is no box. If the server can't ask Cloudflare, people still get in and the admin gets an alert.
+Check from the server that Cloudflare answers (it should print `"success":true`):
+```bash
+curl -s https://challenges.cloudflare.com/turnstile/v0/siteverify -d 'secret=1x0000000000000000000000000000000AA&response=XXXX.DUMMY.TOKEN.XXXX'
+```
+
 ## Backups
 ```bash
 ~/bashmobarmeg/deploy/backup.sh          # manual
@@ -40,6 +50,15 @@ Restore: `docker exec -i bashmobarmeg-postgres pg_restore -U bm -d bashmobarmeg 
 ## Is the site up?
 `.github/workflows/uptime.yml` checks the site twice an hour once it is on `main`. GitHub emails you when a check fails
 (GitHub → Settings → Notifications → Actions).
+
+## Closing the site
+Admin → Open or closed. While it is closed the server answers only the admin; `/api/actuator/health` keeps working, so the
+uptime check stays quiet. During `deploy.sh` visitors see "Back in a minute" by themselves.
+If you can't get into the admin panel, open it from the server:
+```bash
+docker exec bashmobarmeg-postgres psql -U bm -d bashmobarmeg -c "UPDATE site_status SET closed = false"
+docker restart bashmobarmeg-backend
+```
 
 ## Phone alerts
 On your phone, open `/admin` on the site and turn them on under Today. On an iPhone, first add the page to the Home Screen.

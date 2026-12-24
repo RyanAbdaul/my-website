@@ -10,14 +10,15 @@ export type Noun = keyof typeof arPlurals
 
 const STORAGE_KEY = 'site-language'
 
+/** Arabic, until a visitor picks English. */
 function initial(): Lang {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved === 'en' || saved === 'ar') return saved
   } catch {
-    /* storage blocked: fall through to the browser's language */
+    /* storage blocked: the default it is */
   }
-  return navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en'
+  return 'ar'
 }
 
 const chosen = ref<Lang>(initial())

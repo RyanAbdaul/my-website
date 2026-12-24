@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import PixelSprite from '@/components/pixel/PixelSprite.vue'
 import { api } from '@/lib/api'
 import { isDatabase, MANAGED, PLAN_TEXTS } from '@/lib/services'
-import { ITEM_LABELS, ITEMS, type ItemName } from '@/lib/sprites'
+import { SERVICE_ITEMS, SERVICE_LABELS } from '@/lib/sprites'
 import type { ServicePackage } from '@/lib/types'
 import type { AdminExtra, ServicePrices } from '../types'
 import { run } from '../ui'
@@ -15,8 +15,13 @@ const emit = defineEmits<{ close: []; saved: [packages: ServicePackage[]] }>()
 const busy = ref(false)
 const form = reactive<ServicePackage>(JSON.parse(JSON.stringify(props.item ?? {
   id: null, area: 'WEBSITE', icon: 'web', titleEn: '', titleAr: '', techName: '', textEn: '', textAr: '', explainEn: '', explainAr: '', featuresEn: '', featuresAr: '',
-  hosted: true, plan: 'SMALL', selected: ['NEON_1', 'FIREWALL', 'DDOS_CDN'], recommended: [], free: [], active: true,
+  hosted: true, price: null, plan: 'SMALL', selected: ['NEON_1', 'FIREWALL', 'DDOS_CDN'], recommended: [], free: [], active: true,
 })))
+/** With a server, after a look, or a price that is known. */
+const paid = computed({
+  get: () => (form.hosted ? 'SERVER' : form.price === null ? 'LOOK' : 'FIXED'),
+  set: (way) => Object.assign(form, { hosted: way === 'SERVER', price: way === 'FIXED' ? form.price ?? 0 : null, plan: way === 'SERVER' ? form.plan ?? 'SMALL' : form.plan }),
+})
 const extras = computed(() => props.prices.extras.filter((extra) => extra.active && extra.code !== MANAGED))
 type List = 'selected' | 'recommended' | 'free'
 function toggle(list: List, extra: AdminExtra) {
@@ -53,12 +58,13 @@ async function save() {
       <div class="a-grid-2">
         <label><span class="a-label">Which box</span><select v-model="form.area" class="a-select"><option value="WEBSITE">Get a website</option><option value="BUSINESS">Make work easier</option><option value="CODE">Fix or improve your code</option></select></label>
         <label><span class="a-label">Technical name (optional)</span><input v-model="form.techName" class="a-input" maxlength="80" placeholder="e.g. CRM" /></label>
-        <label><span class="a-label">How it is paid</span><select v-model="form.hosted" class="a-select"><option :value="true">They choose a server and extras</option><option :value="false">I look at it, then say the price</option></select></label>
+        <label><span class="a-label">How it is paid</span><select v-model="paid" class="a-select"><option value="SERVER">They choose a server and extras</option><option value="FIXED">It's free, or has a fixed price</option><option value="LOOK">I look at it, then say the price</option></select></label>
+        <label v-if="paid === 'FIXED'"><span class="a-label">Price in pounds, once. 0 is free</span><input v-model.number="form.price" class="a-input" type="number" min="0" max="1000000" step="1" required /></label>
         <label v-if="form.hosted"><span class="a-label">The server that fits</span><select v-model="form.plan" class="a-select"><option v-for="plan in prices.plans" :key="plan.code" :value="plan.code">{{ PLAN_TEXTS[plan.code]?.name ?? plan.code }}</option></select></label>
       </div>
       <div>
         <span class="a-label">Picture</span>
-        <div class="icons"><button v-for="(label, name) in ITEM_LABELS" :key="name" type="button" :title="label" :aria-label="label" :aria-pressed="form.icon === name" @click="form.icon = name"><PixelSprite :sprite="ITEMS[name as ItemName]" :scale="2" /></button></div>
+        <div class="icons"><button v-for="(label, name) in SERVICE_LABELS" :key="name" type="button" :title="label" :aria-label="label" :aria-pressed="form.icon === name" @click="form.icon = name"><PixelSprite :sprite="SERVICE_ITEMS[name]" :scale="2" /></button></div>
       </div>
       <div v-if="form.hosted">
         <span class="a-label">Extras with this service</span>

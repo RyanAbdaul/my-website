@@ -1,6 +1,6 @@
 import { price } from './format'
 import { inLanguage, key, t } from './i18n'
-import { ITEMS, type ItemName } from './sprites'
+import { SERVICE_ITEMS, type ItemName, type ServiceItem } from './sprites'
 import type { Bill, ClientProject, ExtraGroup, ExtraOffer, PriceLine, PricePeriod, ServiceKind, ServiceOffers, ServicePackage, ServicePayment } from './types'
 
 /**
@@ -48,7 +48,7 @@ export const KIND_TECH: Partial<Record<ServiceKind, string>> = { HOST_FRONTEND: 
 export const projectTitle = (project: { service: ServiceKind; packageEn?: string | null; packageAr?: string | null }) =>
   inLanguage(project.packageEn, project.packageAr) || t(KIND_TEXTS[project.service]?.title ?? project.service)
 export const serviceOffer = (offers: ServiceOffers | null, kind: ServiceKind) => offers?.services.find((service) => service.kind === kind)
-export const packageIcon = (item: ServicePackage): ItemName => (item.icon in ITEMS ? (item.icon as ItemName) : 'web')
+export const packageIcon = (item: ServicePackage): ServiceItem => (Object.hasOwn(SERVICE_ITEMS, item.icon) ? (item.icon as ServiceItem) : 'web')
 
 export const PLAN_TEXTS: Record<string, { name: string; text: string }> = {
   SMALL: { name: key('Small'), text: key('A personal site, your CV, or a page for your business.') },
@@ -113,7 +113,7 @@ export function rack(filled: number) {
     : ['KQQQQQQQQQQQQQQK', 'KQQQQQQQQQQQQQQK', 'KQQQQQQQQQQQQQQK', 'KKKKKKKKKKKKKKKK'])
   return ['KKKKKKKKKKKKKKKK', ...[5, 4, 3, 2, 1].flatMap((place) => slot(place <= filled)), '.KK..........KK.']
 }
-export const itemSprite = (item: ItemName) => ITEMS[item]
+export const itemSprite = (item: ServiceItem) => SERVICE_ITEMS[item]
 
 const PERIODS: Record<PricePeriod, string> = { MONTH: key('{price} a month'), YEAR: key('{price} a year'), ONCE: key('{price} once') }
 export const pricePer = (amount: number | null | undefined, period: PricePeriod) => (amount ? t(PERIODS[period], { price: price(amount) }) : t('Free'))

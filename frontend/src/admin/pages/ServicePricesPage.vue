@@ -73,6 +73,7 @@ async function remove(item: ServicePackage) {
         <div v-for="(item, index) in box.items" :key="item.id" class="service">
           <PixelSprite :sprite="itemSprite(packageIcon(item))" :scale="2" />
           <button class="open" @click="service = item"><b>{{ item.titleEn }}</b><span dir="rtl">{{ item.titleAr }}</span></button>
+          <span v-if="item.price != null" class="a-badge" :class="{ 'a-badge-ok': !item.price }">{{ item.price ? `${item.price} EGP` : 'Free' }}</span>
           <span v-if="!item.active" class="a-badge">Hidden</span>
           <span class="a-row tools">
             <button class="a-btn a-btn-ghost a-btn-sm" :disabled="index === 0" :aria-label="`Move ${item.titleEn} up`" @click="move(box.items, index, -1)">↑</button>
@@ -82,7 +83,7 @@ async function remove(item: ServicePackage) {
           </span>
         </div>
       </section>
-      <p class="a-hint">Hosting, bug fixes, new features and “something else” are always there and need no setup.</p>
+      <p class="a-hint">In “fix or add something”, your services show after “Add something new”. Hosting, bug fixes and “something else” are always there and need no setup.</p>
     </template>
 
     <form v-else @submit.prevent="savePrices">

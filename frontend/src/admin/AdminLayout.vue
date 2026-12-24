@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '@/lib/api'
+import HumanCheck from '@/components/site/HumanCheck.vue'
 import { authToken, currentUser, isAdmin, setAuthToken, signOut, verifyAdminAccess } from '@/lib/auth'
+import { useHumanCheck } from '@/lib/humanCheck'
+import { siteClosed } from '@/lib/siteStatus'
+import { trackSignOut } from '@/lib/track'
 import ConfirmHost from './components/ConfirmHost.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import ToastHost from './components/ToastHost.vue'
@@ -19,6 +22,7 @@ const remember = ref(true)
 const loginError = ref('')
 const signingIn = ref(false)
 const menuOpen = ref(false)
+const { siteKey, answer, box, load, send } = useHumanCheck()
 
 const nav = [
   { to: '/admin', label: 'Today', icon: 'M3 12l9-8 9 8M5 10v10h14V10', exact: true },
@@ -38,7 +42,8 @@ const nav = [
   { to: '/admin/portfolio', label: 'Portfolio', icon: 'M4 8h16v11H4zM9 8V5h6v3' },
   { to: '/admin/social', label: 'Social links', icon: 'M10 14l4-4M8.5 11.5l-2 2a3 3 0 0 0 4 4l2-2M15.5 12.5l2-2a3 3 0 0 0-4-4l-2 2' },
   { to: '/admin/profile', label: 'Profile & LinkedIn', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0' },
-  { to: '/admin/activity', label: 'Activity log', icon: 'M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4' },
+  { to: '/admin/activity', label: 'Log', icon: 'M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4' },
+  { to: '/admin/site-status', label: 'Open or closed', icon: 'M5 21V4h14v17M3 21h18M14.5 12v.01' },
   { to: '/admin/trash', label: 'Trash', icon: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13' },
 ]
 
@@ -58,13 +63,11 @@ async function signIn() {
   signingIn.value = true
   loginError.value = ''
   try {
-    const auth = await api<{ token: string; role: string }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email: email.value, password: password.value }),
-    })
+    const auth = await send<{ token: string; role: string }>('/auth/login', { email: email.value, password: password.value })
     setAuthToken(auth.token, auth.role, remember.value)
     if (!(await verifyAdminAccess())) {
       signOut()
+      box.value?.again()
       throw new Error('This account is not an administrator.')
     }
     password.value = ''
@@ -77,10 +80,13 @@ async function signIn() {
 
 function logOut() {
   stopNotifications()
+  trackSignOut()
   signOut()
 }
 
 watch(isAdmin, (admin) => (admin ? startNotifications() : stopNotifications()))
+/** The form is about to show, now or after signing out. */
+watch(() => !checking.value && !isAdmin.value, (form) => form && void load())
 watch(() => route.fullPath, () => (menuOpen.value = false))
 
 /** An alert was tapped while the admin panel was already open. */
@@ -130,6 +136,7 @@ onBeforeUnmount(stopNotifications)
           <input id="admin-password" v-model="password" class="a-input" type="password" autocomplete="current-password" required />
         </div>
         <label class="a-check" style="margin-top: 14px"><input v-model="remember" type="checkbox" />Stay signed in on this device for a day</label>
+        <HumanCheck v-if="siteKey" ref="box" v-model="answer" :site-key="siteKey" />
         <p v-if="loginError" style="color: var(--a-danger); margin: 12px 0 0">{{ loginError }}</p>
         <button class="a-btn a-btn-primary" style="width: 100%; margin-top: 18px; padding: 11px" :disabled="signingIn">
           {{ signingIn ? 'Signing in…' : 'Sign in' }}
@@ -166,6 +173,7 @@ onBeforeUnmount(stopNotifications)
           </RouterLink>
           <NotificationBell />
         </header>
+        <RouterLink v-if="siteClosed" to="/admin/site-status" class="shut">The site is closed for visitors. Open it again here.</RouterLink>
         <RouterView />
       </div>
       <nav class="bottom-bar" aria-label="Main">
@@ -205,6 +213,7 @@ onBeforeUnmount(stopNotifications)
 .main { min-width: 0; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px clamp(16px, 3vw, 40px); border-bottom: 3px solid var(--color-line); background: var(--a-bg); }
 .phone-brand { display: none; }
+.shut { display: block; padding: 11px clamp(16px, 3vw, 40px) 13px; background: var(--color-gold); color: #000 !important; font-family: var(--font-pixel); font-weight: 500; font-size: 20px; line-height: 1.1; }
 @media (max-width: 900px) { .phone-brand { display: block; } .topbar .a-badge { display: none; } }
 .scrim { display: none; }
 @media (max-width: 900px) {

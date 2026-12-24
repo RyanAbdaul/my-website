@@ -2,6 +2,7 @@ package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.ConflictException;
 import com.ryan.personal_website_backend.shared.ForbiddenException;
 import com.ryan.personal_website_backend.shared.NotFoundException;
@@ -43,6 +44,7 @@ class ReviewService {
         Review review = new Review();
         review.setStudentId(studentId);
         review.setCourse(catalog.require(request.courseId(), true));
+        ActivityNote.about(review.getCourse().getTitle() + ", " + request.rating() + " of 5");
         review.setRating(request.rating());
         review.setComment(request.comment() == null || request.comment().isBlank() ? null : request.comment().trim());
         return response(reviewRepo.save(review), studentDirectory.findById(studentId).orElse(null));

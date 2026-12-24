@@ -1,7 +1,6 @@
 package com.ryan.personal_website_backend.shared;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -10,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -24,6 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RateLimitAspect {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitAspect.class);
+    /** How many visitors at their limit may come through one of Cloudflare's addresses at the same time. */
+    private static final int GATEWAY_VISITORS = 20;
 
     @Value("${app.rate-limit.relaxed.requests:60}")
     private int relaxedRequests;
@@ -55,10 +57,18 @@ public class RateLimitAspect {
         int limit = tier == RateLimitTier.STRICT ? strictRequests : relaxedRequests;
         int windowSeconds = tier == RateLimitTier.STRICT ? strictWindowSeconds : relaxedWindowSeconds;
 
-        String key = clientKey() + ":" + tier.name();
-        long now = System.currentTimeMillis();
-        long windowMillis = windowSeconds * 1000L;
+        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attributes == null) return joinPoint.proceed();
+        VisitorAddress visitor = VisitorAddress.of(attributes.getRequest());
+        count(visitor.household() + ":" + tier, limit, windowSeconds * 1000L);
+        // Someone could send made-up visitor addresses through a Cloudflare account of their own, so all of one gateway's visitors have a limit too.
+        if (visitor.gateway() != null) count("gateway " + visitor.gateway() + ":" + tier, limit * GATEWAY_VISITORS, windowSeconds * 1000L);
 
+        return joinPoint.proceed();
+    }
+
+    private void count(String key, int limit, long windowMillis) {
+        long now = System.currentTimeMillis();
         Window window = windows.computeIfAbsent(key, ignored -> new Window(now));
         synchronized (window) {
             if (now - window.start >= windowMillis) {
@@ -66,29 +76,21 @@ public class RateLimitAspect {
                 window.count.set(0);
             }
             if (window.count.incrementAndGet() > limit) {
-                log.warn("Rate limit exceeded for {} ({})", key, tier);
+                log.warn("Rate limit exceeded for {}", key);
                 throw new RateLimitExceededException("Too many requests, please try again later.");
             }
         }
-
-        return joinPoint.proceed();
     }
 
-    private String clientKey() {
-        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attributes == null) {
-            return "unknown";
-        }
-        HttpServletRequest request = attributes.getRequest();
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+    /** Every visitor has a window of their own, so the old ones have to go. */
+    @Scheduled(fixedDelay = 10 * 60_000)
+    void forgetOldWindows() {
+        long longest = Math.max(relaxedWindowSeconds, strictWindowSeconds) * 1000L;
+        windows.values().removeIf(window -> System.currentTimeMillis() - window.start > longest);
     }
 
     private static final class Window {
-        private long start;
+        private volatile long start;
         private final AtomicInteger count = new AtomicInteger();
 
         private Window(long start) {

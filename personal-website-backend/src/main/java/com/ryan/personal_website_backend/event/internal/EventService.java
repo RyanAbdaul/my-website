@@ -88,6 +88,7 @@ class EventService {
     @Transactional
     EventView signUp(UUID id, UUID studentId) {
         Event event = events.lock(id).filter(found -> !found.isDraft()).orElseThrow(EventService::notFound);
+        ActivityNote.about(event.getTitle());
         if (event.isCancelled()) throw new ConflictException("This event was cancelled.");
         if (event.endsAt().isBefore(Instant.now())) throw new ConflictException("This event is over.");
         if (!signedUp(id, studentId)) {

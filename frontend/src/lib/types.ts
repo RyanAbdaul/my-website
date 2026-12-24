@@ -97,7 +97,11 @@ export type Tag = { id: string; name: string }
 export type PhotoPlace = { size: number; x: number; y: number }
 export const PHOTO_PLACE: PhotoPlace = { size: 100, x: 50, y: 100 }
 export type OwnerProfile = { id: string; name: string; headline: string | null; biography: string | null; photoUrl: string | null; photoPlace: PhotoPlace; animatedTimeline: boolean; cvUrl: string | null; linkedinUrl: string | null; githubUrl: string | null }
-export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[] }
+export type Project = {
+  id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[]
+  /** For its own page. What is empty doesn't show. */
+  role: string | null; startedOn: string | null; finishedOn: string | null; purpose: string | null; highlights: string[]; features: string[]; howBuilt: string | null; challenge: string | null; learned: string | null; screenshots: string[]; videoUrl: string | null
+}
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string }
 export type WorkExperience = { id: string; company: string; role: string; startDate: string; endDate: string | null; summary: string; highlights: string[] }
 
@@ -181,6 +185,8 @@ export type ServicePackage = {
   featuresEn: string | null
   featuresAr: string | null
   hosted: boolean
+  /** In pounds, without a server: 0 is free, null means after a look. */
+  price: number | null
   plan: string | null
   selected: string[]
   recommended: string[]

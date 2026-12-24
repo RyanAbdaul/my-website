@@ -38,13 +38,13 @@ export async function verifyAdminAccess() {
       headers: { Authorization: `Bearer ${authToken.value}` },
     })
     if (!response.ok) {
-      signOut()
+      // Only the server's own no ends the sign-in, not a closed site or a server that is being updated.
+      if (response.status < 500) signOut()
       return false
     }
     currentUser.value = await response.json()
     return isAdmin.value
   } catch {
-    signOut()
     return false
   }
 }

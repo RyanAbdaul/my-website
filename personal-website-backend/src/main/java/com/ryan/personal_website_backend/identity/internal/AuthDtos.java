@@ -22,8 +22,8 @@ record RegisterRequest(
 record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {
 }
 
-/** What the sign-in page may offer. */
-record AuthOptionsResponse(boolean passwordReset) {
+/** What the sign-in page may offer. {@code humanCheckKey} is for the "I'm not a robot" box; null when there is none. */
+record AuthOptionsResponse(boolean passwordReset, String humanCheckKey) {
 }
 
 /** {@code language}: "ar" for an Arabic email, anything else for English. */

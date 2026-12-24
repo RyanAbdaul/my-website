@@ -2,6 +2,7 @@ package com.ryan.personal_website_backend.identity.internal;
 
 import com.ryan.personal_website_backend.shared.RateLimit;
 import com.ryan.personal_website_backend.shared.RateLimitTier;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,30 +21,34 @@ class AuthenticationController {
     private final AuthenticationService authenticationService;
     private final PasswordResetService passwordReset;
     private final PasswordResetMailer passwordResetMailer;
+    private final HumanCheck humanCheck;
 
     @PostMapping("/students")
     @ResponseStatus(HttpStatus.CREATED)
     @RateLimit(RateLimitTier.STRICT)
-    AuthenticationResponse register(@Valid @RequestBody RegisterRequest request) {
+    AuthenticationResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
+        humanCheck.require(http);
         return authenticationService.registerStudent(request);
     }
 
     @PostMapping("/login")
     @RateLimit(RateLimitTier.STRICT)
-    AuthenticationResponse login(@Valid @RequestBody LoginRequest request) {
+    AuthenticationResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        humanCheck.require(http);
         return authenticationService.login(request);
     }
 
     @GetMapping("/options")
     AuthOptionsResponse options() {
-        return new AuthOptionsResponse(passwordResetMailer.configured());
+        return new AuthOptionsResponse(passwordResetMailer.configured(), humanCheck.siteKey());
     }
 
     /** Always the same answer, whether or not the account exists. */
     @PostMapping("/password-reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RateLimit(RateLimitTier.STRICT)
-    void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+    void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request, HttpServletRequest http) {
+        humanCheck.require(http);
         passwordReset.request(request);
     }
 

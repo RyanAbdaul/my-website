@@ -104,6 +104,8 @@ class PriceList {
     private static final String LOAD_BALANCER = "LOAD_BALANCER";
     static final String SERVER = "SERVER";
     static final String SETUP = "SETUP";
+    /** The fixed price of a ready-made service. */
+    static final String WORK = "WORK";
     private static final BigDecimal STEP = BigDecimal.valueOf(5);
 
     private final JdbcTemplate jdbc;
@@ -135,7 +137,8 @@ class PriceList {
 
     /** Hidden extras keep their name here, because someone may have them. */
     List<LineView> named(List<PriceLine> lines) {
-        Map<String, String[]> names = new HashMap<>(Map.of(SERVER, new String[]{"Server", "السيرفر"}, SETUP, new String[]{"Starting the server", "تجهيز السيرفر"}));
+        Map<String, String[]> names = new HashMap<>(Map.of(SERVER, new String[]{"Server", "السيرفر"}, SETUP, new String[]{"Starting the server", "تجهيز السيرفر"},
+                WORK, new String[]{"My work", "شغلي"}));
         jdbc.query("SELECT code, name_en, name_ar FROM service_extras", row -> {
             names.put(row.getString(1), new String[]{row.getString(2), row.getString(3)});
         });

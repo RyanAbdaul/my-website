@@ -141,6 +141,7 @@ class PaymentService implements PaymentQueries, TodaySource {
 
     /** What a payment for a course and one for a service have in common. */
     private MyPaymentResponse send(PaymentRequest payment, PaymentMethod method, String senderAccount, String note, MultipartFile receipt) {
+        ActivityNote.about(payment.getCourseTitle() + ", " + payment.getAmount().stripTrailingZeros().toPlainString() + " " + properties.currency() + ", " + payment.getStudentName());
         String sender = required(senderAccount, "the account you paid from").trim();
         if (method == PaymentMethod.VODAFONE_CASH) sender = normalizePhone(sender, "Vodafone Cash number");
         if (sender.length() > 255) throw new BadRequestException("The sender account is too long.");

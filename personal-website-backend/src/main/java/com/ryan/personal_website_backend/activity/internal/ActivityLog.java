@@ -83,10 +83,15 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("DELETE /admin/push/subscriptions/{id}", "Turned off alerts for a device"),
             Map.entry("PUT /admin/profile", "Edited the profile"),
             Map.entry("PUT /admin/profile/animated-timeline", "Switched the About page animation"),
+            Map.entry("PUT /admin/site/status", "Opened or closed the site"),
             Map.entry("PUT /admin/site/social", "Changed the social links"),
             Map.entry("PUT /admin/site/hero", "Changed the home page art"));
 
+    /** Whoever changes this can send the students' money to themselves. */
+    private static final String MONEY_GOES_TO = "PUT /admin/payment-settings/instapay";
+
     private final JdbcTemplate jdbc;
+    private final SiteLog siteLog;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -103,6 +108,9 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
         try {
             jdbc.update("INSERT INTO admin_activity (id, happened_at, actor, action, item) VALUES (?, now(), ?, ?, ?)",
                     UUID.randomUUID(), who == null ? "unknown" : who.getName(), cut(action), cut((String) request.getAttribute(ActivityNote.ATTRIBUTE)));
+            if (line.equals(MONEY_GOES_TO)) {
+                siteLog.warn("instapay" + System.nanoTime(), "Your InstaPay details were changed", "Payments now go to the new account. If it wasn't you, close the site right away.", "/admin/payments");
+            }
         } catch (DataAccessException unavailable) {
             log.error("Could not record admin activity: {}", action, unavailable); // the change itself already happened
         }

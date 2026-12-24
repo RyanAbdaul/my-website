@@ -6,6 +6,7 @@ import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelSprite from '@/components/pixel/PixelSprite.vue'
 import { key, lang, setLang, t } from '@/lib/i18n'
 import { LOGO } from '@/lib/sprites'
+import { trackSignOut } from '@/lib/track'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +30,7 @@ const redirectTarget = computed(() => (route.path === '/auth' ? (route.query.red
 const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
 
 function logOut() {
+  trackSignOut()
   signOut()
   accountOpen.value = false
   void router.push('/')

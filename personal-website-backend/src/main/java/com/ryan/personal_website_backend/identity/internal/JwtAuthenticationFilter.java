@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.identity.internal;
 
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,6 +59,7 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
                         new WebAuthenticationDetailsSource().buildDetails(request)
                 );
                 SecurityContextHolder.getContext().setAuthentication(authToken);
+                request.setAttribute(ActivityNote.ACTOR, userDetails.getUsername());
             }
         }
         filterChain.doFilter(request, response);

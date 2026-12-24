@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { SERVICE_ITEMS } from '../src/lib/sprites.ts'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 
@@ -27,4 +28,7 @@ test('every drawn icon is a clean rectangle that fits its tile', () => {
     assert.ok(art.length <= 16 && art[0].length <= 16, name)
   }
   assert.equal(siteOf('pixel:unknown'), null)
+})
+test('every service drawing is a clean rectangle', () => {
+  for (const [name, art] of Object.entries(SERVICE_ITEMS)) assert.ok(art.every((line) => line.length === art[0].length), name)
 })

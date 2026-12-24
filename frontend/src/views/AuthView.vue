@@ -2,8 +2,10 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
+import HumanCheck from '@/components/site/HumanCheck.vue'
 import { api } from '@/lib/api'
 import { isAdmin, setAuthToken, verifyAdminAccess } from '@/lib/auth'
+import { useHumanCheck } from '@/lib/humanCheck'
 import { lang, t } from '@/lib/i18n'
 
 /** `forgot` asks for a reset email; `reset` is where the link in that email leads. */
@@ -19,15 +21,16 @@ const error = ref('')
 const loading = ref(false)
 const showPassword = ref(false)
 const emailSent = ref(false)
-const canReset = ref(false)
+const { options, siteKey, answer, box, load, send } = useHumanCheck()
+const canReset = computed(() => options.value?.passwordReset ?? false)
+/** The reset link is proof enough. */
+const checked = computed(() => !!siteKey.value && mode.value !== 'reset')
 /** The reset link's secret. It is taken out of the address bar so it can't be shared or left in the history by accident. */
 const resetToken = ref('')
 
 const newPassword = computed(() => mode.value === 'register' || mode.value === 'reset')
 
-onMounted(() => {
-  api<{ passwordReset: boolean }>('/auth/options').then((options) => (canReset.value = options.passwordReset)).catch(() => undefined)
-})
+onMounted(load)
 watch(() => route.hash, (hash) => {
   const token = mode.value === 'reset' && new URLSearchParams(hash.slice(1)).get('token')
   if (!token) return
@@ -46,7 +49,6 @@ const redirect = computed(() => {
   return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') && !target.startsWith('/auth') ? target : null
 })
 
-const post = <T,>(path: string, body: object) => api<T>(path, { method: 'POST', body: JSON.stringify(body) })
 type Session = { token: string; role: string }
 
 async function submit() {
@@ -54,13 +56,13 @@ async function submit() {
   error.value = ''
   try {
     if (mode.value === 'forgot') {
-      await post('/auth/password-reset', { email: email.value, language: lang.value })
+      await send('/auth/password-reset', { email: email.value, language: lang.value })
       emailSent.value = true
       return
     }
-    const session = mode.value === 'register' ? await post<Session>('/auth/students', { name: name.value, email: email.value, password: password.value })
-      : mode.value === 'reset' ? await post<Session>('/auth/password-reset/confirm', { token: resetToken.value, newPassword: password.value })
-        : await post<Session>('/auth/login', { email: email.value, password: password.value })
+    const session = mode.value === 'register' ? await send<Session>('/auth/students', { name: name.value, email: email.value, password: password.value })
+      : mode.value === 'reset' ? await api<Session>('/auth/password-reset/confirm', { method: 'POST', body: JSON.stringify({ token: resetToken.value, newPassword: password.value }) })
+        : await send<Session>('/auth/login', { email: email.value, password: password.value })
     setAuthToken(session.token, session.role)
     await verifyAdminAccess()
     await router.replace(redirect.value ?? (isAdmin.value ? '/admin' : '/learn'))
@@ -112,6 +114,7 @@ const text = computed(() => ({
               <RouterLink v-if="mode === 'login' && canReset" :to="switchTo('forgot')" class="s-accent">{{ t('Forgot your password?') }}</RouterLink>
             </div>
           </template>
+          <HumanCheck v-if="checked" :key="mode" ref="box" v-model="answer" :site-key="siteKey!" />
           <p v-if="error" class="s-error" role="alert">{{ error }}</p>
           <button class="s-btn s-btn-primary s-btn-block" style="margin-top: 1.5rem" :disabled="loading">{{ loading ? t('Please wait…') : text.button }}</button>
         </form>

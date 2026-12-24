@@ -1,3 +1,4 @@
+import type { Project as PublicProject } from '@/lib/types'
 // Shapes returned by the backend's admin endpoints.
 import type { ExtraOffer, PriceLine, ProjectFile, RequestStatus, ServiceKind } from '@/lib/types'
 
@@ -165,7 +166,8 @@ export type YouTubeVideo = { youtubeId: string; url: string; title: string | nul
 export type PinKind = 'COURSE' | 'ARTICLE' | 'SHORT' | 'EVENT' | 'ANNOUNCEMENT'
 export type Pin = { id: string; kind: PinKind; targetId: string | null; title: string; link: string | null; onHome: boolean; until: string | null; visible: boolean }
 export type TrashedItem = { kind: string; id: string; title: string; deletedAt: string }
-export type ActivityRow = { id: string; at: string; actor: string; action: string; item: string | null }
+/** `name` when there is an account behind it; `visitor` ties together one visit without an account. */
+export type LogRow = { id: string; at: string; kind: string; action: string; item: string | null; actor: string | null; name: string | null; visitor: string | null; address: string | null; device: string | null; path: string | null; status: number | null }
 export type PushSettings = { publicKey: string; devices: { id: string; endpoint: string; device: string; createdAt: string }[] }
 export type AdminEvent = {
   id: string
@@ -191,7 +193,7 @@ export type Tag = { id: string; name: string }
 export type LinkedInConnection = { configured: boolean; connected: boolean; personUrn: string | null; expiresAt: string | null }
 export type LinkedInPublication = { articleId: string; status: string; linkedInPostUrn: string | null; failureMessage: string | null; publishedAt: string | null }
 
-export type Project = { id: string; title: string; description: string | null; imagePath: string | null; projectUrl: string | null; repoUrl: string | null; technologies: string[]; displayOrder: number }
+export type Project = PublicProject & { displayOrder: number }
 export type Certificate = { id: string; title: string; issuer: string | null; issuedDate: string | null; imagePath: string; displayOrder: number }
 export type WorkExperience = {
   id: string

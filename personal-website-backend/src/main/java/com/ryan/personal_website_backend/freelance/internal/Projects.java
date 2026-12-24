@@ -101,6 +101,7 @@ class Projects {
         if ((today != null && today >= MOST_MESSAGES_PER_DAY) || (bytes != null && bytes >= MOST_BYTES_PER_DAY)) {
             throw new RateLimitExceededException("Too many requests, please try again later.");
         }
+        ActivityNote.about(request.getFullName() + (problem ? ", a problem" : ""));
         ServiceMessage message = save(id, true, problem, body, attachments);
         events.publishEvent(new ServiceUpdate(id, request.getFullName() + (problem ? " reported a problem" : " wrote to you"), shorten(message.getBody())));
         return project(id);
@@ -110,6 +111,7 @@ class Projects {
     @Transactional
     ProjectView agree(UUID id) {
         ServiceRequest request = request(id);
+        ActivityNote.about(request.getFullName());
         if (request.getIncluded() == null || request.getStatus() == RequestStatus.DECLINED) throw new ConflictException("There is nothing to agree to yet.");
         if (request.getAgreedAt() == null) {
             request.setAgreedAt(Instant.now());

@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.identity.internal;
 
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.BadRequestException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,6 +39,7 @@ class PasswordResetService {
     @Transactional
     public void request(PasswordResetRequest request) {
         if (!mailer.configured()) throw new BadRequestException("Password reset by email is not available. Please contact us.");
+        ActivityNote.about(request.email().trim());
         Instant now = Instant.now();
         Instant anHourAgo = now.minus(Duration.ofHours(1));
         tokens.deleteCreatedBefore(anHourAgo);
@@ -62,6 +64,7 @@ class PasswordResetService {
                 .orElseThrow(PasswordResetService::invalidLink);
         if (tokens.deleteAllOf(token.getUserId()) == 0) throw invalidLink();
         User user = userRepo.findById(token.getUserId()).orElseThrow(PasswordResetService::invalidLink);
+        ActivityNote.about(user.getEmail());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setSessionsValidFrom(Instant.now().truncatedTo(ChronoUnit.SECONDS));
         return new AuthenticationResponse(jwtService.generateToken(user), user.role());

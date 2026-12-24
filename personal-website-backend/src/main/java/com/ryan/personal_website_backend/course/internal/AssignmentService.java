@@ -95,6 +95,7 @@ class AssignmentService implements AssignmentQueries {
         if (submissionRepo.existsByStudentIdAndAssignmentIdAndStatus(studentId, assignmentId, AssignmentSubmission.Status.PENDING)) {
             throw new ConflictException("Your last answer is still waiting for review. You can submit again after you get feedback.");
         }
+        ActivityNote.about(assignment.getTitle() + ", " + lesson.getCourse().getTitle());
         AssignmentSubmission submission = new AssignmentSubmission();
         submission.setAssignment(assignment);
         submission.setStudentId(studentId);

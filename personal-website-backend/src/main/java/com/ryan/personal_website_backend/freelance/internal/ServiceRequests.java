@@ -104,6 +104,7 @@ class ServiceRequests implements TodaySource, ServiceBilling {
         request.setDescription(text(form.description(), 10_000, "a description"));
         request.setSampleUrl(link(form.sampleUrl()));
         Offers offers = prices.offers();
+        BigDecimal fixed = null;
         if (form.packageId() != null) {
             ServicePackage chosen = catalogue.requireActive(form.packageId());
             boolean website = Set.of(ServiceKind.WEBSITE_CODE, ServiceKind.WEBSITE_HANDOVER, ServiceKind.WEBSITE_MANAGED).contains(form.service());
@@ -112,10 +113,12 @@ class ServiceRequests implements TodaySource, ServiceBilling {
             request.setPackageAr(chosen.titleAr());
             request.setFreeExtras(String.join(",", chosen.free()));
             offers = offers.withFree(chosen.free());
+            fixed = chosen.price();
         } else if (form.service() == ServiceKind.CUSTOM) {
             throw new BadRequestException("Choose a service.");
         }
         request.getLines().addAll(PriceList.quote(offers, form.service(), form.plan(), form.extras()));
+        if (fixed != null) request.getLines().add(new PriceLine(PriceList.WORK, Period.ONCE, fixed));
         if (!request.getLines().isEmpty()) {
             if (request.getLines().getFirst().code().equals(PriceList.SERVER)) request.setPlan(form.plan());
             request.setUsdToEgp(offers.usdToEgp());
@@ -128,6 +131,7 @@ class ServiceRequests implements TodaySource, ServiceBilling {
 
         request.getFiles().addAll(files.store(form.files()));
         repo.save(request);
+        ActivityNote.about(request.getFullName() + ", " + ServiceNames.wish(request));
         events.publishEvent(new ServiceRequested(request.getId(), request.getFullName(), ServiceNames.wish(request)));
         return new RequestReceipt(request.getId(), prices.named(request.getLines()), request.getAmountDue());
     }

@@ -45,7 +45,8 @@ Public registration creates only student accounts. Admin accounts are provisione
 
 ## Password reset
 
-`GET /auth/options` (public) returns `{ "passwordReset": true }` when a mail server is configured; otherwise the site hides the feature.
+`GET /auth/options` (public) returns `{ "passwordReset": true, "humanCheckKey": null }`. `passwordReset` is true when a mail server is configured; otherwise the site hides the feature.
+When `humanCheckKey` is set (Cloudflare Turnstile), `/auth/login`, `/auth/students` and `/auth/password-reset` need the widget's answer in the header `X-Human-Check`, and answer `400` without a valid one.
 
 | Method | Path | Access | Request | Response |
 | --- | --- | --- | --- | --- |
@@ -77,6 +78,19 @@ There is one profile. Every admin account reads and edits that same one.
 ```
 
 Photo uploads accept JPG, PNG, or WebP files up to 5 MB. The returned `photoUrl` is publicly readable below `/uploads/admin-profile/`.
+
+## Closing the site, and the log
+
+`SiteStatus`: `{ closed, messageEn, messageAr, opensAt, opensByItself }`. While the site is closed, every request that isn't from an
+admin gets `503 { "error", "closed": true }`, except `/site/status`, `/auth/login`, `/actuator/health` and `/uploads/**`.
+
+| Method | Path | Access | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/site/status` | Public | — | `200 SiteStatus` |
+| `GET` | `/admin/site/status` | `ADMIN` | — | `200 SiteStatus`, also what is saved while it is open |
+| `PUT` | `/admin/site/status` | `ADMIN` | `SiteStatus` | `200 SiteStatus` |
+| `POST` | `/site/events` | Public | `{ events: [{ type: VIEW, CLICK or SIGN_OUT, label, path, ago }] }`, up to 40 | `204` |
+| `GET` | `/admin/log?kind=&q=&page=` | `ADMIN` | `kind`: `SIGN_IN`, `MONEY`, `LEARNING`, `CLIENTS`, `BROWSING`, `PROBLEM`, `ADMIN` or `ALL`; empty for all but `BROWSING` | `200 Page<LogRow>` |
 
 ## Social links
 
@@ -212,6 +226,7 @@ Pass multiple article-tag filters as repeated query parameters, for example `?ta
 | Method | Path | Access | Request | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/projects` | Public | — | `200 Project[]` |
+| `GET` | `/projects/{id}` | Public | — | `200 Project` |
 | `POST` | `/projects` | `ADMIN` | `ProjectRequest` | `201 Project` |
 | `PUT` | `/projects/{id}` | `ADMIN` | `ProjectRequest` | `200 Project` |
 | `DELETE` | `/projects/{id}` | `ADMIN` | — | `204` |

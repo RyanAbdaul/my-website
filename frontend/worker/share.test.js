@@ -111,3 +111,23 @@ test('video reflections and events', async () => {
   assert.match(tag(event, 'og:description'), /^Thursday,? 1 July.* 8:00 pm, Cairo time\. Bring questions\.$/)
   assert.equal(tag(event, 'og:image'), `${SITE}/share/rocket-violet.png`)
 })
+
+test('a project of the portfolio', async () => {
+  api({ [`/api/projects/${ID}`]: { title: 'Shop', description: 'Sells clothes.', technologies: ['Python'], imagePath: null }, '/api/profile': { name: 'Ryan' } })
+  const html = await visit(`/about/projects/${ID}`)
+  assert.equal(tag(html, 'og:title'), 'Shop')
+  assert.equal(tag(html, 'og:description'), 'Sells clothes.')
+  assert.equal(tag(html, 'og:image'), `${SITE}/share/python-lagoon.png`)
+  api({ '/api/profile': { name: 'Ryan' } })
+  assert.equal(tag(await visit(`/about/projects/${ID}`), 'og:title'), 'Ryan')
+})
+
+test('the API gets the real visitor address, and a dead server gives a clear answer', async () => {
+  let sent
+  globalThis.fetch = async (request) => ((sent = request), Response.json({}))
+  await worker.fetch(new Request(`${SITE}/api/courses?x=1`, { headers: { 'CF-Connecting-IP': '41.32.1.9', 'X-Visitor-Address': '6.6.6.6' } }), env)
+  assert.equal(sent.url, 'https://api.example/api/courses?x=1')
+  assert.equal(sent.headers.get('X-Visitor-Address'), '41.32.1.9')
+  globalThis.fetch = async () => { throw new TypeError('connection refused') }
+  assert.equal((await worker.fetch(new Request(`${SITE}/api/courses`), env)).status, 502)
+})

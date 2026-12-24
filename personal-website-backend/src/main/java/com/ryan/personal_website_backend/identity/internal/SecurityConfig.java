@@ -47,9 +47,9 @@ class SecurityConfig {
             "/reviews/course/*",
             "/articles", "/articles/**", "/tags", "/tags/**",
             "/auth/options",
-            "/projects", "/work-experiences", "/certificates", "/profile",
+            "/projects", "/projects/*", "/work-experiences", "/certificates", "/profile",
             "/payments/methods", "/payments/services/*",
-            "/site/hero", "/site/pins", "/site/social",
+            "/site/hero", "/site/pins", "/site/social", "/site/status",
             "/events", "/events/*",
             "/services", "/services/requests/*", "/services/requests/*/messages/*/files/*",
             "/feeds", "/feeds/**",
@@ -77,7 +77,7 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/students", "/auth/login",
+                        .requestMatchers(HttpMethod.POST, "/auth/students", "/auth/login", "/site/events",
                                 "/auth/password-reset", "/auth/password-reset/confirm", "/services/requests",
                                 // Whoever has the link of a request; its random id is the key.
                                 "/payments/services/*", "/services/requests/*/messages", "/services/requests/*/agree",

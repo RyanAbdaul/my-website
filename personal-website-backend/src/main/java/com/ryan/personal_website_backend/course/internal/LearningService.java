@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.course.internal;
 
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,7 @@ class LearningService {
             created.setLesson(lesson);
             return created;
         });
+        ActivityNote.about(lesson.getTitle() + (complete ? ": watched" : ": not watched yet"));
         progress.setIsComplete(complete);
         progressRepo.save(progress);
         return progress(studentId, courseId);
@@ -47,6 +49,7 @@ class LearningService {
         if (!lesson.getCourse().getId().equals(courseId)) {
             throw new ForbiddenException("This lesson does not belong to the course.");
         }
+        ActivityNote.about(lesson.getTitle() + ", " + lesson.getCourse().getTitle());
         CourseProgress courseProgress = courseProgressRepo.findByStudentIdAndCourseId(studentId, courseId)
                 .orElseGet(() -> {
                     CourseProgress created = new CourseProgress();

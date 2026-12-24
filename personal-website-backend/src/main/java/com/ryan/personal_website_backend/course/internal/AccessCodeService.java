@@ -1,6 +1,7 @@
 package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.course.AccessSource;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.BadRequestException;
 import com.ryan.personal_website_backend.shared.ConflictException;
 import com.ryan.personal_website_backend.shared.NotFoundException;
@@ -61,6 +62,7 @@ class AccessCodeService {
 
     @Transactional
     RedeemResponse redeem(UUID studentId, String rawCode) {
+        ActivityNote.about(rawCode.trim());
         AccessCode code = accessCodeRepo.lockByCode(rawCode.trim())
                 .filter(candidate -> candidate.isUsable(Instant.now()))
                 .orElseThrow(() -> new BadRequestException("This code is invalid or has expired."));
@@ -68,6 +70,7 @@ class AccessCodeService {
         if (enrollments.hasAccess(studentId, course.getId())) {
             throw new ConflictException("You already have access to this course.");
         }
+        ActivityNote.about(course.getTitle() + ", " + code.getCode());
         code.setRedemptions(code.getRedemptions() + 1);
         enrollments.grant(studentId, course.getId(), AccessSource.ACCESS_CODE);
         return new RedeemResponse(course.getId(), course.getTitle());

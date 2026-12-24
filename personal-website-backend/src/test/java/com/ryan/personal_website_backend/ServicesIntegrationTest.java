@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -7,6 +8,7 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -256,6 +258,26 @@ class ServicesIntegrationTest extends AdminTestSupport {
 
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder json(String url, String body) {
         return post(url).contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body);
+    }
+
+    @Test
+    void thingsToAddHaveAFixedPriceOrAreFree() throws Exception {
+        String services = ok(mvc.perform(get("/services")));
+        List<String> names = JsonPath.read(services, "$.packages[*].titleEn");
+        assertThat(names).contains("An ATS system for hiring", "An attendance system", "A Quran app with tasmi'").doesNotContain("Zoho or JazzHR, set up for you");
+        assertThat(JsonPath.<List<String>>read(services, "$.packages[?(@.area == 'CODE')].techName")).containsExactly("E-wallet", "JWT, authorization", "Database schema");
+        assertThat(JsonPath.<List<Number>>read(services, "$.packages[?(@.area == 'CODE')].price")).allMatch(price -> price.doubleValue() == 0);
+
+        String wallet = JsonPath.<List<String>>read(services, "$.packages[?(@.techName == 'E-wallet')].id").getFirst();
+        mvc.perform(form("CUSTOM").param("packageId", wallet)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].code").value("WORK")).andExpect(jsonPath("$.lines[0].egp").value(0)).andExpect(jsonPath("$.amountDue").doesNotExist());
+
+        String priced = """
+                {"area":"CODE","icon":"wallet","titleEn":"Priced","titleAr":"بسعر","textEn":"x","textAr":"س","hosted":false,"price":750,"selected":[],"recommended":[],"free":[],"active":true}""";
+        String mine = JsonPath.<List<String>>read(ok(as(admin, post("/admin/service-packages"), priced)), "$[?(@.titleEn == 'Priced')].id").getFirst();
+        mvc.perform(form("CUSTOM").param("packageId", mine)).andExpect(jsonPath("$.lines[0].en").value("My work")).andExpect(jsonPath("$.amountDue").value(750));
+        as(admin, post("/admin/service-packages"), priced.replace("750", "-1")).andExpect(status().isBadRequest());
+        ok(as(admin, delete("/admin/service-packages/" + mine)));
     }
 
     @Test

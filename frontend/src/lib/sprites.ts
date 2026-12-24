@@ -511,6 +511,79 @@ export const ITEMS = {
 }
 export type ItemName = keyof typeof ITEMS
 
+/** Drawings for the Services page, next to the course items. They aren't course covers, so they need no share pictures. */
+export const SERVICE_ITEMS = {
+  ...ITEMS,
+  wallet: rows(`
+    ....KKKKKKKKK...
+    ...KLLLYLLLLVK..
+    .KKKKKKKKKKKKKK.
+    KXXXXXXXXXXXXXTK
+    KXSSSSSSSSSSSXTK
+    KXXXXXXXXXXXXXTK
+    KXXXXXXXXKKKKKKK
+    KXXXXXXXKGGGGGGK
+    KXXXXXXXKGYKKGAK
+    KXXXXXXXKGYKKGAK
+    KXXXXXXXKAAAAAAK
+    KXXXXXXXXKKKKKKK
+    KXXXXXXXXXXXXXTK
+    KTTTTTTTTTTTTTTK
+    .KKKKKKKKKKKKKK.`),
+  attendance: rows(`
+    ...KK......KK...
+    ...K3K....K3K...
+    .KKK3KKKKKK3KKK.
+    KRRR3RRRRRR3RRMK
+    KRRRRRRRRRRRRRMK
+    KKKKKKKKKKKKKKKK
+    KWWWWWWWWWWWWW3K
+    KWWWWWWWWWWVWW3K
+    KWWWWWWWWWVLWW3K
+    KWWVWWWWWVLWWW3K
+    KWWLVWWWVLWWWW3K
+    KWWWLVWVLWWWWW3K
+    KWWWWLVLWWWWWW3K
+    KWWWWWLWWWWWWW3K
+    K33333333333333K
+    .KKKKKKKKKKKKKK.`),
+  quran: rows(`
+    ..KKKKKKKKKKKK..
+    .KVVVVVVVVVVVLK.
+    .KVGGGGGGGGGGVK.
+    .KVGVVVVVVVVGVK.
+    .KVGVVVGGVVVGVK.
+    .KVGVGVGGVGVGVK.
+    .KVGVVGYYGVVGVK.
+    .KVGVGGYYGGVGVK.
+    .KVGVVGYYGVVGVK.
+    .KVGVGVGGVGVGVK.
+    .KVGVVVGGVVVGVK.
+    .KVGGGGGGGGGGVK.
+    .K0VVVVVVVVVV0K.
+    .K0KKKKKKKKKKKK.
+    .KYYYYYYYYYYYYK.
+    ..KKKKKKKKKKKK..`),
+  applicant: rows(`
+    ..KKKKKKKKKKKK..
+    .KWWWWWWWWWWW3K.
+    .KWKKKKWWWWWW3K.
+    .KWKSSKWUUUUW3K.
+    .KWKSSKWWWWWW3K.
+    .KWPPPPWUUUWW3K.
+    .KWPPPPWWWWWW3K.
+    .KWWWWWWWWWWW3K.
+    .KW1111111WWW3K.
+    .KWWWWWWWWWWW3K.
+    .KW111111WVVV3K.
+    .KWWWWWWWVLLLVK.
+    .KW1111WWVLWLVK.
+    .KWWWWWWWVLLLVK.
+    .K33333333VVV3K.
+    ..KKKKKKKKKKKK..`),
+}
+export type ServiceItem = keyof typeof SERVICE_ITEMS
+
 /** What each item stands for, as shown in the admin's cover gallery. */
 export const ITEM_LABELS: Record<ItemName, string> = {
   database: 'Database', python: 'Python', java: 'Java', spring: 'Spring', web: 'Web page', book: 'Book',
@@ -518,6 +591,8 @@ export const ITEM_LABELS: Record<ItemName, string> = {
   phone: 'Phone app', gamepad: 'Game', git: 'Git branches', bug: 'Bug', rocket: 'Rocket', trophy: 'Trophy',
   chest: 'Treasure chest', sword: 'Sword', potion: 'Potion', whale: 'Containers', map: 'Roadmap', idea: 'Idea',
 }
+
+export const SERVICE_LABELS: Record<ServiceItem, string> = { ...ITEM_LABELS, wallet: 'Wallet', attendance: 'Attendance', quran: 'Quran', applicant: 'Applicant' }
 
 /** Background scenes: the colour the night sky glows with near the ground. */
 export const SCENES = {

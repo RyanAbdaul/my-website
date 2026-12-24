@@ -5,6 +5,7 @@ import com.ryan.personal_website_backend.course.CourseAccess;
 import com.ryan.personal_website_backend.course.StudentEnrollment;
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
+import com.ryan.personal_website_backend.shared.ActivityNote;
 import com.ryan.personal_website_backend.shared.BadRequestException;
 import com.ryan.personal_website_backend.shared.ConflictException;
 import lombok.RequiredArgsConstructor;
@@ -81,6 +82,7 @@ class EnrollmentService implements CourseAccess {
     @Transactional
     void enrollInFreeCourse(UUID studentId, UUID courseId) {
         Course course = catalog.require(courseId, false);
+        ActivityNote.about(course.getTitle());
         if (!course.getStatus().listed()) throw new BadRequestException("This course is not open for enrollment.");
         if (!course.isFree()) {
             throw new BadRequestException("This is a paid course. Please submit a payment to get access.");

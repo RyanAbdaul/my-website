@@ -38,7 +38,7 @@ const TEXTS = {
 export function usualTerms(service: ServiceKind, language: 'en' | 'ar', lines: PriceLine[]) {
   const texts = TEXTS[language]
   const own = texts[service]
-  const chosen = lines.filter((line) => line.code !== 'SETUP').map((line) => line[language])
+  const chosen = lines.filter((line) => line.code !== 'SETUP' && line.code !== 'WORK').map((line) => line[language])
   const items = [...(typeof own === 'string' ? [...texts.website, own] : own), ...chosen]
   return { included: [...items.map((item) => `- ${item}`), '', service.startsWith('HOST_') ? texts.notHosting : texts.not].join('\n'), changeRounds: 2, refundRule: service === 'WEBSITE_CODE' || service === 'HOST_FRONTEND' ? '' : texts.refund }
 }

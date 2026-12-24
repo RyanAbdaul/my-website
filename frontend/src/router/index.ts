@@ -15,11 +15,16 @@ declare module 'vue-router' {
   }
 }
 
+/** Parts such as About's projects arrive after the page itself, so a link to them waits for a moment. */
+async function sectionShown(hash: string) {
+  for (let tries = 0; tries < 20 && !document.querySelector(hash); tries++) await new Promise((resolve) => setTimeout(resolve, 100))
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior(to, _from, saved) {
     if (saved) return saved
-    if (to.hash) return { el: to.hash, top: 80, behavior: 'smooth' }
+    if (to.hash) return sectionShown(to.hash).then(() => ({ el: to.hash, top: 80, behavior: 'smooth' as const }))
     return { top: 0 }
   },
   routes: [
@@ -47,6 +52,7 @@ const router = createRouter({
         { path: 'services/project/:requestId', name: 'service-project', component: () => import('../views/ServiceProjectView.vue'), meta: { bothLanguages: true, title: key('Your project') } },
         { path: 'services/pay/:requestId', name: 'service-pay', component: () => import('../views/ServicePayView.vue'), meta: { bothLanguages: true, title: key('Payment') } },
         { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: key('About') } },
+        { path: 'about/projects/:projectId', name: 'project', component: () => import('../views/ProjectView.vue') },
         { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: key('My learning') } },
         { path: 'projects', name: 'projects', component: () => import('../views/ProjectsView.vue'), meta: { requiresAuth: true, title: key('My projects') } },
         { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { bothLanguages: true, title: key('Sign in') } },
@@ -73,6 +79,7 @@ const router = createRouter({
         { path: 'service-prices', name: 'admin-service-prices', component: () => import('../admin/pages/ServicePricesPage.vue') },
         { path: 'pins', name: 'admin-pins', component: () => import('../admin/pages/PinsPage.vue') },
         { path: 'trash', name: 'admin-trash', component: () => import('../admin/pages/TrashPage.vue') },
+        { path: 'site-status', name: 'admin-site-status', component: () => import('../admin/pages/SiteStatusPage.vue') },
         { path: 'activity', name: 'admin-activity', component: () => import('../admin/pages/ActivityPage.vue') },
         { path: 'payments/:paymentId?', name: 'admin-payments', component: () => import('../admin/pages/PaymentsPage.vue') },
         { path: 'submissions/:submissionId?', name: 'admin-submissions', component: () => import('../admin/pages/SubmissionsPage.vue') },

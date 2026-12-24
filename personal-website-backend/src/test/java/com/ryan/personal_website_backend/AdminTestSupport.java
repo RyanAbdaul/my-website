@@ -71,11 +71,14 @@ abstract class AdminTestSupport {
         INBOX.clear();
         CollectingPush.DELIVERED.clear();
         jdbc.update("DELETE FROM users WHERE email LIKE '%@tools.test'");
-        for (String table : List.of("pins", "social_links", "events", "shorts", "articles", "courses", "payment_requests", "push_subscriptions", "saved_replies", "service_requests", "admin_activity", "backup_runs")) {
+        for (String table : List.of("site_log", "pins", "social_links", "events", "shorts", "articles", "courses", "payment_requests", "push_subscriptions", "saved_replies", "service_requests", "admin_activity", "backup_runs")) {
             jdbc.update("DELETE FROM " + table);
         }
+        jdbc.update("DELETE FROM service_packages WHERE deleted_at IS NOT NULL"); // a migration put one in the trash
         register("Admin", "admin@tools.test");
         jdbc.update("INSERT INTO user_authorities (user_id, authority) SELECT id, 'ROLE_ADMIN' FROM users WHERE email = 'admin@tools.test'");
+        // Not the first time from here, so signing in raises no alert.
+        jdbc.update("INSERT INTO site_log (id, happened_at, kind, action, actor, address) VALUES (gen_random_uuid(), now() - interval '1 day', 'SIGN_IN', 'Signed in', 'admin@tools.test', '127.0.0.1')");
         admin = JsonPath.read(ok(mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"admin@tools.test\",\"password\":\"password123\"}"))), "$.token");
     }

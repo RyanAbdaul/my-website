@@ -45,6 +45,13 @@ export async function describe(pathname, load) {
   }
   if (PAGES[path]) return PAGES[path]
 
+  const [, projectId] = path.match(/^\/about\/projects\/([0-9a-f-]{36})$/i) ?? []
+  if (projectId) {
+    const project = await load(`/projects/${projectId}`)
+    if (!project?.title) return describe('/about', load)
+    return { title: project.title, description: summary(project.description || project.purpose), ...(isPictureUrl(project.imagePath) ? { image: project.imagePath } : cardFor(`${project.title} ${(project.technologies ?? []).join(' ')}`)) }
+  }
+
   const [, kind, id] = path.match(/^\/(courses|articles|videos|events|feeds)\/([0-9a-f-]{36})(?:\/|$)/i) ?? []
   if (!id) return null
   const item = await load(`/${kind === 'videos' ? 'articles' : kind}/${id}`)

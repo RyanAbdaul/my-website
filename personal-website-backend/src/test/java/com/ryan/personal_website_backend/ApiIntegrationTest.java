@@ -62,6 +62,8 @@ class ApiIntegrationTest {
             register("Test Admin", "admin@test.local");
             jdbc.update("INSERT INTO user_authorities (user_id, authority) "
                     + "SELECT id, 'ROLE_ADMIN' FROM users WHERE email = 'admin@test.local'");
+            // Not the first time from here, so signing in raises no alert.
+            jdbc.update("INSERT INTO site_log (id, happened_at, kind, action, actor, address) VALUES (gen_random_uuid(), now() - interval '1 day', 'SIGN_IN', 'Signed in', 'admin@test.local', '127.0.0.1')");
         }
         admin = token(mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"admin@test.local\",\"password\":\"password123\"}")));
@@ -330,6 +332,29 @@ class ApiIntegrationTest {
         as(admin, post("/admin/projects")).content("{\"title\":\"Bad\",\"projectUrl\":\"javascript:alert(1)\"}")
                 .andExpect(status().isBadRequest());
         as(admin, delete("/admin/projects/" + id)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aProjectHasItsOwnPage() throws Exception {
+        String full = """
+                {"title":"Shop","projectUrl":"https://shop.example","role":"Everything","startedOn":"2026-03-01","finishedOn":"2026-06-30","purpose":"For small shops.",
+                 "highlights":["Fast: opens in a second"," "],"features":["Cart","Discount codes"],"howBuilt":"A REST API.","challenge":"Payments.","learned":"Tests first.",
+                 "screenshots":["/api/uploads/projects/a.webp"],"videoUrl":"https://youtu.be/abcdefghijk"}""";
+        String id = JsonPath.read(body(as(admin, post("/admin/projects")).content(full)), "$.id");
+        mvc.perform(get("/projects/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("Everything")).andExpect(jsonPath("$.startedOn").value("2026-03-01"))
+                .andExpect(jsonPath("$.highlights[*]").value(org.hamcrest.Matchers.contains("Fast: opens in a second")))
+                .andExpect(jsonPath("$.features[1]").value("Discount codes")).andExpect(jsonPath("$.screenshots[0]").value("/api/uploads/projects/a.webp"));
+
+        // Each line can be translated on its own.
+        as(admin, put("/admin/translations")).content("{\"text\":\"Discount codes\",\"translation\":\"أكواد خصم\"}").andExpect(status().isNoContent());
+        mvc.perform(get("/projects/" + id).header("Accept-Language", "ar")).andExpect(jsonPath("$.features[1]").value("أكواد خصم"));
+
+        as(admin, put("/admin/projects/" + id)).content(full.replace("2026-06-30", "2026-01-01")).andExpect(status().isBadRequest());
+        as(admin, put("/admin/projects/" + id)).content(full.replace("/api/uploads/projects/a.webp", "javascript:alert(1)")).andExpect(status().isBadRequest());
+        as(admin, put("/admin/projects/" + id)).content(full.replace("https://youtu.be/abcdefghijk", "javascript:alert(1)")).andExpect(status().isBadRequest());
+        as(admin, delete("/admin/projects/" + id)).andExpect(status().isNoContent());
+        mvc.perform(get("/projects/" + id)).andExpect(status().isNotFound());
     }
 
     @Test

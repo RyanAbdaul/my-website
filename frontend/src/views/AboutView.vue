@@ -10,6 +10,7 @@ import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import TimelineFight from '@/components/pixel/TimelineFight.vue'
 import AboutArt from '@/components/site/AboutArt.vue'
 import SocialLinks from '@/components/site/SocialLinks.vue'
+import PicturePopup from '@/components/site/PicturePopup.vue'
 import ProjectCard from '@/components/site/ProjectCard.vue'
 import ryan from '@/assets/about/ryan.webp'
 
@@ -39,6 +40,9 @@ const cvFileName = computed(() => `${name.value.trim().replace(/\s+/g, '-')}-CV.
 
 const monthYear = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'short', year: 'numeric' }))
 const month = (date: string) => monthYear.value.format(new Date(date))
+const issued = (item: Certificate) => [item.issuer, item.issuedDate && month(item.issuedDate)].filter(Boolean).join(', ')
+const openCertificate = ref<number | null>(null)
+const certificatePictures = computed(() => certificates.value.map((item) => ({ src: item.imagePath, title: item.title, text: issued(item) })))
 const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.endDate ? month(item.endDate) : t('Present')}`
 </script>
 
@@ -102,14 +106,15 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
     <div class="s-container">
       <h2 class="s-h2">{{ t('Certificates') }}</h2>
       <div class="certificates">
-        <a v-for="certificate in certificates" :key="certificate.id" :href="certificate.imagePath" target="_blank" rel="noopener" class="s-card s-card-link cert">
+        <button v-for="(certificate, index) in certificates" :key="certificate.id" class="s-card s-card-link cert" @click="openCertificate = index">
           <img :src="certificate.imagePath" alt="" loading="lazy" decoding="async" />
-          <div class="cert-text">
+          <span class="cert-text">
             <b dir="auto">{{ certificate.title }}</b>
-            <p v-if="certificate.issuer || certificate.issuedDate" class="s-small s-muted">{{ [certificate.issuer, certificate.issuedDate && month(certificate.issuedDate)].filter(Boolean).join(', ') }}</p>
-          </div>
-        </a>
+            <span v-if="certificate.issuer || certificate.issuedDate" class="s-small s-muted">{{ issued(certificate) }}</span>
+          </span>
+        </button>
       </div>
+      <PicturePopup v-if="openCertificate !== null" v-model="openCertificate" :pictures="certificatePictures" @close="openCertificate = null" />
     </div>
   </section>
 
@@ -164,9 +169,9 @@ const period = (item: WorkExperience) => `${month(item.startDate)} – ${item.en
 .highlights li::marker { color: var(--color-gold); }
 
 .certificates { display: grid; gap: 1.5rem; margin-top: 2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.cert { display: flex; flex-direction: column; padding: 0; border: 0; color: inherit; font: inherit; text-align: start; cursor: zoom-in; }
 .cert img { width: 100%; aspect-ratio: 1.55; object-fit: cover; display: block; border-bottom: 4px solid var(--color-line); }
-.cert-text { padding: .9rem 1rem 1.1rem; line-height: 1.4; }
-.cert-text p { margin: .3rem 0 0; }
+.cert-text { display: grid; gap: .3rem; padding: .9rem 1rem 1.1rem; line-height: 1.4; }
 
 .contact-section { padding-top: 7.5rem; padding-bottom: 1rem; }
 .contact { position: relative; padding: clamp(1.75rem, 4vw, 3rem); }

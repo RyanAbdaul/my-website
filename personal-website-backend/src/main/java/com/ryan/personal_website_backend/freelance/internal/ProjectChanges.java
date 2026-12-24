@@ -92,6 +92,7 @@ class ProjectChanges {
     void ask(UUID requestId, ChangeRequest asked) {
         ServiceRequest request = open(requestId);
         List<PriceLine> lines = lines(request, asked);
+        ActivityNote.about(request.getFullName());
         String note = asked.note() == null || asked.note().isBlank() ? null : asked.note().trim();
         if (lines.isEmpty() && note == null) throw new BadRequestException("Choose something to add first.");
         if (changes.countByRequestIdAndStatus(requestId, ChangeStatus.REQUESTED) >= MOST_OPEN) {
@@ -113,6 +114,7 @@ class ProjectChanges {
     void answer(UUID requestId, UUID changeId, boolean accept) {
         ServiceRequest request = open(requestId);
         ServiceChange change = change(requestId, changeId);
+        ActivityNote.about(request.getFullName() + (accept ? ": yes" : ": no"));
         boolean offered = change.getStatus() == ChangeStatus.OFFERED;
         if (!offered && (accept || change.getStatus() != ChangeStatus.REQUESTED)) throw decided();
         if (accept) start(request, change);

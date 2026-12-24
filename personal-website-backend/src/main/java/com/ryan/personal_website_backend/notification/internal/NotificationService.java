@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.notification.internal;
 
+import com.ryan.personal_website_backend.activity.SuspiciousActivity;
 import com.ryan.personal_website_backend.course.AssignmentSubmitted;
 import com.ryan.personal_website_backend.freelance.ServiceRequested;
 import com.ryan.personal_website_backend.freelance.ServiceUpdate;
@@ -68,6 +69,11 @@ class NotificationService {
     @ApplicationModuleListener
     void on(ServiceUpdate event) {
         create("SERVICE_UPDATE", event.title(), event.text(), "/admin/requests/" + event.requestId());
+    }
+
+    @ApplicationModuleListener
+    void on(SuspiciousActivity event) {
+        create("SECURITY", event.title(), event.text(), event.link());
     }
 
     // ------------------------------------------------------------ queries & commands

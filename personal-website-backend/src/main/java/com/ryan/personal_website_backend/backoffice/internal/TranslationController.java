@@ -55,6 +55,13 @@ class TranslationController {
             UNION ALL SELECT 10, 'Resource', title, title, 1 FROM lesson_resources
             UNION ALL SELECT 11, 'Project', title, title, 1 FROM projects
             UNION ALL SELECT 11, 'Project', description, title, 2 FROM projects
+            UNION ALL SELECT 11, 'Project', role, title, 3 FROM projects
+            UNION ALL SELECT 11, 'Project', purpose, title, 4 FROM projects
+            UNION ALL SELECT 11, 'Project', unnest(highlights), title, 5 FROM projects
+            UNION ALL SELECT 11, 'Project', unnest(features), title, 6 FROM projects
+            UNION ALL SELECT 11, 'Project', how_built, title, 7 FROM projects
+            UNION ALL SELECT 11, 'Project', challenge, title, 8 FROM projects
+            UNION ALL SELECT 11, 'Project', learned, title, 9 FROM projects
             UNION ALL SELECT 12, 'Experience', role, company, 1 FROM work_experiences
             UNION ALL SELECT 12, 'Experience', summary, company, 2 FROM work_experiences
             UNION ALL SELECT 12, 'Experience', unnest(highlights), company, 3 FROM work_experiences

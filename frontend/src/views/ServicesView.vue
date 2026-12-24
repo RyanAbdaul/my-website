@@ -15,7 +15,7 @@ import { WHATSAPP } from '@/lib/contact'
 import { formatDate, price } from '@/lib/format'
 import { inLanguage, t } from '@/lib/i18n'
 import { DATABASE_ADVICE, FREE_PROTECTION, isExternalDatabase, itemSprite, KIND_ADVICE, KIND_TECH, KIND_TEXTS, MANAGED, NEON_SIZES, packageIcon, pricePer, quote, SERVICE_AREAS, serviceOffer, type ServiceArea, withFree } from '@/lib/services'
-import type { RequestReceipt, ServiceKind, ServiceOffers } from '@/lib/types'
+import type { RequestReceipt, ServiceKind, ServiceOffers, ServicePackage } from '@/lib/types'
 
 const loaded = ref<ServiceOffers | null>(null)
 const failed = ref(false)
@@ -27,11 +27,16 @@ const area = ref<ServiceArea>('WEBSITE')
 const picks = reactive<Record<ServiceArea, string>>({ WEBSITE: 'WEBSITE_HANDOVER', BUSINESS: '', HOST: 'HOST_WEBSITE', CODE: 'BUG_FIX' })
 const pick = computed(() => picks[area.value])
 const readyMade = computed(() => loaded.value?.packages.filter((item) => item.area === area.value) ?? [])
+/** "Fix or add something": what can be added shows once that is chosen, next to "something else". */
+const adding = computed(() => area.value === 'CODE' && pick.value !== 'BUG_FIX' && readyMade.value.length > 0)
+const isOn = (item: ServiceKind) => pick.value === item || (item === 'FEATURE' && adding.value)
 const fixed = computed(() => SERVICE_AREAS.find((item) => item.id === area.value)!.kinds)
 const chosenService = computed(() => readyMade.value.find((item) => item.id === pick.value) ?? null)
 const features = computed(() => inLanguage(chosenService.value?.featuresEn, chosenService.value?.featuresAr).split('\n').filter(Boolean))
 /** A new website: it can be handed over as code, put online, or looked after. */
 const building = computed(() => chosenService.value?.hosted || (area.value === 'WEBSITE' && !chosenService.value))
+/** Known before I look: 0 is free. Null for everything else. */
+const workPrice = computed(() => chosenService.value?.price ?? null)
 const RUNNERS: ServiceKind[] = ['WEBSITE_HANDOVER', 'WEBSITE_MANAGED', 'WEBSITE_CODE']
 const runner = ref<ServiceKind>('WEBSITE_HANDOVER')
 const kind = computed<ServiceKind>(() => (building.value ? runner.value : chosenService.value ? 'CUSTOM' : (pick.value as ServiceKind)))
@@ -96,6 +101,10 @@ function startingPrice(item: ServiceKind) {
   }
   return t('From {price} a month', { price: price(cheapest.value.monthly + (item === 'WEBSITE_MANAGED' ? cheapest.value.extras[MANAGED] ?? 0 : 0)) })
 }
+function packagePrice(item: ServicePackage) {
+  if (item.price == null) return startingPrice(item.hosted ? 'WEBSITE_HANDOVER' : 'CUSTOM')
+  return item.price ? t('{price} once', { price: price(item.price) }) : t('Free')
+}
 async function choose(id: ServiceArea) {
   area.value = id
   await nextTick()
@@ -118,6 +127,7 @@ const projectPath = computed(() => `/services/project/${sent.value?.id}`)
 const projectLink = computed(() => location.origin + projectPath.value)
 
 const describe = computed(() => {
+  if (adding.value && chosenService.value) return { label: t('Tell me about your project'), hint: t('What is your project, and what is it built with? Who will use this, and what for?') }
   switch (kind.value) {
     case 'CUSTOM': return { label: t('Describe what you need'), hint: t('How do you do it now, step by step? Which programs do you use? How many people work with it?') }
     case 'BUG_FIX': return { label: t('Describe the problem'), hint: t('What should happen, and what happens instead? Which language or framework is it?') }
@@ -129,6 +139,8 @@ const describe = computed(() => {
   }
 })
 const intro = computed(() => {
+  if (workPrice.value === 0) return t('It\'s free. I look at your project first, then add this to it and explain how it works.')
+  if (workPrice.value) return t('It costs {price}, once. I look at your project first, to be sure it fits.', { price: price(workPrice.value) })
   switch (kind.value) {
     case 'WEBSITE_CODE': return t('I build it and give you all the code, for free. Putting it online is up to you.')
     case 'CUSTOM':
@@ -144,7 +156,7 @@ const hosting = computed(() => area.value === 'HOST')
 const payText = computed(() => {
   if (sent.value?.amountDue) return t('First I send you the list of what you get, on your project page. Once you agree to it, you can pay with InstaPay or Vodafone Cash.')
   if (kind.value === 'WEBSITE_CODE') return t('When it\'s ready, I send you all the code. There is nothing to pay.')
-  if (hosting.value) return t('There is nothing to pay.')
+  if (hosting.value || workPrice.value === 0) return t('There is nothing to pay.')
   return t('Once we agree on a price, you can pay with InstaPay or Vodafone Cash.')
 })
 
@@ -220,21 +232,41 @@ async function copyLink() {
       <section class="s-container block">
         <h2 class="s-h2">{{ hosting ? t('What do you have ready?') : t('What do you need?') }}</h2>
         <div class="kinds" role="radiogroup" :aria-label="t('What do you need?')">
-          <label v-for="item in readyMade" :key="item.id" class="s-card kind" :class="{ on: pick === item.id }">
+          <label v-for="item in area === 'CODE' ? [] : readyMade" :key="item.id" class="s-card kind" :class="{ on: pick === item.id }">
             <input v-model="picks[area]" type="radio" name="service" :value="item.id" class="s-sr-only" />
             <PixelSprite :sprite="itemSprite(packageIcon(item))" :scale="3" />
             <span class="s-h3">{{ inLanguage(item.titleEn, item.titleAr) }}<small v-if="item.techName" class="tech">{{ item.techName }}</small></span>
             <span class="s-muted">{{ inLanguage(item.textEn, item.textAr) }}</span>
-            <span class="from">{{ startingPrice(item.hosted ? 'WEBSITE_HANDOVER' : 'CUSTOM') }}</span>
+            <span class="from">{{ packagePrice(item) }}</span>
           </label>
-          <label v-for="item in fixed" :key="item" class="s-card kind" :class="{ on: pick === item }">
-            <input v-model="picks[area]" type="radio" name="service" :value="item" class="s-sr-only" />
+          <label v-for="item in fixed" :key="item" class="s-card kind" :class="{ on: isOn(item) }">
+            <input type="radio" name="service" :value="item" :checked="isOn(item)" class="s-sr-only" @change="picks[area] = item" />
             <PixelSprite v-if="area === 'WEBSITE'" :sprite="itemSprite('idea')" :scale="3" />
             <span class="s-h3">{{ area === 'WEBSITE' ? t('Something else') : t(KIND_TEXTS[item].title) }}<AdviceMark v-if="area !== 'WEBSITE' && KIND_ADVICE[item]" :text="t(KIND_ADVICE[item]!.text)" :example="t(KIND_ADVICE[item]!.example)" /><small v-if="KIND_TECH[item]" class="tech">{{ KIND_TECH[item] }}</small></span>
             <span class="s-muted">{{ area === 'WEBSITE' ? t('Any other website. Describe your idea, and I build it.') : t(KIND_TEXTS[item].text) }}</span>
-            <span class="from">{{ startingPrice(item) }}</span>
+            <span class="from">{{ item === 'FEATURE' && readyMade.some((ready) => ready.price === 0) ? t('Some things are free') : startingPrice(item) }}</span>
           </label>
         </div>
+
+        <template v-if="adding">
+          <h2 class="s-h2 later">{{ t('What do you want to add?') }}</h2>
+          <div class="kinds" role="radiogroup" :aria-label="t('What do you want to add?')">
+            <label v-for="item in readyMade" :key="item.id" class="s-card kind" :class="{ on: pick === item.id }">
+              <input v-model="picks[area]" type="radio" name="addition" :value="item.id" class="s-sr-only" />
+              <PixelSprite :sprite="itemSprite(packageIcon(item))" :scale="3" />
+              <span class="s-h3">{{ inLanguage(item.titleEn, item.titleAr) }}<small v-if="item.techName" class="tech">{{ item.techName }}</small></span>
+              <span class="s-muted">{{ inLanguage(item.textEn, item.textAr) }}</span>
+              <span class="from">{{ packagePrice(item) }}</span>
+            </label>
+            <label class="s-card kind" :class="{ on: pick === 'FEATURE' }">
+              <input v-model="picks[area]" type="radio" name="addition" value="FEATURE" class="s-sr-only" />
+              <PixelSprite :sprite="itemSprite('idea')" :scale="3" />
+              <span class="s-h3">{{ t('Something else') }}</span>
+              <span class="s-muted">{{ t('Anything you have in mind. Describe it, and I tell you what it takes.') }}</span>
+              <span class="from">{{ startingPrice('FEATURE') }}</span>
+            </label>
+          </div>
+        </template>
 
         <div v-if="chosenService && (features.length || chosenService.explainEn)" class="s-card s-card-pad about-service">
           <div v-if="features.length">
@@ -352,7 +384,7 @@ async function copyLink() {
           </div>
           <p v-if="error" class="s-error" role="alert">{{ error }}</p>
           <button class="s-btn s-btn-primary s-btn-block send" :disabled="busy || incomplete">{{ busy ? t('Sending…') : t('Send the request') }}</button>
-          <p v-if="kind !== 'WEBSITE_CODE'" class="s-hint" style="text-align: center">{{ t('Sending it is free. You pay later, and only if you want to go on.') }}</p>
+          <p v-if="kind !== 'WEBSITE_CODE'" class="s-hint" style="text-align: center">{{ workPrice === 0 ? t('There is nothing to pay.') : t('Sending it is free. You pay later, and only if you want to go on.') }}</p>
         </form>
       </section>
     </div>
@@ -412,6 +444,8 @@ aside { position: sticky; top: 6rem; display: grid; gap: 1rem; }
 .keep { margin: 1.75rem 0 0; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.75rem; }
 
+/* Two even rows instead of four cards and two. */
+@media (min-width: 1101px) { .kinds:has(> :nth-child(5)) { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 1100px) { .services { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .kinds, .kinds.two { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .build { grid-template-columns: 1fr; gap: 2rem; } aside { position: static; } }

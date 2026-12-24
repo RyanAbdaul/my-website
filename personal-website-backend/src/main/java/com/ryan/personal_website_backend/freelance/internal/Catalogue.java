@@ -7,6 +7,9 @@ import com.ryan.personal_website_backend.shared.JdbcTrashBin;
 import com.ryan.personal_website_backend.shared.NotFoundException;
 import com.ryan.personal_website_backend.shared.TrashBin;
 import com.ryan.personal_website_backend.shared.TrashedItem;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -17,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +33,7 @@ import java.util.UUID;
  * @param explainEn   what it is, for someone who never heard of it
  * @param featuresEn  one feature per line
  * @param hosted      a website with a server to choose; otherwise the price comes after a look
+ * @param price       a fixed price in pounds without a server, 0 for free; null when it comes after a look
  * @param plan        the server that fits it
  * @param selected    extras that are ticked at the start
  * @param recommended extras with a mark, whatever the server
@@ -39,7 +44,7 @@ record ServicePackage(UUID id, @NotNull @Pattern(regexp = "WEBSITE|BUSINESS|CODE
                       @NotBlank @Size(max = 500) String textEn, @NotBlank @Size(max = 500) String textAr,
                       @Size(max = 2000) String explainEn, @Size(max = 2000) String explainAr,
                       @Size(max = 4000) String featuresEn, @Size(max = 4000) String featuresAr,
-                      boolean hosted, String plan, @NotNull List<String> selected, @NotNull List<String> recommended, @NotNull List<String> free,
+                      boolean hosted, @DecimalMin("0") @DecimalMax("1000000") @Digits(integer = 7, fraction = 2) BigDecimal price, String plan, @NotNull List<String> selected, @NotNull List<String> recommended, @NotNull List<String> free,
                       boolean active) {
 }
 
@@ -68,7 +73,7 @@ class Catalogue {
         return jdbc.query("SELECT * FROM service_packages WHERE deleted_at IS NULL ORDER BY position, title_en", (row, n) -> new ServicePackage(
                 row.getObject("id", UUID.class), row.getString("area"), row.getString("icon"), row.getString("title_en"), row.getString("title_ar"),
                 row.getString("tech_name"), row.getString("text_en"), row.getString("text_ar"), row.getString("explain_en"), row.getString("explain_ar"),
-                row.getString("features_en"), row.getString("features_ar"), row.getBoolean("hosted"), row.getString("plan"),
+                row.getString("features_en"), row.getString("features_ar"), row.getBoolean("hosted"), row.getBigDecimal("price"), row.getString("plan"),
                 codes(row.getString("selected")), codes(row.getString("recommended")), codes(row.getString("free")), row.getBoolean("active")));
     }
 
@@ -93,9 +98,9 @@ class Catalogue {
         }
         int saved = jdbc.update("""
                 UPDATE service_packages SET area = ?, icon = ?, title_en = ?, title_ar = ?, tech_name = ?, text_en = ?, text_ar = ?, explain_en = ?, explain_ar = ?,
-                    features_en = ?, features_ar = ?, hosted = ?, plan = ?, selected = ?, recommended = ?, free = ?, active = ? WHERE id = ? AND deleted_at IS NULL""",
+                    features_en = ?, features_ar = ?, hosted = ?, price = ?, plan = ?, selected = ?, recommended = ?, free = ?, active = ? WHERE id = ? AND deleted_at IS NULL""",
                 p.area(), p.icon(), p.titleEn().trim(), p.titleAr().trim(), text(p.techName()), p.textEn().trim(), p.textAr().trim(), text(p.explainEn()), text(p.explainAr()),
-                text(p.featuresEn()), text(p.featuresAr()), p.hosted(), p.hosted() ? text(p.plan()) : null, String.join(",", p.selected()),
+                text(p.featuresEn()), text(p.featuresAr()), p.hosted(), p.hosted() ? null : p.price(), p.hosted() ? text(p.plan()) : null, String.join(",", p.selected()),
                 String.join(",", p.recommended()), String.join(",", p.free()), p.active(), key);
         if (saved == 0) throw new NotFoundException("Service not found.");
         ActivityNote.about(p.titleEn().trim());
