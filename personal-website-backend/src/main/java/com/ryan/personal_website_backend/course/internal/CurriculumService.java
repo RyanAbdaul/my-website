@@ -271,6 +271,14 @@ class CurriculumService {
         return adminCurriculum(lesson.getCourse().getId());
     }
 
+    /** Only the lengths, so nothing else about the videos can change. Lessons of other courses are left alone. */
+    @Transactional
+    CurriculumResponse setLengths(UUID courseId, LessonLengths lengths) {
+        lessonRepo.findAllById(lengths.minutes().keySet()).stream().filter(lesson -> lesson.getCourse().getId().equals(courseId))
+                .forEach(lesson -> lesson.setDurationMinutes(lengths.minutes().get(lesson.getId())));
+        return adminCurriculum(courseId);
+    }
+
     @Transactional
     CurriculumResponse deleteLesson(UUID lessonId) {
         Lesson lesson = lesson(lessonId);

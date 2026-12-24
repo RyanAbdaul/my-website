@@ -45,6 +45,7 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("POST /admin/units/{unitId}/lessons", "Added a video"),
             Map.entry("POST /admin/units/{unitId}/lessons/bulk", "Added videos"),
             Map.entry("PUT /admin/lessons/{lessonId}", "Edited a video"),
+            Map.entry("PUT /admin/courses/{courseId}/lesson-lengths", "Filled in the lengths of videos"),
             Map.entry("DELETE /admin/lessons/{lessonId}", "Deleted a video"),
             Map.entry("POST /admin/articles", "Created an article"),
             Map.entry("PUT /admin/articles/{id}", "Edited an article"),

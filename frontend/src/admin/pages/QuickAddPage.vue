@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import type { AdminCourse, Article, Curriculum, YouTubeVideo } from '../types'
 import { run, toast } from '../ui'
+import { videoMinutes } from '../videoLength'
 
 /** Paste a video link, say what it becomes, and finish it later. Everything starts as a draft. */
 type Target = 'LESSON' | 'SHORT' | 'REFLECTION' | 'ARTICLE'
@@ -67,7 +68,7 @@ async function save() {
   const post = <T,>(path: string, body: object) => api<T>(path, { method: 'POST', body: JSON.stringify({ ...body, title: name, draft: true }) })
   const next = await run(async () => {
     if (target.value === 'LESSON') {
-      await post(`/admin/units/${unitId.value}/lessons`, { videoLink: video.value!.url })
+      await post(`/admin/units/${unitId.value}/lessons`, { videoLink: video.value!.url, durationMinutes: await videoMinutes(video.value!.url) })
       return `/admin/courses/${courseId.value}`
     }
     if (target.value === 'SHORT') {

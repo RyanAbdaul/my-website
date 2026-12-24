@@ -109,6 +109,10 @@ record LessonRequest(
 ) {
 }
 
+/** Lesson id → minutes. */
+record LessonLengths(@NotEmpty @Size(max = 500) java.util.Map<@NotNull UUID, @NotNull @Min(1) @Max(1440) Integer> minutes) {
+}
+
 record BulkLessonsRequest(@NotEmpty @Size(max = 200) List<@Valid LessonRequest> lessons) {
 }
 

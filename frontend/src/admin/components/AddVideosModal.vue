@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import AModal from './AModal.vue'
 import type { Curriculum, LessonInput } from '../types'
 import { run } from '../ui'
+import { hasYouTubeLength, useVideoLengths } from '../videoLength'
 
 /**
  * Add one or many videos to a unit. Paste one video per line:
@@ -56,6 +57,15 @@ function parsePasted() {
   const keep = rows.value.filter((row) => row.title.trim() || row.videoLink.trim())
   rows.value = [...keep, ...parsed]
   pasted.value = ''
+  void fillLengths()
+}
+
+/** Minutes come from YouTube; what you typed yourself stays. */
+const { read } = useVideoLengths()
+async function fillLengths() {
+  const empty = rows.value.filter((row) => !row.durationMinutes && hasYouTubeLength(row.videoLink))
+  const asked = new Map(empty.map((row) => [row, row.videoLink]))
+  for (const [row, length] of await read(empty)) if (!row.durationMinutes && row.videoLink === asked.get(row)) row.durationMinutes = String(length)
 }
 
 /** Let the pasted text land in the textarea first, then split it into rows. */
@@ -76,6 +86,7 @@ const canSave = computed(
 
 async function save() {
   busy.value = true
+  await fillLengths()
   const result = await run(async () => {
     let curriculum = props.curriculum
     let targetSection = sectionId.value
@@ -134,7 +145,7 @@ async function save() {
       <div v-for="(row, index) in rows" :key="index" class="row">
         <span class="a-muted a-small num">{{ (unit?.lessons.length ?? 0) + index + 1 }}</span>
         <input v-model="row.title" class="a-input" placeholder="Title" :aria-label="`Video ${index + 1} title`" />
-        <input v-model="row.videoLink" :aria-label="`Video ${index + 1} link`" class="a-input" :style="invalidLink(row) ? { borderColor: 'var(--a-danger)' } : {}" placeholder="https://video link" />
+        <input v-model="row.videoLink" :aria-label="`Video ${index + 1} link`" class="a-input" :style="invalidLink(row) ? { borderColor: 'var(--a-danger)' } : {}" placeholder="https://video link" @change="fillLengths" />
         <input v-model="row.durationMinutes" :aria-label="`Video ${index + 1} minutes`" class="a-input min" type="number" min="0" placeholder="min" />
         <label class="a-check" title="Free: anyone can watch this video"><input v-model="row.freePreview" type="checkbox" />Free</label>
         <button class="a-btn a-btn-ghost a-icon-btn" aria-label="Remove row" @click="rows.splice(index, 1)">✕</button>

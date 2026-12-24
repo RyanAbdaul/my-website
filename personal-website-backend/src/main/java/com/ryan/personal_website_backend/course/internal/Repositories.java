@@ -55,7 +55,11 @@ interface LessonRepo extends JpaRepository<Lesson, UUID> {
     @Query("SELECT l FROM Lesson l JOIN FETCH l.course c WHERE l.draft = true AND c.deletedAt IS NULL ORDER BY l.createTime ASC")
     List<Lesson> drafts(org.springframework.data.domain.Pageable pageable);
 
-    @Query("SELECT l.course.id, COUNT(l), COALESCE(SUM(l.durationMinutes), 0) FROM Lesson l WHERE l.course.id IN :courseIds AND l.draft = false GROUP BY l.course.id")
+    /** The minutes are 0 while a video's length is missing: a total of only some videos would be wrong. */
+    @Query("""
+            SELECT l.course.id, COUNT(l),
+                CASE WHEN SUM(CASE WHEN l.durationMinutes IS NULL AND l.videoLink IS NOT NULL THEN 1 ELSE 0 END) > 0 THEN 0 ELSE COALESCE(SUM(l.durationMinutes), 0) END
+            FROM Lesson l WHERE l.course.id IN :courseIds AND l.draft = false GROUP BY l.course.id""")
     List<Object[]> statsByCourse(@Param("courseIds") Collection<UUID> courseIds);
 }
 

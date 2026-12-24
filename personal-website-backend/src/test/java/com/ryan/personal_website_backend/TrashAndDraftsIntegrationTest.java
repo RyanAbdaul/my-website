@@ -34,6 +34,23 @@ class TrashAndDraftsIntegrationTest extends AdminTestSupport {
     }
 
     @Test
+    void theTotalTimeShowsOnlyWhenEveryLengthIsKnown() throws Exception {
+        String one = lesson("One");
+        String two = lesson("Two");
+        for (String id : List.of(one, two)) ok(as(admin, put("/admin/lessons/" + id), "{\"title\":\"L\",\"videoLink\":\"https://youtu.be/Li7kx3BPn5M\"}"));
+        String lengths = "/admin/courses/" + course + "/lesson-lengths";
+        ok(as(admin, put(lengths), "{\"minutes\":{\"" + one + "\":4}}"));
+        mvc.perform(get("/courses/" + course)).andExpect(jsonPath("$.totalMinutes").value(0)); // not 4: one is missing
+        as(admin, put(lengths), "{\"minutes\":{\"" + two + "\":17}}").andExpect(jsonPath("$.sections[0].units[0].lessons[*].durationMinutes").value(org.hamcrest.Matchers.contains(4, 17)));
+        mvc.perform(get("/courses/" + course)).andExpect(jsonPath("$.totalMinutes").value(21));
+
+        as(admin, put(lengths), "{\"minutes\":{\"" + two + "\":0}}").andExpect(status().isBadRequest());
+        as(student, put(lengths), "{\"minutes\":{\"" + two + "\":1}}").andExpect(status().isForbidden());
+        ok(as(admin, put("/admin/lessons/" + two), "{\"title\":\"No video yet\"}")); // nothing to measure, so nothing is missing
+        mvc.perform(get("/courses/" + course)).andExpect(jsonPath("$.totalMinutes").value(4));
+    }
+
+    @Test
     void aDeletedCourseComesBackWithItsStudentsAndProgress() throws Exception {
         String one = lesson("One");
         ok(as(student, put("/progress/lesson/" + one + "/me"), "{\"isComplete\":true}"));

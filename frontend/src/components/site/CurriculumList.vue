@@ -16,7 +16,11 @@ function toggle(id: string) {
   open.value = next
 }
 const count = (section: Section) => section.units.reduce((sum, unit) => sum + unit.lessons.length, 0)
-const minutes = (section: Section) => section.units.reduce((sum, unit) => sum + unit.lessons.reduce((s, l) => s + (l.durationMinutes ?? 0), 0), 0)
+/** Nothing while a length is missing: the total of only some videos would be wrong. */
+const minutes = (section: Section) => {
+  const lengths = section.units.flatMap((unit) => unit.lessons.map((lesson) => lesson.durationMinutes))
+  return lengths.includes(null) ? 0 : lengths.reduce<number>((sum, length) => sum + (length ?? 0), 0)
+}
 </script>
 
 <template>

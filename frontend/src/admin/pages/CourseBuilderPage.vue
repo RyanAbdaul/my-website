@@ -9,7 +9,8 @@ import LessonModal from '../components/LessonModal.vue'
 import PinButton from '../components/PinButton.vue'
 import { courseStatusLabel, formatDate, minutes, price, sourceLabel } from '../format'
 import type { CourseEnrollment, CourseInput, Curriculum, Lesson, Section, Unit } from '../types'
-import { confirm, deletedToast, run, type TrashKind } from '../ui'
+import { confirm, deletedToast, run, toast, type TrashKind } from '../ui'
+import { hasYouTubeLength, useVideoLengths } from '../videoLength'
 
 type CourseDetails = CourseInput & { id: string; lessonCount: number; totalMinutes: number }
 
@@ -39,6 +40,26 @@ const totals = computed(() => {
   const lessons = curriculum.value?.sections.flatMap((s) => s.units.flatMap((u) => u.lessons)) ?? []
   return { lessons: lessons.length, minutes: lessons.reduce((sum, lesson) => sum + (lesson.durationMinutes ?? 0), 0) }
 })
+
+// Without every length, visitors see no total time.
+const everyLesson = computed(() => (curriculum.value ? [...curriculum.value.sections.flatMap((s) => s.units.flatMap((u) => u.lessons)), ...curriculum.value.unassignedLessons] : []))
+const withoutLength = computed(() => everyLesson.value.filter((lesson) => lesson.videoLink && lesson.durationMinutes == null))
+const readable = computed(() => withoutLength.value.filter((lesson) => hasYouTubeLength(lesson.videoLink)))
+const { done: lengthsRead, read: readLengths } = useVideoLengths()
+const readingLengths = ref(0)
+const unread = ref<string[]>([])
+async function fillLengths() {
+  const asked = readable.value
+  readingLengths.value = asked.length
+  unread.value = []
+  const found = await readLengths(asked)
+  const saved = !found.size || (await change(`/admin/courses/${courseId}/lesson-lengths`, 'PUT', { minutes: Object.fromEntries([...found].map(([lesson, length]) => [lesson.id, length])) }))
+  readingLengths.value = 0
+  if (!saved) return
+  unread.value = asked.filter((lesson) => !found.has(lesson)).map((lesson) => lesson.title)
+  if (found.size) toast(`Got the length of ${found.size} video${found.size === 1 ? '' : 's'}.`)
+  else toast('YouTube gave no lengths. Try again in a moment.', 'error')
+}
 
 async function load() {
   const [details, outline] = await Promise.all([
@@ -199,7 +220,7 @@ async function deleteCourse() {
         <h1>{{ course?.title ?? 'Loading…' }}</h1>
         <p v-if="course">
           <span class="a-badge">{{ courseStatusLabel[course.status] }}</span>
-          &nbsp;{{ price(course.price) }} · {{ totals.lessons }} videos · {{ minutes(totals.minutes) }}
+          &nbsp;{{ price(course.price) }} · {{ totals.lessons }} videos · {{ withoutLength.length ? 'total time not complete' : minutes(totals.minutes) }}
         </p>
       </div>
       <div class="a-row">
@@ -220,6 +241,14 @@ async function deleteCourse() {
       <div v-if="!curriculum" class="a-stack"><div v-for="n in 3" :key="n" class="a-skeleton" style="height: 90px" /></div>
       <template v-else>
         <p class="a-muted a-small" style="margin: 0 0 12px"><span class="mouse">Drag ⋮⋮ handles to reorder or move videos between units. </span>Changes save instantly.<template v-if="course?.freeLessons"> The first {{ course.freeLessons === 1 ? 'video is' : `${course.freeLessons} videos are` }} free. <button class="link" @click="tab = 'details'">Change</button></template></p>
+
+        <section v-if="withoutLength.length" class="a-card a-card-pad lengths">
+          <div>
+            <b>{{ withoutLength.length }} video{{ withoutLength.length === 1 ? ' has' : 's have' }} no length</b>
+            <p class="a-muted a-small">Visitors see the total time of a course once every video has one.<template v-if="unread.length"> YouTube gave none for: {{ unread.join(', ') }}. Open {{ unread.length === 1 ? 'it' : 'them' }} with Edit to check the link or type the minutes.</template></p>
+          </div>
+          <button v-if="readable.length" class="a-btn a-btn-primary" :disabled="busy || !!readingLengths" @click="fillLengths">{{ readingLengths ? `Reading ${lengthsRead} of ${readingLengths}…` : 'Get the lengths from YouTube' }}</button>
+        </section>
 
         <section v-if="curriculum.unassignedLessons.length" class="a-card unassigned">
           <div class="a-card-head"><h3>Not in a unit yet ({{ curriculum.unassignedLessons.length }})</h3><span class="a-small a-muted">Students can't see these — drag them into a unit or edit to choose one.</span></div>
@@ -356,6 +385,9 @@ async function deleteCourse() {
 </template>
 
 <style scoped>
+.lengths { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 14px; }
+.lengths > div { flex: 1 1 280px; }
+.lengths p { margin: 4px 0 0; }
 .section { margin-bottom: 14px; transition: border-color .15s; }
 .section.over { border-color: var(--color-accent); }
 .section-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--a-border); }

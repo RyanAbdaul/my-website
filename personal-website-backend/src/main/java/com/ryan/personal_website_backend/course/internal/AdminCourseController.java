@@ -67,6 +67,11 @@ class AdminCourseController {
         return curriculum.adminCurriculum(courseId);
     }
 
+    @PutMapping("/courses/{courseId}/lesson-lengths")
+    CurriculumResponse setLengths(@PathVariable UUID courseId, @Valid @RequestBody LessonLengths lengths) {
+        return curriculum.setLengths(courseId, lengths);
+    }
+
     @PostMapping("/courses/{courseId}/sections")
     CurriculumResponse createSection(@PathVariable UUID courseId, @Valid @RequestBody SectionRequest request) {
         return curriculum.createSection(courseId, request);
