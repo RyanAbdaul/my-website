@@ -42,6 +42,16 @@ class AdminToolsIntegrationTest extends AdminTestSupport {
     ApplicationContext context;
 
     @Test
+    void pinnedTabsStayInTheirOrder() throws Exception {
+        as(admin, get("/admin/menu")).andExpect(jsonPath("$.pinned").isEmpty());
+        as(admin, put("/admin/menu"), "{\"pinned\":[\"requests\",\"payments\",\"requests\"]}").andExpect(jsonPath("$.pinned[0]").value("requests")).andExpect(jsonPath("$.pinned.length()").value(2));
+        as(admin, get("/admin/menu")).andExpect(jsonPath("$.pinned[1]").value("payments"));
+        as(admin, put("/admin/menu"), "{\"pinned\":[\"payments\"]}").andExpect(jsonPath("$.pinned.length()").value(1));
+        as(admin, put("/admin/menu"), "{\"pinned\":[\"../x\"]}").andExpect(status().isBadRequest());
+        as(register("Mona", "mona@tools.test"), get("/admin/menu")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void todayListsWhoIsWaitingOldestFirstAndDraftsSeparately() throws Exception {
         String course = course("Java", "300", "ACTIVE");
         course("Half done", "0", "DRAFT");

@@ -101,12 +101,12 @@ class SiteStatusAndLogIntegrationTest extends AdminTestSupport {
         String snoop = register("Snoop", "snoop@tools.test");
         for (int i = 0; i < 4; i++) as(snoop, get("/admin/students")).andExpect(status().isForbidden());
         for (int i = 0; i < 6; i++) as(snoop, post("/access-codes/redeem"), "{\"code\":\"BASH-AAAA-000" + i + "\"}").andExpect(status().isBadRequest());
-        ok(as(admin, put("/admin/payment-settings/instapay"), "{\"address\":\"ryan@instapay\"}"));
+        ok(as(admin, put("/admin/payment-settings"), "{\"instapay\":{\"on\":true,\"address\":\"ryan@instapay\"},\"vodafoneCash\":{\"on\":false}}"));
 
         await().untilAsserted(() -> {
             List<String> titles = jdbc.queryForList("SELECT title FROM admin_notifications WHERE type = 'SECURITY'", String.class);
             org.assertj.core.api.Assertions.assertThat(titles).containsExactlyInAnyOrder("Someone may be trying to get into your account",
-                    "Someone is trying to use the admin panel", "Someone keeps guessing access codes", "Your InstaPay details were changed");
+                    "Someone is trying to use the admin panel", "Someone keeps guessing access codes", "Your payment details were changed");
         });
         log("PROBLEM").andExpect(jsonPath("$.items[0].action").value("Tried to use the admin panel")).andExpect(jsonPath("$.items[0].actor").value("snoop@tools.test"));
         log("LEARNING").andExpect(jsonPath("$.items[0].item").value(containsString("BASH-AAAA"))).andExpect(jsonPath("$.items[0].status").value(400));

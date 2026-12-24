@@ -6,10 +6,11 @@ import { authToken, currentUser, isAdmin, setAuthToken, signOut, verifyAdminAcce
 import { useHumanCheck } from '@/lib/humanCheck'
 import { siteClosed } from '@/lib/siteStatus'
 import { trackSignOut } from '@/lib/track'
+import AdminMenu from './components/AdminMenu.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import ToastHost from './components/ToastHost.vue'
-import { pendingPayments, pendingSubmissions, startNotifications, stopNotifications, waitingClients } from './notifications'
+import { pendingPayments, pendingSubmissions, startNotifications, stopNotifications } from './notifications'
 import { errorMessage } from './ui'
 import './admin.css'
 
@@ -23,29 +24,6 @@ const loginError = ref('')
 const signingIn = ref(false)
 const menuOpen = ref(false)
 const { siteKey, answer, box, load, send } = useHumanCheck()
-
-const nav = [
-  { to: '/admin', label: 'Today', icon: 'M3 12l9-8 9 8M5 10v10h14V10', exact: true },
-  { to: '/admin/payments', label: 'Payments', icon: 'M3 7h18v10H3zM3 11h18M7 15h3', badge: 'payments' },
-  { to: '/admin/submissions', label: 'Review code', icon: 'M9 5h6M9 3h6v4H9zM6 5H5v16h14V5h-1M9 13l2 2 4-4', badge: 'submissions' },
-  { to: '/admin/requests', label: 'Clients', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', badge: 'requests' },
-  { to: '/admin/service-prices', label: 'Services', icon: 'M4 4h8l8 8-8 8-8-8zM8 8v.01' },
-  { to: '/admin/students', label: 'Students', icon: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M16 5.2a3 3 0 0 1 0 5.6' },
-  { to: '/admin/courses', label: 'Courses', icon: 'M4 5h16v11H4zM8 20h8M12 16v4M10 8.5v4l3.5-2z' },
-  { to: '/admin/access-codes', label: 'Access codes', icon: 'M15 7a4 4 0 1 1-3.9 5H8v3H5v-3H3V10h8.1A4 4 0 0 1 15 7z' },
-  { to: '/admin/translations', label: 'Translations', icon: 'M4 6h9M8.5 4v2M11 6c-1 4-4 7-7 8M6 9c1 2 3 4 5 5M12 20l4-9 4 9M13.5 17h5' },
-  { to: '/admin/articles', label: 'Articles', icon: 'M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h6' },
-  { to: '/admin/events', label: 'Events', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4' },
-  { to: '/admin/pins', label: 'Pins', icon: 'M9 3h6l-1 6 4 4H6l4-4zM12 13v8' },
-  { to: '/admin/feeds', label: 'Feeds', icon: 'M7 3h10v18H7zM11 9.5v5l4-2.5z' },
-  { to: '/admin/home-page', label: 'Home page art', icon: 'M4 5h16v14H4zM8 15l3-3 3 3 2-2 4 4M9 9.5a1 1 0 1 0 0-.01' },
-  { to: '/admin/portfolio', label: 'Portfolio', icon: 'M4 8h16v11H4zM9 8V5h6v3' },
-  { to: '/admin/social', label: 'Social links', icon: 'M10 14l4-4M8.5 11.5l-2 2a3 3 0 0 0 4 4l2-2M15.5 12.5l2-2a3 3 0 0 0-4-4l-2 2' },
-  { to: '/admin/profile', label: 'Profile & LinkedIn', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0' },
-  { to: '/admin/activity', label: 'Log', icon: 'M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4' },
-  { to: '/admin/site-status', label: 'Open or closed', icon: 'M5 21V4h14v17M3 21h18M14.5 12v.01' },
-  { to: '/admin/trash', label: 'Trash', icon: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13' },
-]
 
 /** The bar at the bottom of a phone: what is used every day, within reach of the thumb. */
 const bar = [
@@ -148,15 +126,7 @@ onBeforeUnmount(stopNotifications)
     <div v-else class="shell" :class="{ 'menu-open': menuOpen }">
       <aside class="sidebar">
         <RouterLink to="/admin" class="brand">Ryan Abdaul<span>Admin</span></RouterLink>
-        <nav>
-          <RouterLink v-for="item in nav" :key="item.to" :to="item.to" class="nav-item" :class="{ active: isActive(item) }">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
-            <span>{{ item.label }}</span>
-            <span v-if="item.badge === 'payments' && pendingPayments" class="a-count" :title="`${pendingPayments} waiting for review`">{{ pendingPayments }}</span>
-            <span v-if="item.badge === 'submissions' && pendingSubmissions" class="a-count" :title="`${pendingSubmissions} assignments to review`">{{ pendingSubmissions }}</span>
-            <span v-if="item.badge === 'requests' && waitingClients" class="a-count" :title="`${waitingClients} waiting for you`">{{ waitingClients }}</span>
-          </RouterLink>
-        </nav>
+        <AdminMenu />
         <div class="sidebar-foot">
           <RouterLink to="/" class="nav-item"><span>View website ↗</span></RouterLink>
           <div class="a-small a-muted who">{{ currentUser?.email }}</div>
@@ -201,13 +171,9 @@ onBeforeUnmount(stopNotifications)
 .sidebar { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; padding: 18px 12px; border-right: 3px solid var(--color-line); background: var(--color-well); }
 .brand { font-family: var(--font-pixel); font-weight: 600; font-size: 24px; line-height: 1; padding: 4px 10px; }
 .brand span { margin-left: 6px; color: var(--color-accent); font-weight: 700; }
-.sidebar nav { display: grid; gap: 2px; }
 .bottom-bar { display: none; }
 .nav-item { display: flex; align-items: center; gap: 11px; padding: 9px 10px; color: var(--a-muted); font-weight: 550; }
 .nav-item:hover { color: var(--color-ink); background: var(--a-raised); }
-.nav-item.active { color: var(--color-ink); background: var(--a-raised); box-shadow: inset 4px 0 0 var(--color-gold); }
-.nav-item.active svg { color: var(--color-gold); }
-.nav-item .a-count { margin-left: auto; }
 .sidebar-foot { margin-top: auto; display: grid; gap: 6px; }
 .who { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
 .main { min-width: 0; }

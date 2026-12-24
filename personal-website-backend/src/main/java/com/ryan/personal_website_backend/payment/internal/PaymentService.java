@@ -63,17 +63,18 @@ class PaymentService implements PaymentQueries, TodaySource {
 
     PaymentOptionsResponse options() {
         List<PaymentMethodInfo> methods = new ArrayList<>();
-        var instapay = instapaySettings();
-        if (instapay.configured()) {
+        MoneySettings money = moneySettings();
+        var instapay = money.instapay();
+        if (instapay.offered()) {
             methods.add(new PaymentMethodInfo(PaymentMethod.INSTAPAY, "InstaPay", instapay.address(), instapay.phone(),
-                    instapay.qrUrl(), properties.instapay().accountName(), "Your InstaPay phone number, email or IPA address",
+                    instapay.qrUrl(), instapay.name(), "Your InstaPay phone number, email or IPA address",
                     "e.g. 01012345678 or yourname@instapay",
                     "Send the exact amount with InstaPay, then upload a screenshot of the success screen."));
         }
-        var vodafone = properties.vodafoneCash();
-        if (vodafone.configured()) {
+        var vodafone = money.vodafoneCash();
+        if (vodafone.offered()) {
             methods.add(new PaymentMethodInfo(PaymentMethod.VODAFONE_CASH, "Vodafone Cash", vodafone.number(), null,
-                    null, vodafone.accountName(), "The Vodafone Cash wallet number you paid from",
+                    null, vodafone.name(), "The Vodafone Cash wallet number you paid from",
                     "e.g. 01012345678",
                     "Transfer the exact amount to this wallet, then upload a screenshot of the confirmation message."));
         }
@@ -230,25 +231,35 @@ class PaymentService implements PaymentQueries, TodaySource {
 
     // ------------------------------------------------------------ settings
 
-    InstapaySettings instapaySettings() {
-        return settingsRepo.findById(PaymentSettings.SINGLETON_ID)
-                .map(s -> new InstapaySettings(s.getInstapayAddress(), s.getInstapayPhone(), s.getInstapayQrUrl()))
-                .orElseGet(() -> new InstapaySettings(blankToNull(properties.instapay().address()),
-                        blankToNull(properties.instapay().phone()), null));
+    MoneySettings moneySettings() {
+        var fromServer = new MoneySettings(
+                new InstapaySettings(true, blankToNull(properties.instapay().address()), blankToNull(properties.instapay().phone()), null, blankToNull(properties.instapay().accountName())),
+                new VodafoneSettings(true, blankToNull(properties.vodafoneCash().number()), blankToNull(properties.vodafoneCash().accountName())));
+        return settingsRepo.findById(PaymentSettings.SINGLETON_ID).map(s -> new MoneySettings(
+                new InstapaySettings(s.isInstapayOn(), s.getInstapayAddress(), s.getInstapayPhone(), s.getInstapayQrUrl(), s.isComplete() ? s.getInstapayName() : fromServer.instapay().name()),
+                s.isComplete() ? new VodafoneSettings(s.isVodafoneOn(), s.getVodafoneNumber(), s.getVodafoneName()) : fromServer.vodafoneCash())).orElse(fromServer);
     }
 
     @Transactional
-    InstapaySettings updateInstapay(InstapaySettings request) {
+    MoneySettings updateMoneySettings(MoneySettings request) {
         PaymentSettings settings = settingsRepo.findById(PaymentSettings.SINGLETON_ID).orElseGet(PaymentSettings::new);
         String previousQr = settings.getInstapayQrUrl();
-        settings.setInstapayAddress(blankToNull(request.address()));
-        settings.setInstapayPhone(blankToNull(request.phone()) == null ? null : normalizePhone(request.phone(), "InstaPay phone"));
-        settings.setInstapayQrUrl(blankToNull(request.qrUrl()));
+        InstapaySettings instapay = request.instapay();
+        settings.setInstapayOn(instapay.on());
+        settings.setInstapayAddress(blankToNull(instapay.address()));
+        settings.setInstapayPhone(blankToNull(instapay.phone()) == null ? null : normalizePhone(instapay.phone(), "InstaPay phone"));
+        settings.setInstapayQrUrl(blankToNull(instapay.qrUrl()));
+        settings.setInstapayName(blankToNull(instapay.name()));
+        VodafoneSettings vodafone = request.vodafoneCash();
+        settings.setVodafoneOn(vodafone.on());
+        settings.setVodafoneNumber(blankToNull(vodafone.number()) == null ? null : normalizePhone(vodafone.number(), "Vodafone Cash number"));
+        settings.setVodafoneName(blankToNull(vodafone.name()));
+        settings.setComplete(true);
         settings.setUpdatedAt(Instant.now());
         settingsRepo.saveAndFlush(settings);
         // An old QR code left online could still send someone's money to the wrong account.
         if (previousQr != null && !previousQr.equals(settings.getInstapayQrUrl())) fileStorage.deletePublic(previousQr);
-        return instapaySettings();
+        return moneySettings();
     }
 
     // ------------------------------------------------------------ PaymentQueries API

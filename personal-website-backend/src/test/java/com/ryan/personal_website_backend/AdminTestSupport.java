@@ -71,7 +71,7 @@ abstract class AdminTestSupport {
         INBOX.clear();
         CollectingPush.DELIVERED.clear();
         jdbc.update("DELETE FROM users WHERE email LIKE '%@tools.test'");
-        for (String table : List.of("site_log", "pins", "social_links", "events", "shorts", "articles", "courses", "payment_requests", "push_subscriptions", "saved_replies", "service_requests", "admin_activity", "backup_runs")) {
+        for (String table : List.of("site_log", "pins", "social_links", "events", "shorts", "articles", "courses", "payment_requests", "push_subscriptions", "saved_replies", "service_requests", "admin_activity", "backup_runs", "payment_settings")) {
             jdbc.update("DELETE FROM " + table);
         }
         jdbc.update("DELETE FROM service_packages WHERE deleted_at IS NOT NULL"); // a migration put one in the trash

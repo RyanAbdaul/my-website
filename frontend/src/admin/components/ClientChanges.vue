@@ -5,6 +5,7 @@ import { lineName, PLAN_TEXTS } from '@/lib/services'
 import type { ChangeStatus, ProjectChange } from '@/lib/types'
 import { formatDateTime, money } from '../format'
 import { confirm, run, toast } from '../ui'
+import TemplateField from './TemplateField.vue'
 
 /** What the client asked to add, and what you offered them. */
 const props = defineProps<{ requestId: string; clientName: string; changes: ProjectChange[] }>()
@@ -79,7 +80,7 @@ async function send() {
 
     <form v-if="writing" @submit.prevent="send">
       <label><span class="a-label">{{ writing === 'new' ? 'What do you offer?' : 'What is it called?' }}</span><input v-model="form.title" class="a-input" dir="auto" required maxlength="200" /></label>
-      <label v-if="writing === 'new'"><span class="a-label">More about it (optional)</span><textarea v-model="form.text" class="a-textarea" dir="auto" maxlength="5000" /></label>
+      <TemplateField v-if="writing === 'new'" v-slot="{ id }" v-model="form.text" label="More about it (optional)" box="offer" :max="5000"><textarea :id="id" v-model="form.text" class="a-textarea" dir="auto" maxlength="5000" /></TemplateField>
       <div class="a-grid-2">
         <label><span class="a-label">Price once, in EGP</span><input v-model.number="form.once" class="a-input" type="number" min="0" max="1000000" step="0.01" placeholder="0" /></label>
         <label><span class="a-label">Price a month, in EGP</span><input v-model.number="form.monthly" class="a-input" type="number" min="0" max="1000000" step="0.01" placeholder="0" /></label>

@@ -81,6 +81,7 @@ const router = createRouter({
         { path: 'trash', name: 'admin-trash', component: () => import('../admin/pages/TrashPage.vue') },
         { path: 'site-status', name: 'admin-site-status', component: () => import('../admin/pages/SiteStatusPage.vue') },
         { path: 'activity', name: 'admin-activity', component: () => import('../admin/pages/ActivityPage.vue') },
+        { path: 'payments/settings', name: 'admin-payment-settings', component: () => import('../admin/pages/PaymentSettingsPage.vue') },
         { path: 'payments/:paymentId?', name: 'admin-payments', component: () => import('../admin/pages/PaymentsPage.vue') },
         { path: 'submissions/:submissionId?', name: 'admin-submissions', component: () => import('../admin/pages/SubmissionsPage.vue') },
         { path: 'students/:studentId?', name: 'admin-students', component: () => import('../admin/pages/StudentsPage.vue') },

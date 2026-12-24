@@ -358,38 +358,53 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void adminEditsTheInstapayDetailsShownAtCheckout() throws Exception {
+    void adminDecidesWhereTheMoneyGoes() throws Exception {
+        String settings = "/admin/payment-settings";
         String instapay = "$.methods[?(@.method=='INSTAPAY')]";
+        String vodafone = "$.methods[?(@.method=='VODAFONE_CASH')]";
+        String body = "{\"instapay\":%s,\"vodafoneCash\":%s}";
+        String noVodafone = "{\"on\":false}";
         try {
             // Until something is saved, the server's own settings are used.
-            as(admin, get("/admin/payment-settings/instapay")).andExpect(jsonPath("$.address").value("owner@instapay"));
+            as(admin, get(settings)).andExpect(jsonPath("$.instapay.address").value("owner@instapay")).andExpect(jsonPath("$.instapay.on").value(true))
+                    .andExpect(jsonPath("$.vodafoneCash.number").value("01000000000")).andExpect(jsonPath("$.vodafoneCash.on").value(true));
+            // InstaPay was saved before Vodafone Cash could be edited here: its number still comes from the server.
+            jdbc.update("INSERT INTO payment_settings (id, instapay_address) VALUES (1, 'before@instapay')");
+            mvc.perform(get("/payments/methods")).andExpect(jsonPath(instapay + ".receiver").value("before@instapay"))
+                    .andExpect(jsonPath(vodafone + ".receiver").value("01000000000"));
 
             String qr = uploadQr();
-            as(admin, put("/admin/payment-settings/instapay"))
-                    .content("{\"address\":\" ryan@instapay \",\"phone\":\"010 1234 5678\",\"qrUrl\":\"" + qr + "\"}")
-                    .andExpect(status().isOk());
+            as(admin, put(settings)).content(body.formatted("{\"on\":true,\"address\":\" ryan@instapay \",\"phone\":\"010 1234 5678\",\"qrUrl\":\"" + qr + "\",\"name\":\" Ryan A. \"}",
+                    "{\"on\":true,\"number\":\"011 1234 5678\",\"name\":\"Ryan\"}")).andExpect(status().isOk());
             mvc.perform(get("/payments/methods"))
                     .andExpect(jsonPath(instapay + ".receiver").value("ryan@instapay"))
                     .andExpect(jsonPath(instapay + ".receiverPhone").value("01012345678"))
-                    .andExpect(jsonPath(instapay + ".qrUrl").value(qr));
+                    .andExpect(jsonPath(instapay + ".accountName").value("Ryan A."))
+                    .andExpect(jsonPath(instapay + ".qrUrl").value(qr))
+                    .andExpect(jsonPath(vodafone + ".receiver").value("01112345678"))
+                    .andExpect(jsonPath(vodafone + ".accountName").value("Ryan"));
 
-            as(admin, put("/admin/payment-settings/instapay")).content("{\"address\":\"no at sign\"}").andExpect(status().isBadRequest());
-            as(admin, put("/admin/payment-settings/instapay")).content("{\"phone\":\"12345\"}").andExpect(status().isBadRequest());
-            as(admin, put("/admin/payment-settings/instapay")).content("{\"qrUrl\":\"https://evil.example/qr.png\"}").andExpect(status().isBadRequest());
+            for (String wrong : new String[]{"{\"on\":true,\"address\":\"no at sign\"}", "{\"on\":true,\"phone\":\"12345\"}", "{\"on\":true,\"qrUrl\":\"https://evil.example/qr.png\"}"}) {
+                as(admin, put(settings)).content(body.formatted(wrong, noVodafone)).andExpect(status().isBadRequest());
+            }
+            as(admin, put(settings)).content(body.formatted("{\"on\":false}", "{\"on\":true,\"number\":\"12345\"}")).andExpect(status().isBadRequest());
+            as(admin, put(settings)).content("{}").andExpect(status().isBadRequest());
 
             // A replaced QR code must not stay online, or someone could still pay into the old account.
             String newQr = uploadQr();
-            as(admin, put("/admin/payment-settings/instapay")).content("{\"qrUrl\":\"" + newQr + "\"}").andExpect(status().isOk());
+            as(admin, put(settings)).content(body.formatted("{\"on\":true,\"qrUrl\":\"" + newQr + "\"}", "{\"on\":false,\"number\":\"01112345678\"}")).andExpect(status().isOk());
             mvc.perform(get(qr.substring("/api".length()))).andExpect(status().isNotFound());
             mvc.perform(get(newQr.substring("/api".length()))).andExpect(status().isOk());
-            mvc.perform(get("/payments/methods")).andExpect(jsonPath(instapay + ".qrUrl").value(newQr));
+            // Switched off: gone at checkout, but the number is kept for later.
+            mvc.perform(get("/payments/methods")).andExpect(jsonPath(instapay + ".qrUrl").value(newQr)).andExpect(jsonPath(vodafone).isEmpty());
+            as(admin, get(settings)).andExpect(jsonPath("$.vodafoneCash.number").value("01112345678")).andExpect(jsonPath("$.vodafoneCash.on").value(false));
 
-            // Clearing everything turns InstaPay off instead of bringing the server's settings back.
-            as(admin, put("/admin/payment-settings/instapay")).content("{}").andExpect(status().isOk());
-            mvc.perform(get("/payments/methods")).andExpect(jsonPath(instapay).isEmpty());
+            // Clearing everything hides both instead of bringing the server's settings back.
+            as(admin, put(settings)).content(body.formatted("{\"on\":true}", "{\"on\":true}")).andExpect(status().isOk());
+            mvc.perform(get("/payments/methods")).andExpect(jsonPath("$.methods").isEmpty());
 
             String student = register("Hana Samir", "hana.instapay@test.local");
-            as(student, put("/admin/payment-settings/instapay")).content("{}").andExpect(status().isForbidden());
+            as(student, put(settings)).content("{}").andExpect(status().isForbidden());
         } finally {
             jdbc.update("DELETE FROM payment_settings");
         }

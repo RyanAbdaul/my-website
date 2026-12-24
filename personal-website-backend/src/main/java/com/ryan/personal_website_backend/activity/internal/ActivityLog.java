@@ -28,14 +28,14 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
     private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
 
     /** Requests that change nothing worth remembering. */
-    private static final Set<String> IGNORED = Set.of("/admin/notifications/{id}/read", "/admin/notifications/read-all", "/admin/push/test",
+    private static final Set<String> IGNORED = Set.of("/admin/notifications/{id}/read", "/admin/notifications/read-all", "/admin/push/test", "/admin/menu",
             "/admin/service-requests/{id}/messages/answered");
 
     private static final Map<String, String> ACTIONS = Map.ofEntries(
             Map.entry("POST /admin/payments/{id}/approve", "Approved a payment"),
             Map.entry("POST /admin/payments/{id}/reject", "Rejected a payment"),
             Map.entry("POST /admin/payments/{id}/refund", "Marked a payment as refunded"),
-            Map.entry("PUT /admin/payment-settings/instapay", "Changed the InstaPay details"),
+            Map.entry("PUT /admin/payment-settings", "Changed where payments go"),
             Map.entry("POST /admin/submissions/{submissionId}/review", "Reviewed code"),
             Map.entry("POST /admin/courses", "Created a course"),
             Map.entry("PUT /admin/courses/{courseId}", "Edited a course"),
@@ -63,6 +63,12 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("POST /admin/service-requests/{id}/changes/{changeId}/price", "Priced a client's wish"),
             Map.entry("POST /admin/service-requests/{id}/changes/{changeId}/status", "Updated a client's wish"),
             Map.entry("DELETE /admin/service-requests/{id}", "Deleted a service request"),
+            Map.entry("POST /admin/service-requests/{id}/updates", "Told a client what is done"),
+            Map.entry("PUT /admin/service-requests/{id}/updates/{updateId}", "Edited an update for a client"),
+            Map.entry("DELETE /admin/service-requests/{id}/updates/{updateId}", "Deleted an update for a client"),
+            Map.entry("POST /admin/client-templates", "Saved a template"),
+            Map.entry("PUT /admin/client-templates/{id}", "Edited a template"),
+            Map.entry("DELETE /admin/client-templates/{id}", "Deleted a template"),
             Map.entry("PUT /admin/service-prices", "Changed the service prices"),
             Map.entry("POST /admin/service-extras", "Added an extra"),
             Map.entry("POST /admin/service-packages", "Added a service"),
@@ -88,7 +94,7 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("PUT /admin/site/hero", "Changed the home page art"));
 
     /** Whoever changes this can send the students' money to themselves. */
-    private static final String MONEY_GOES_TO = "PUT /admin/payment-settings/instapay";
+    private static final String MONEY_GOES_TO = "PUT /admin/payment-settings";
 
     private final JdbcTemplate jdbc;
     private final SiteLog siteLog;
@@ -109,7 +115,7 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             jdbc.update("INSERT INTO admin_activity (id, happened_at, actor, action, item) VALUES (?, now(), ?, ?, ?)",
                     UUID.randomUUID(), who == null ? "unknown" : who.getName(), cut(action), cut((String) request.getAttribute(ActivityNote.ATTRIBUTE)));
             if (line.equals(MONEY_GOES_TO)) {
-                siteLog.warn("instapay" + System.nanoTime(), "Your InstaPay details were changed", "Payments now go to the new account. If it wasn't you, close the site right away.", "/admin/payments");
+                siteLog.warn("payments" + System.nanoTime(), "Your payment details were changed", "Payments now go where the new details say. If it wasn't you, close the site right away.", "/admin/payments/settings");
             }
         } catch (DataAccessException unavailable) {
             log.error("Could not record admin activity: {}", action, unavailable); // the change itself already happened

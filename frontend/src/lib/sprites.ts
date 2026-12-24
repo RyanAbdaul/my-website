@@ -512,6 +512,58 @@ export const ITEMS = {
 export type ItemName = keyof typeof ITEMS
 
 /** Drawings for the Services page, next to the course items. They aren't course covers, so they need no share pictures. */
+/** Three small websites that share nothing but the window: every client gets their own look. */
+export const BRANDS = {
+  shop: rows(`
+    .KKKKKKKKKKKKKKKKKK.
+    KRWRWRRRRRRRRRRRRRRK
+    KKKKKKKKKKKKKKKKKKKK
+    KRRRWWWRRRWWWRRRWWWK
+    KRRRWWWRRRWWWRRRWWWK
+    KMMMWWWMMMWWWMMMWWWK
+    KWWWWWWWWWWWWWWWWWWK
+    KWRRRRWWRRRRWWGGGGWK
+    KWRYYRWWRMMRWWGAAGWK
+    KWRYYRWWRMMRWWGAAGWK
+    KWRRRRWWRRRRWWGGGGWK
+    KWWWWWWWWWWWWWWWWWWK
+    KWMMWWWWMMWWWWMMWWWK
+    KWWWWWWWWWWWWWWWWWWK
+    .KKKKKKKKKKKKKKKKKK.`),
+  centre: rows(`
+    .KKKKKKKKKKKKKKKKKK.
+    KUIUIUUUUUUUUUUUUUUK
+    KKKKKKKKKKKKKKKKKKKK
+    KNNNNNNNNNNNNNNNNNNK
+    KNNCCCCNNNIIIIIIINNK
+    KNCCCCCCNNNNNNNNNNNK
+    KNCCWWCCNNIIIIINNNNK
+    KNCCCCCCNNNNNNNNNNNK
+    KNNCCCCNNNGGGGNNNNNK
+    KNNNNNNNNNNNNNNNNNNK
+    KWWWWWWWWWWWWWWWWWWK
+    KWUUUUWWUUUUWWUUUUWK
+    KW3333WW3333WW3333WK
+    KWWWWWWWWWWWWWWWWWWK
+    .KKKKKKKKKKKKKKKKKK.`),
+  app: rows(`
+    .KKKKKKKKKKKKKKKKKK.
+    KVLVLVVVVVVVVVVVVVVK
+    KKKKKKKKKKKKKKKKKKKK
+    K0000000VVVVV000000K
+    K00000VVGGGGGVV0000K
+    K0000VVGGYYYGGVV000K
+    K0000VVGYYYYYGVV000K
+    K0000VVGGYYYGGVV000K
+    K00000VVGGGGGVV0000K
+    K0000000VVVVV000000K
+    K000000000000000000K
+    K000LLLLLLLLLLLL000K
+    K000LVVVVVVVVVVL000K
+    K000LLLLLLLLLLLL000K
+    .KKKKKKKKKKKKKKKKKK.`),
+}
+
 export const SERVICE_ITEMS = {
   ...ITEMS,
   wallet: rows(`
@@ -776,6 +828,16 @@ export const ICONS = {
     #.###....
     ##.#.....
     ###......`),
+  pause: rows(`
+    .........
+    .##...##.
+    .##...##.
+    .##...##.
+    .##...##.
+    .##...##.
+    .##...##.
+    .##...##.
+    .........`),
   close: rows(`
     ##.....##
     ###...###

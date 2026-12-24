@@ -22,6 +22,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -75,6 +76,9 @@ enum ServiceKind {
 /** The client sees these as steps: received, agreed, building, their review, delivered. */
 enum RequestStatus { NEW, CONTACTED, AGREED, IN_PROGRESS, REVIEW, DONE, DECLINED }
 
+/** The payment part of the client's page: not there for free work, locked until they agree to the list, then open. */
+enum PaymentDoor { NONE, LOCKED, OPEN }
+
 /** @param title only for an offer, which has its own words instead of a known code */
 @Embeddable
 record PriceLine(@Column(nullable = false) String code, @Enumerated(EnumType.STRING) @Column(nullable = false) Period period,
@@ -97,6 +101,8 @@ record RequestFile(@Column(name = "file_key", nullable = false) String key, @Col
 @Setter
 @NoArgsConstructor
 class ServiceRequest {
+
+    private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
 
     @Id
     private UUID id = UUID.randomUUID();
@@ -147,6 +153,15 @@ class ServiceRequest {
     /** What the client has to send or decide before work can go on. */
     @Column(name = "waiting_for", length = 500)
     private String waitingFor;
+    /** A pause on top of the step it is at. */
+    @Column(name = "on_hold", nullable = false)
+    private boolean onHold;
+    /** The client reads this. */
+    @Column(name = "hold_reason", length = 500)
+    private String holdReason;
+    /** Roughly how many parts the work has. Each update fills one of them on the client's progress bar. */
+    @Column(name = "planned_updates", nullable = false)
+    private int plannedUpdates = 10;
     /** The terms. The client sees them as soon as this is filled in. */
     @Column(columnDefinition = "TEXT")
     private String included;
@@ -174,8 +189,23 @@ class ServiceRequest {
 
     /** What can be paid now. The client agrees to the list first, unless the work began without one. */
     BigDecimal payable() {
-        boolean waitsForYes = agreedAt == null && (included != null || status == RequestStatus.NEW || status == RequestStatus.CONTACTED);
-        return waitsForYes || status == RequestStatus.DECLINED ? null : amountDue;
+        return waitsForYes() || status == RequestStatus.DECLINED ? null : amountDue;
+    }
+
+    PaymentDoor paymentDoor() {
+        // A bug or a new feature gets its price after a look; everything else had its price, or none, from the start.
+        boolean free = amountDue == null && (!lines.isEmpty() || service == ServiceKind.WEBSITE_CODE || service == ServiceKind.HOST_FRONTEND);
+        if (status == RequestStatus.DECLINED || free) return PaymentDoor.NONE;
+        return waitsForYes() ? PaymentDoor.LOCKED : PaymentDoor.OPEN;
+    }
+
+    /** The promised day has passed, and it is still my turn. */
+    boolean late() {
+        return deliveryDate != null && !onHold && (status == RequestStatus.AGREED || status == RequestStatus.IN_PROGRESS) && deliveryDate.isBefore(LocalDate.now(CAIRO));
+    }
+
+    private boolean waitsForYes() {
+        return agreedAt == null && (included != null || status == RequestStatus.NEW || status == RequestStatus.CONTACTED);
     }
 }
 

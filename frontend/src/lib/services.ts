@@ -17,7 +17,7 @@ export const SERVICE_AREAS: { id: ServiceArea; item: ItemName; title: string; te
   { id: 'CODE', item: 'bug', title: key('I want to fix or add something'), text: key('Your website or app has a problem, or needs something new.'), kinds: ['BUG_FIX', 'FEATURE'] },
 ]
 export const KIND_TEXTS: Record<ServiceKind, { title: string; text: string }> = {
-  WEBSITE_CODE: { title: key('Nobody, just give me the code'), text: key('You get all the code, and you put it online yourself.') },
+  WEBSITE_CODE: { title: key('The code of a website'), text: key('You get all the code, and you put it online yourself.') },
   WEBSITE_HANDOVER: { title: key('A website you run'), text: key('I build it, put it online, and show you how to look after it.') },
   WEBSITE_MANAGED: { title: key('A website I run for you'), text: key('I build it, then keep it working and up to date. You only use it.') },
   HOST_FRONTEND: { title: key('Pages to look at'), text: key('I put your pages on the internet, so anyone can open them. They show things, and don\'t save anything.') },

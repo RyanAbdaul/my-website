@@ -90,14 +90,14 @@ class PaymentController {
         return payments.search(status, q, page, size);
     }
 
-    @GetMapping("/admin/payment-settings/instapay")
-    InstapaySettings instapaySettings() {
-        return payments.instapaySettings();
+    @GetMapping("/admin/payment-settings")
+    MoneySettings moneySettings() {
+        return payments.moneySettings();
     }
 
-    @PutMapping("/admin/payment-settings/instapay")
-    InstapaySettings updateInstapay(@Valid @RequestBody InstapaySettings request) {
-        return payments.updateInstapay(request);
+    @PutMapping("/admin/payment-settings")
+    MoneySettings updateMoneySettings(@Valid @RequestBody MoneySettings request) {
+        return payments.updateMoneySettings(request);
     }
 
     @GetMapping("/admin/payments/{id}")

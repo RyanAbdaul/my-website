@@ -234,6 +234,18 @@ export type ClientProject = {
   freeExtras: string[]
   /** The account that sent the request lists it under My projects. */
   inAccount: boolean
+  /** A pause on top of the step in `status`. */
+  onHold: boolean
+  holdReason: string | null
+  /** Roughly how many parts the work has; each update fills one. */
+  plannedUpdates: number
+  /** What is done so far, newest first. */
+  updates: ProjectUpdate[]
+  /** NONE: free work. LOCKED: until they agree to the list. */
+  payment: 'NONE' | 'LOCKED' | 'OPEN'
+  /** What there will be to pay, if that is known already. */
+  lockedAmount: number | null
 }
+export type ProjectUpdate = { id: string; text: string; createdAt: string }
 /** `toAgree`: the terms wait for a yes. */
-export type MyProject = { id: string; service: ServiceKind; packageEn: string | null; packageAr: string | null; plan: string | null; status: RequestStatus; createdAt: string; waitingFor: string | null; toAgree: boolean; amountDue: number | null; offers: number; newMessage: boolean }
+export type MyProject = { id: string; service: ServiceKind; packageEn: string | null; packageAr: string | null; plan: string | null; status: RequestStatus; createdAt: string; waitingFor: string | null; toAgree: boolean; amountDue: number | null; offers: number; newMessage: boolean; onHold: boolean }

@@ -34,9 +34,12 @@ record MessageView(UUID id, boolean fromClient, boolean problem, String body, bo
  *
  * @param terms     null until the admin wrote them
  * @param inAccount whether the account that sent it lists it too
+ * @param updates   what is done so far, the newest first
+ * @param lockedAmount what there will be to pay after their yes; null when it is open, or not known yet
  */
 record ProjectView(ServiceKind service, String packageEn, String packageAr, String plan, RequestStatus status, Instant createdAt, String description, List<LineView> lines,
-                   String previewUrl, String waitingFor, Terms terms, List<MessageView> messages, List<ChangeView> changes, List<String> freeExtras, boolean inAccount) {
+                   String previewUrl, String waitingFor, Terms terms, List<MessageView> messages, List<ChangeView> changes, List<String> freeExtras, boolean inAccount,
+                   boolean onHold, String holdReason, int plannedUpdates, List<UpdateView> updates, PaymentDoor payment, BigDecimal lockedAmount) {
 }
 
 /**
@@ -47,7 +50,7 @@ record ProjectView(ServiceKind service, String packageEn, String packageAr, Stri
  * @param newMessage the last word in the conversation is the admin's
  */
 record MyProject(UUID id, ServiceKind service, String packageEn, String packageAr, String plan, RequestStatus status, Instant createdAt, String waitingFor, boolean toAgree, BigDecimal amountDue,
-                 long offers, boolean newMessage) {
+                 long offers, boolean newMessage, boolean onHold) {
 }
 
 /** The page behind a client's private link, and the conversation on it. */
@@ -66,6 +69,7 @@ class Projects {
     private final ServiceMessageRepo messages;
     private final ServiceChangeRepo changeRepo;
     private final ProjectChanges changes;
+    private final ProjectUpdates updates;
     private final ClientFiles files;
     private final PriceList prices;
     private final JdbcTemplate jdbc;
@@ -78,7 +82,8 @@ class Projects {
         Terms terms = r.getIncluded() == null ? null
                 : new Terms(r.getIncluded(), r.getChangeRounds(), r.getChangeRoundsUsed(), r.getDeliveryDate(), r.getRefundRule(), r.getAgreedAt());
         return new ProjectView(r.getService(), r.getPackageEn(), r.getPackageAr(), r.getPlan(), r.getStatus(), r.getCreatedAt(), r.getDescription(), prices.named(r.getLines()),
-                r.getPreviewUrl(), r.getWaitingFor(), terms, messages(id), changes.list(id), Catalogue.codes(r.getFreeExtras()), r.getStudentId() != null);
+                r.getPreviewUrl(), r.getWaitingFor(), terms, messages(id), changes.list(id), Catalogue.codes(r.getFreeExtras()), r.getStudentId() != null,
+                r.isOnHold(), r.getHoldReason(), r.getPlannedUpdates(), updates.list(id), r.paymentDoor(), r.paymentDoor() == PaymentDoor.LOCKED ? r.getAmountDue() : null);
     }
 
     List<MyProject> mine(UUID studentId) {
@@ -87,7 +92,7 @@ class Projects {
             return new MyProject(r.getId(), r.getService(), r.getPackageEn(), r.getPackageAr(), r.getPlan(), r.getStatus(), r.getCreatedAt(), r.getWaitingFor(),
                     open && r.getIncluded() != null && r.getAgreedAt() == null, r.payable(),
                     open ? changeRepo.countByRequestIdAndStatus(r.getId(), ChangeStatus.OFFERED) : 0,
-                    messages.findFirstByRequestIdOrderByCreatedAtDesc(r.getId()).map(m -> !m.isFromClient()).orElse(false));
+                    messages.findFirstByRequestIdOrderByCreatedAtDesc(r.getId()).map(m -> !m.isFromClient()).orElse(false), r.isOnHold());
         }).toList();
     }
 

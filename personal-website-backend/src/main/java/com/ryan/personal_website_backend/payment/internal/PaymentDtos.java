@@ -3,7 +3,9 @@ package com.ryan.personal_website_backend.payment.internal;
 import com.ryan.personal_website_backend.shared.Localized;
 import com.ryan.personal_website_backend.payment.PaymentMethod;
 import com.ryan.personal_website_backend.payment.PaymentStatus;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -20,14 +22,26 @@ record PaymentMethodInfo(PaymentMethod method, String label, String receiver, St
 record PaymentOptionsResponse(String currency, String reviewTime, java.util.List<PaymentMethodInfo> methods) {
 }
 
-/** Where students send InstaPay money. Leaving everything empty hides InstaPay at checkout. */
+/** Where the money goes. A method shows at checkout when it is on and has somewhere to send the money. */
+record MoneySettings(@NotNull @Valid InstapaySettings instapay, @NotNull @Valid VodafoneSettings vodafoneCash) {
+}
+
 record InstapaySettings(
+        boolean on,
         @Size(max = 255) @Pattern(regexp = "^\\s*$|^\\s*[^\\s@]+@[^\\s@]+\\s*$", message = "should look like yourname@instapay") String address,
         @Size(max = 30) String phone,
-        @Size(max = 1000) @Pattern(regexp = "^$|^/api/uploads/payments/[\\w-]+\\.\\w+$", message = "must be an uploaded picture") String qrUrl) {
+        @Size(max = 1000) @Pattern(regexp = "^$|^/api/uploads/payments/[\\w-]+\\.\\w+$", message = "must be an uploaded picture") String qrUrl,
+        @Size(max = 120) String name) {
 
-    boolean configured() {
-        return address != null || phone != null || qrUrl != null;
+    boolean offered() {
+        return on && (address != null || phone != null || qrUrl != null);
+    }
+}
+
+record VodafoneSettings(boolean on, @Size(max = 30) String number, @Size(max = 120) String name) {
+
+    boolean offered() {
+        return on && number != null;
     }
 }
 

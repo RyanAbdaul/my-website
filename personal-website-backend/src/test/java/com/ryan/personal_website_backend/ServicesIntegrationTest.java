@@ -345,6 +345,85 @@ class ServicesIntegrationTest extends AdminTestSupport {
         mvc.perform(get("/services/requests/" + id)).andExpect(status().isOk()).andExpect(jsonPath("$.inAccount").value(false));
     }
 
+    @Test
+    void clientsFollowTheWorkStepByStep() throws Exception {
+        String id = read(mvc.perform(form("BUG_FIX")), "$.id");
+        String request = "/admin/service-requests/" + id;
+        String project = "/services/requests/" + id;
+        mvc.perform(get(project)).andExpect(jsonPath("$.updates", hasSize(0))).andExpect(jsonPath("$.plannedUpdates").value(10)).andExpect(jsonPath("$.onHold").value(false));
+
+        ok(as(admin, put(request), "{\"status\":\"IN_PROGRESS\",\"plannedUpdates\":6}"));
+        ok(as(admin, post(request + "/updates"), "{\"text\":\" Database is made and hosted \"}"));
+        String second = read(as(admin, post(request + "/updates"), "{\"text\":\"Sign in works\"}").andExpect(jsonPath("$[*].text").value(contains("Sign in works", "Database is made and hosted"))), "$[0].id");
+        mvc.perform(get(project)).andExpect(jsonPath("$.updates[*].text").value(contains("Sign in works", "Database is made and hosted"))).andExpect(jsonPath("$.plannedUpdates").value(6));
+
+        ok(as(admin, put(request + "/updates/" + second), "{\"text\":\"Signing in works\"}"));
+        mvc.perform(get(project)).andExpect(jsonPath("$.updates[0].text").value("Signing in works"));
+        String other = read(mvc.perform(form("BUG_FIX")), "$.id");
+        as(admin, put("/admin/service-requests/" + other + "/updates/" + second), "{\"text\":\"x\"}").andExpect(status().isNotFound());
+        as(admin, delete("/admin/service-requests/" + other + "/updates/" + second)).andExpect(status().isNotFound());
+        ok(as(admin, delete(request + "/updates/" + second)));
+        mvc.perform(get(project)).andExpect(jsonPath("$.updates", hasSize(1)));
+        as(admin, post(request + "/updates"), "{\"text\":\" \"}").andExpect(status().isBadRequest());
+        mvc.perform(json(request + "/updates", "{\"text\":\"x\"}")).andExpect(status().isUnauthorized());
+
+        // On hold keeps the step it was at. What an older admin tab doesn't send stays as it was.
+        ok(as(admin, put(request), "{\"status\":\"IN_PROGRESS\",\"onHold\":true,\"holdReason\":\"Waiting for the domain\"}"));
+        mvc.perform(get(project)).andExpect(jsonPath("$.onHold").value(true)).andExpect(jsonPath("$.holdReason").value("Waiting for the domain"))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS")).andExpect(jsonPath("$.plannedUpdates").value(6));
+        ok(as(admin, put(request), "{\"status\":\"REVIEW\"}"));
+        mvc.perform(get(project)).andExpect(jsonPath("$.onHold").value(true));
+        as(admin, put(request), "{\"status\":\"REVIEW\",\"plannedUpdates\":1}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void onlyTheAdminSeesThatAProjectIsLate() throws Exception {
+        String id = read(mvc.perform(form("BUG_FIX")), "$.id");
+        String request = "/admin/service-requests/" + id;
+        String body = "{\"status\":\"%s\",\"deliveryDate\":\"%s\",\"onHold\":%s}";
+        as(admin, put(request), body.formatted("IN_PROGRESS", "2026-01-01", false)).andExpect(jsonPath("$.late").value(true));
+        as(admin, put(request), body.formatted("IN_PROGRESS", "2026-01-01", true)).andExpect(jsonPath("$.late").value(false));
+        as(admin, put(request), body.formatted("DONE", "2026-01-01", false)).andExpect(jsonPath("$.late").value(false));
+        as(admin, put(request), body.formatted("IN_PROGRESS", "2999-01-01", false)).andExpect(jsonPath("$.late").value(false));
+        mvc.perform(get("/services/requests/" + id)).andExpect(jsonPath("$.late").doesNotExist());
+    }
+
+    @Test
+    void theClientSeesThePaymentBeforeItOpens() throws Exception {
+        String id = read(mvc.perform(form("WEBSITE_HANDOVER").param("plan", "SMALL")), "$.id");
+        String project = "/services/requests/" + id;
+        mvc.perform(get(project)).andExpect(jsonPath("$.payment").value("LOCKED")).andExpect(jsonPath("$.lockedAmount").value(580));
+        ok(as(admin, put("/admin/service-requests/" + id), "{\"status\":\"CONTACTED\",\"amountDue\":580,\"included\":\"Three pages\"}"));
+        mvc.perform(get(project)).andExpect(jsonPath("$.payment").value("LOCKED"));
+        ok(mvc.perform(post(project + "/agree")));
+        mvc.perform(get(project)).andExpect(jsonPath("$.payment").value("OPEN")).andExpect(jsonPath("$.lockedAmount").isEmpty());
+
+        // The price of a bug comes later, so the amount is still open. Free things have nothing to lock.
+        id = read(mvc.perform(form("BUG_FIX")), "$.id");
+        mvc.perform(get("/services/requests/" + id)).andExpect(jsonPath("$.payment").value("LOCKED")).andExpect(jsonPath("$.lockedAmount").isEmpty());
+        for (String free : List.of("WEBSITE_CODE", "HOST_FRONTEND")) {
+            id = read(mvc.perform(form(free)), "$.id");
+            mvc.perform(get("/services/requests/" + id)).andExpect(jsonPath("$.payment").value("NONE"));
+        }
+        // Until I ask for something after all.
+        ok(as(admin, put("/admin/service-requests/" + id), "{\"status\":\"CONTACTED\",\"amountDue\":100}"));
+        mvc.perform(get("/services/requests/" + id)).andExpect(jsonPath("$.payment").value("LOCKED")).andExpect(jsonPath("$.lockedAmount").value(100));
+    }
+
+    @Test
+    void templatesAreSavedOnceAndUsedEverywhere() throws Exception {
+        jdbc.update("DELETE FROM client_templates");
+        String url = "/admin/client-templates";
+        String id = read(as(admin, post(url), "{\"box\":\"included\",\"name\":\" Store \",\"text\":\"Ten products\"}").andExpect(jsonPath("$[0].name").value("Store")), "$[0].id");
+        ok(as(admin, post(url), "{\"box\":\"message\",\"name\":\"Hello\",\"text\":\"Hi\"}"));
+        as(admin, put(url + "/" + id), "{\"box\":\"included\",\"name\":\"Store\",\"text\":\"Twenty products\"}")
+                .andExpect(jsonPath("$[*].name").value(contains("Hello", "Store"))).andExpect(jsonPath("$[1].text").value("Twenty products"));
+        as(admin, post(url), "{\"box\":\"message\",\"name\":\"Empty\",\"text\":\" \"}").andExpect(status().isBadRequest());
+        as(admin, delete(url + "/" + id)).andExpect(jsonPath("$", hasSize(1)));
+        as(admin, put(url + "/" + id), "{\"box\":\"included\",\"name\":\"Store\",\"text\":\"x\"}").andExpect(status().isNotFound());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
     private static MockMultipartHttpServletRequestBuilder message(String url, String body) {
         MockMultipartHttpServletRequestBuilder request = multipart(url);
         request.param("body", body);

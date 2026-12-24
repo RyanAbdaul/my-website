@@ -28,7 +28,7 @@ async function remove(pin: Pin) {
 
 <template>
   <div class="a-page">
-    <div class="a-page-head"><div><h1>Pins</h1><p>Pin a course, article, short or event from its own page. Announcements are written here.</p></div></div>
+    <div class="a-page-head"><div><h1>Pinned on the site</h1><p>What visitors see first. Pin a course, article, short or event from its own page. Announcements are written here.</p></div></div>
 
     <form class="a-card a-card-pad" @submit.prevent="announce">
       <h2>New announcement</h2>

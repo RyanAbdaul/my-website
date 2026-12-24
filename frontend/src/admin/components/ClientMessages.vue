@@ -5,6 +5,7 @@ import { fileSize } from '@/lib/download'
 import type { ProjectMessage } from '@/lib/types'
 import { formatDateTime } from '../format'
 import { run } from '../ui'
+import TemplateField from './TemplateField.vue'
 
 /** The conversation on a client's project page, from your side. */
 const props = defineProps<{ requestId: string; messages: ProjectMessage[] }>()
@@ -46,7 +47,7 @@ async function reply() {
       </li>
     </ol>
     <form @submit.prevent="reply">
-      <textarea v-model="body" class="a-textarea" dir="auto" maxlength="5000" aria-label="Your message" placeholder="Write to the client" />
+      <TemplateField v-slot="{ id }" v-model="body" label="Your message" box="message" :max="5000"><textarea :id="id" v-model="body" class="a-textarea" dir="auto" maxlength="5000" placeholder="Write to the client" /></TemplateField>
       <input ref="picker" type="file" multiple aria-label="Files" @change="files = [...(($event.target as HTMLInputElement).files ?? [])]" />
       <div class="a-row">
         <button class="a-btn a-btn-primary" :disabled="busy || (!body.trim() && !files.length)">Send</button>

@@ -11,6 +11,7 @@ const STATUS: Record<RequestStatus, { text: string; tone: string }> = {
   AGREED: { text: key('Agreed'), tone: '' }, IN_PROGRESS: { text: key('Building'), tone: '' }, REVIEW: { text: key('Your review'), tone: 's-chip-warn' },
   DONE: { text: key('Delivered'), tone: 's-chip-ok' }, DECLINED: { text: key('Not accepted'), tone: 's-chip-danger' },
 }
+const paused = (project: MyProject) => project.onHold && project.status !== 'DECLINED' && project.status !== 'DONE'
 function waiting(project: MyProject) {
   return [
     project.offers && t('An offer for you'),
@@ -30,7 +31,7 @@ function waiting(project: MyProject) {
         <span class="s-small s-muted">{{ formatDate(project.createdAt) }}</span>
         <span v-for="item in waiting(project)" :key="item" class="s-small to-do">{{ item }}</span>
       </div>
-      <span class="open"><span class="s-chip" :class="STATUS[project.status].tone">{{ t(STATUS[project.status].text) }}</span><RouterLink :to="`/services/project/${project.id}`" class="s-btn s-btn-sm">{{ t('Open') }}</RouterLink></span>
+      <span class="open"><span class="s-chip" :class="paused(project) ? 's-chip-warn' : STATUS[project.status].tone">{{ paused(project) ? t('Paused') : t(STATUS[project.status].text) }}</span><RouterLink :to="`/services/project/${project.id}`" class="s-btn s-btn-sm">{{ t('Open') }}</RouterLink></span>
     </li>
   </ul>
 </template>

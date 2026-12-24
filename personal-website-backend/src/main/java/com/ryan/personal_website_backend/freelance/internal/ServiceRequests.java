@@ -58,16 +58,22 @@ record RequestFileView(String name, long size, String url) {
 record AdminRequestView(UUID id, ServiceKind service, String packageEn, String packageAr, String plan, String fullName, String phone, String email, String description,
                         String sampleUrl, BigDecimal usdToEgp, List<LineView> lines, BigDecimal amountDue, List<RequestFileView> files,
                         RequestStatus status, String adminNote, Instant createdAt, String previewUrl, String waitingFor, String included,
-                        Integer changeRounds, int changeRoundsUsed, LocalDate deliveryDate, String refundRule, Instant agreedAt, boolean unanswered) {
+                        Integer changeRounds, int changeRoundsUsed, LocalDate deliveryDate, String refundRule, Instant agreedAt, boolean unanswered,
+                        boolean onHold, String holdReason, int plannedUpdates, boolean late) {
 }
 
-/** @param amountDue what the client can pay now; null for nothing */
+/**
+ * @param amountDue      what the client can pay now; null for nothing
+ * @param onHold         null leaves the pause as it is
+ * @param plannedUpdates null leaves the number as it is
+ */
 record RequestUpdate(@NotNull RequestStatus status, @DecimalMin("1") @DecimalMax("1000000") @Digits(integer = 7, fraction = 2) BigDecimal amountDue,
                      @Size(max = 5000) String adminNote,
                      @Size(max = 500) @Pattern(regexp = WebLink.PATTERN, message = WebLink.MESSAGE) String previewUrl,
                      @Size(max = 500) String waitingFor, @Size(max = 5000) String included,
                      @Min(0) @Max(99) Integer changeRounds, @Min(0) @Max(99) Integer changeRoundsUsed,
-                     LocalDate deliveryDate, @Size(max = 2000) String refundRule) {
+                     LocalDate deliveryDate, @Size(max = 2000) String refundRule,
+                     Boolean onHold, @Size(max = 500) String holdReason, @Min(2) @Max(40) Integer plannedUpdates) {
 }
 
 @Service
@@ -156,6 +162,11 @@ class ServiceRequests implements TodaySource, ServiceBilling {
         request.setAdminNote(blankToNull(update.adminNote()));
         request.setPreviewUrl(blankToNull(update.previewUrl()));
         request.setWaitingFor(blankToNull(update.waitingFor()));
+        if (update.onHold() != null) {
+            request.setOnHold(update.onHold());
+            request.setHoldReason(update.onHold() ? blankToNull(update.holdReason()) : null);
+        }
+        if (update.plannedUpdates() != null) request.setPlannedUpdates(update.plannedUpdates());
         List<Object> before = terms(request);
         request.setIncluded(blankToNull(update.included()));
         request.setChangeRounds(update.changeRounds());
@@ -263,7 +274,7 @@ class ServiceRequests implements TodaySource, ServiceBilling {
         return new AdminRequestView(r.getId(), r.getService(), r.getPackageEn(), r.getPackageAr(), r.getPlan(), r.getFullName(), r.getPhone(), r.getEmail(), r.getDescription(),
                 r.getSampleUrl(), r.getUsdToEgp(), prices.named(r.getLines()), r.getAmountDue(), files, r.getStatus(), r.getAdminNote(), r.getCreatedAt(),
                 r.getPreviewUrl(), r.getWaitingFor(), r.getIncluded(), r.getChangeRounds(), r.getChangeRoundsUsed(), r.getDeliveryDate(),
-                r.getRefundRule(), r.getAgreedAt(), unanswered);
+                r.getRefundRule(), r.getAgreedAt(), unanswered, r.isOnHold(), r.getHoldReason(), r.getPlannedUpdates(), r.late());
     }
 
     private static String text(String value, int longest, String label) {

@@ -4,10 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { downloadWithAuth, fileSize } from '@/lib/download'
 import { lineName, PLAN_TEXTS, projectTitle, total } from '@/lib/services'
-import type { ProjectChange, ProjectMessage, RequestStatus, ServicePayment } from '@/lib/types'
+import type { ProjectChange, ProjectMessage, ProjectUpdate, RequestStatus, ServicePayment } from '@/lib/types'
 import AModal from '../components/AModal.vue'
 import ClientChanges from '../components/ClientChanges.vue'
 import ClientMessages from '../components/ClientMessages.vue'
+import ClientUpdates from '../components/ClientUpdates.vue'
+import TemplateField from '../components/TemplateField.vue'
 import { formatDateTime, money, statusLabel, timeAgo, whatsappLink } from '../format'
 import { paymentsVersion, refreshPending, requestsVersion } from '../notifications'
 import { usualTerms } from '../terms'
@@ -35,9 +37,11 @@ const selected = ref<ServiceRequest>()
 const payment = ref<ServicePayment>()
 const messages = ref<ProjectMessage[]>([])
 const changes = ref<ProjectChange[]>([])
+const updates = ref<ProjectUpdate[]>([])
 const toForm = (r?: ServiceRequest) => ({
   status: r?.status ?? ('NEW' as RequestStatus), amountDue: r?.amountDue ?? ('' as number | ''), adminNote: r?.adminNote ?? '', previewUrl: r?.previewUrl ?? '', waitingFor: r?.waitingFor ?? '',
   included: r?.included ?? '', changeRounds: r?.changeRounds ?? ('' as number | ''), changeRoundsUsed: r?.changeRoundsUsed ?? 0, deliveryDate: r?.deliveryDate ?? '', refundRule: r?.refundRule ?? '',
+  onHold: r?.onHold ?? false, holdReason: r?.holdReason ?? '', plannedUpdates: r?.plannedUpdates ?? 10,
 })
 const form = reactive(toForm())
 const busy = ref(false)
@@ -66,19 +70,22 @@ async function openSelected() {
     payment.value = undefined
     messages.value = []
     changes.value = []
+    updates.value = []
   }
   if (!id) return show(undefined)
-  const [request, paid, talk, added] = await Promise.all([
+  const [request, paid, talk, added, done] = await Promise.all([
     run(() => api<ServiceRequest>(`/admin/service-requests/${id}`)),
     api<ServicePayment>(`/payments/services/${id}`).catch(() => undefined),
     api<ProjectMessage[]>(`/admin/service-requests/${id}/messages`).catch(() => []),
     api<ProjectChange[]>(`/admin/service-requests/${id}/changes`).catch(() => []),
+    api<ProjectUpdate[]>(`/admin/service-requests/${id}/updates`).catch(() => []),
   ])
   if (id !== selectedId.value) return
   show(request, false)
   payment.value = paid
   messages.value = talk
   changes.value = added
+  updates.value = done
 }
 watch(filter, () => (page.value ? (page.value = 0) : load()))
 watch(page, load)
@@ -104,7 +111,7 @@ async function save() {
   if (!selected.value) return
   busy.value = true
   const orNull = <T,>(value: T | '') => (value === '' ? null : value)
-  const body = JSON.stringify({ ...form, amountDue: orNull(form.amountDue), changeRounds: orNull(form.changeRounds), changeRoundsUsed: form.changeRoundsUsed || 0, deliveryDate: orNull(form.deliveryDate) })
+  const body = JSON.stringify({ ...form, amountDue: orNull(form.amountDue), changeRounds: orNull(form.changeRounds), changeRoundsUsed: form.changeRoundsUsed || 0, deliveryDate: orNull(form.deliveryDate), plannedUpdates: orNull(form.plannedUpdates) })
   const saved = await run(() => api<ServiceRequest>(`/admin/service-requests/${selected.value!.id}`, { method: 'PUT', body }), 'Saved.')
   busy.value = false
   if (!saved) return
@@ -138,7 +145,7 @@ async function remove() {
       <div v-if="!result" class="a-card-pad"><div class="a-skeleton" style="height: 120px" /></div>
       <div v-else-if="!result.items.length" class="a-empty"><b>No requests here</b>When someone fills in the form on the Services page, it lands here and you get a notification.</div>
       <RouterLink v-for="request in result?.items" :key="request.id" :to="`/admin/requests/${request.id}`" class="item">
-        <span class="a-badge" :class="statusOf(request.status).tone">{{ statusOf(request.status).label }}</span>
+        <span class="states"><span class="a-badge" :class="statusOf(request.status).tone">{{ statusOf(request.status).label }}</span><span v-if="request.onHold" class="a-badge a-badge-warn">On hold</span><span v-if="request.late" class="a-badge a-badge-danger">Late</span></span>
         <span class="text"><b dir="auto">{{ request.fullName }}<span v-if="request.unanswered" class="a-badge a-badge-warn" style="margin-inline-start: 8px">Waiting for you</span></b><small class="a-muted">{{ projectTitle(request) }}{{ request.plan ? `, ${PLAN_TEXTS[request.plan]?.name ?? request.plan}` : '' }}</small></span>
         <span class="a-muted a-small">{{ timeAgo(request.createdAt) }}</span>
       </RouterLink>
@@ -185,18 +192,23 @@ async function remove() {
           <p class="a-hint">They don't get an email when you change something, so send them the link when there is news.</p>
         </div>
 
+        <ClientUpdates :key="`updates-${selected.id}`" :request-id="selected.id" :updates="updates" :planned="selected.plannedUpdates" @update="updates = $event" />
         <ClientMessages :key="selected.id" :request-id="selected.id" :messages="messages" @update="answered" />
         <ClientChanges :key="`changes-${selected.id}`" :request-id="selected.id" :client-name="selected.fullName" :changes="changes" @update="decided" />
 
         <form @submit.prevent="save">
           <div class="a-card a-card-pad">
-            <h3>Progress</h3>
+            <div class="a-row" style="margin-bottom: 10px"><h3>Progress</h3><span v-if="selected.onHold" class="a-badge a-badge-warn">On hold</span><span v-if="selected.late" class="a-badge a-badge-danger">Late: it was promised for {{ selected.deliveryDate }}</span></div>
             <div class="a-grid-2">
               <label><span class="a-label">Status</span><select v-model="form.status" class="a-select"><option v-for="status in STATUSES" :key="status.id" :value="status.id">{{ status.label }}</option></select></label>
               <label><span class="a-label">To pay now, in EGP</span><input v-model.number="form.amountDue" class="a-input" type="number" min="1" max="1000000" step="0.01" placeholder="Nothing" /></label>
             </div>
             <p class="a-hint">Change the amount to ask for another payment, for example the next month. It goes away once you approve the payment. They can only pay after they agreed to the list below.</p>
-            <label class="field"><span class="a-label">What you need from them</span><input v-model="form.waitingFor" class="a-input" dir="auto" maxlength="500" placeholder="e.g. your logo and the text for the first page" /></label>
+            <div class="field"><label class="a-check"><input v-model="form.onHold" type="checkbox" />On hold: they see that the work is paused</label></div>
+            <TemplateField v-if="form.onHold" v-slot="{ id }" v-model="form.holdReason" class="field" label="Why, in a few words (they read this)" box="hold" :max="500"><input :id="id" v-model="form.holdReason" class="a-input" dir="auto" maxlength="500" placeholder="e.g. I'm waiting for your domain" /></TemplateField>
+            <TemplateField v-slot="{ id }" v-model="form.waitingFor" class="field" label="What you need from them" box="waitingFor" :max="500"><input :id="id" v-model="form.waitingFor" class="a-input" dir="auto" maxlength="500" placeholder="e.g. your logo and the text for the first page" /></TemplateField>
+            <label class="field"><span class="a-label">About how many parts does the work have?</span><input v-model.number="form.plannedUpdates" class="a-input" type="number" min="2" max="40" required style="max-width: 120px" /></label>
+            <p class="a-hint">Each thing you finish fills one part of their progress bar. The last part fills when you mark the project as delivered.</p>
             <label class="field"><span class="a-label">Link to try it</span><input v-model="form.previewUrl" class="a-input" type="url" maxlength="500" placeholder="https://" /></label>
           </div>
 
@@ -204,17 +216,17 @@ async function remove() {
             <div class="a-row"><h3>What you agreed</h3><span v-if="selected.agreedAt" class="a-badge a-badge-ok">They agreed on {{ formatDateTime(selected.agreedAt) }}</span><span v-else-if="selected.included" class="a-badge a-badge-warn">Waiting for their yes</span></div>
             <p class="a-hint">They see this once you write what is included, and say yes to it before they can pay. With a server, they also tick that its money doesn't come back after 7 days. Changing it asks for their yes again.</p>
             <div class="a-row" style="margin: 10px 0"><button type="button" class="a-btn a-btn-sm" @click="fillTerms('ar')">Fill in the usual terms, in Arabic</button><button type="button" class="a-btn a-btn-sm" @click="fillTerms('en')">In English</button></div>
-            <label class="field"><span class="a-label">What is included, and what isn't</span><textarea v-model="form.included" class="a-textarea" dir="auto" rows="6" maxlength="5000" /></label>
+            <TemplateField v-slot="{ id }" v-model="form.included" class="field" label="What is included, and what isn't" box="included" :max="5000"><textarea :id="id" v-model="form.included" class="a-textarea" dir="auto" rows="6" maxlength="5000" /></TemplateField>
             <div class="a-grid-2 field">
               <label><span class="a-label">Rounds of changes</span><input v-model.number="form.changeRounds" class="a-input" type="number" min="0" max="99" /></label>
               <label><span class="a-label">Rounds used</span><input v-model.number="form.changeRoundsUsed" class="a-input" type="number" min="0" max="99" /></label>
               <label><span class="a-label">Delivery date</span><input v-model="form.deliveryDate" class="a-input" type="date" /></label>
             </div>
-            <label class="field"><span class="a-label">When they get their money back</span><textarea v-model="form.refundRule" class="a-textarea" dir="auto" maxlength="2000" /></label>
+            <TemplateField v-slot="{ id }" v-model="form.refundRule" class="field" label="When they get their money back" box="refundRule" :max="2000"><textarea :id="id" v-model="form.refundRule" class="a-textarea" dir="auto" maxlength="2000" /></TemplateField>
           </div>
 
           <div class="a-card a-card-pad">
-            <label><span class="a-label">Your notes (only you see them)</span><textarea v-model="form.adminNote" class="a-textarea" dir="auto" maxlength="5000" /></label>
+            <TemplateField v-slot="{ id }" v-model="form.adminNote" label="Your notes (only you see them)" box="adminNote" :max="5000"><textarea :id="id" v-model="form.adminNote" class="a-textarea" dir="auto" maxlength="5000" /></TemplateField>
           </div>
           <button class="a-btn a-btn-primary" :disabled="busy">Save</button>
         </form>
@@ -234,7 +246,7 @@ async function remove() {
 .item { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-bottom: 1px solid var(--a-border); }
 .item:last-child { border-bottom: 0; }
 .item:hover { background: var(--a-raised); }
-.item .a-badge { justify-self: start; }
+.states { display: grid; justify-items: start; gap: 4px; }
 .text { display: grid; gap: 2px; min-width: 0; }
 .text b { overflow-wrap: anywhere; }
 form > .a-card { margin-bottom: 12px; }

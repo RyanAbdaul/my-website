@@ -4,6 +4,7 @@ import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import PixelSprite from '@/components/pixel/PixelSprite.vue'
 import AdviceMark from '@/components/site/AdviceMark.vue'
+import BrandBand from '@/components/site/BrandBand.vue'
 import DatabaseSizes from '@/components/site/DatabaseSizes.vue'
 import ExtrasPicker from '@/components/site/ExtrasPicker.vue'
 import FilePicker from '@/components/site/FilePicker.vue'
@@ -33,13 +34,15 @@ const isOn = (item: ServiceKind) => pick.value === item || (item === 'FEATURE' &
 const fixed = computed(() => SERVICE_AREAS.find((item) => item.id === area.value)!.kinds)
 const chosenService = computed(() => readyMade.value.find((item) => item.id === pick.value) ?? null)
 const features = computed(() => inLanguage(chosenService.value?.featuresEn, chosenService.value?.featuresAr).split('\n').filter(Boolean))
-/** A new website: it can be handed over as code, put online, or looked after. */
+/** A new website or system: it is put online, or handed over as code. */
 const building = computed(() => chosenService.value?.hosted || (area.value === 'WEBSITE' && !chosenService.value))
 /** Known before I look: 0 is free. Null for everything else. */
 const workPrice = computed(() => chosenService.value?.price ?? null)
-const RUNNERS: ServiceKind[] = ['WEBSITE_HANDOVER', 'WEBSITE_MANAGED', 'WEBSITE_CODE']
+const online = ref(true)
+/** Once it is online: they look after it, or I do. */
+const RUNNERS: ServiceKind[] = ['WEBSITE_HANDOVER', 'WEBSITE_MANAGED']
 const runner = ref<ServiceKind>('WEBSITE_HANDOVER')
-const kind = computed<ServiceKind>(() => (building.value ? runner.value : chosenService.value ? 'CUSTOM' : (pick.value as ServiceKind)))
+const kind = computed<ServiceKind>(() => (building.value ? (online.value ? runner.value : 'WEBSITE_CODE') : chosenService.value ? 'CUSTOM' : (pick.value as ServiceKind)))
 /** With this service's own free extras. */
 const offers = computed(() => loaded.value && withFree(loaded.value, chosenService.value?.free ?? []))
 
@@ -224,6 +227,7 @@ async function copyLink() {
             <span class="s-muted">{{ t(item.text) }}</span>
           </button>
         </div>
+        <BrandBand />
       </div>
     </section>
 
@@ -236,7 +240,7 @@ async function copyLink() {
             <input v-model="picks[area]" type="radio" name="service" :value="item.id" class="s-sr-only" />
             <PixelSprite :sprite="itemSprite(packageIcon(item))" :scale="3" />
             <span class="s-h3">{{ inLanguage(item.titleEn, item.titleAr) }}<small v-if="item.techName" class="tech">{{ item.techName }}</small></span>
-            <span class="s-muted">{{ inLanguage(item.textEn, item.textAr) }}</span>
+            <span class="s-muted">{{ inLanguage(item.textEn, item.textAr) }}<span v-if="item.hosted" class="yours"><PixelIcon name="check" />{{ t('With your name, your colours and your own design') }}</span></span>
             <span class="from">{{ packagePrice(item) }}</span>
           </label>
           <label v-for="item in fixed" :key="item" class="s-card kind" :class="{ on: isOn(item) }">
@@ -280,13 +284,34 @@ async function copyLink() {
         </div>
       </section>
 
-      <!-- Who looks after it -->
+      <!-- Online, or only the code -->
       <section v-if="building" class="s-container block">
+        <h2 class="s-h2">{{ t('How do you want to get it?') }}</h2>
+        <div class="kinds two" role="radiogroup" :aria-label="t('How do you want to get it?')">
+          <label class="s-card kind" :class="{ on: online }">
+            <input v-model="online" type="radio" name="online" :value="true" class="s-sr-only" />
+            <PixelSprite :sprite="itemSprite('cloud')" :scale="3" />
+            <span class="s-h3">{{ t('Put it online for me') }}</span>
+            <span class="s-muted">{{ t('I build it and host it, so anyone can open it from their phone. You pay for the server, at its own price.') }}</span>
+            <span class="from">{{ startingPrice('WEBSITE_HANDOVER') }}</span>
+          </label>
+          <label class="s-card kind" :class="{ on: !online }">
+            <input v-model="online" type="radio" name="online" :value="false" class="s-sr-only" />
+            <PixelSprite :sprite="itemSprite('chest')" :scale="3" />
+            <span class="s-h3">{{ t('Build it and give it to me') }}<AdviceMark :text="t(KIND_ADVICE.WEBSITE_CODE!.text)" :example="t(KIND_ADVICE.WEBSITE_CODE!.example)" /></span>
+            <span class="s-muted">{{ t(KIND_TEXTS.WEBSITE_CODE.text) }}</span>
+            <span class="from">{{ startingPrice('WEBSITE_CODE') }}</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Who looks after it -->
+      <section v-if="building && online" class="s-container block">
         <h2 class="s-h2">{{ t('Who looks after it when it\'s ready?') }}</h2>
-        <div class="kinds" role="radiogroup" :aria-label="t('Who looks after it when it\'s ready?')">
+        <div class="kinds two" role="radiogroup" :aria-label="t('Who looks after it when it\'s ready?')">
           <label v-for="item in RUNNERS" :key="item" class="s-card kind" :class="{ on: runner === item }">
             <input v-model="runner" type="radio" name="runner" :value="item" class="s-sr-only" />
-            <span class="s-h3">{{ item === 'WEBSITE_HANDOVER' ? t('You') : item === 'WEBSITE_MANAGED' ? t('Me') : t(KIND_TEXTS[item].title) }}<AdviceMark v-if="KIND_ADVICE[item]" :text="t(KIND_ADVICE[item]!.text)" :example="t(KIND_ADVICE[item]!.example)" /></span>
+            <span class="s-h3">{{ item === 'WEBSITE_HANDOVER' ? t('You') : t('Me') }}<AdviceMark v-if="KIND_ADVICE[item]" :text="t(KIND_ADVICE[item]!.text)" :example="t(KIND_ADVICE[item]!.example)" /></span>
             <span class="s-muted">{{ t(KIND_TEXTS[item].text) }}</span>
             <span class="from">{{ startingPrice(item) }}</span>
           </label>
@@ -406,6 +431,8 @@ async function copyLink() {
 .kind:has(.open), .kind:hover { z-index: 2; }
 .mark { position: absolute; top: 0; inset-inline-end: 0; padding: .2rem .7rem .3rem; background: var(--color-gold); color: #000; font-family: var(--font-pixel); font-weight: 600; font-size: 1.1rem; line-height: 1.1; }
 .kind:has(.mark) { padding-top: 2.2rem; }
+.yours { display: flex; gap: .55rem; margin-top: .7rem; font-size: .92rem; color: var(--color-ok); }
+.yours svg { margin-top: .3rem; }
 .tech { display: block; direction: ltr; width: fit-content; margin-top: .3rem; font-family: var(--font-sans); font-size: .8rem; line-height: 1.4; color: var(--color-accent); }
 .about-service { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.75rem 3rem; margin-top: 1.5rem; }
 .about-service ul { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .65rem; line-height: 1.6; }

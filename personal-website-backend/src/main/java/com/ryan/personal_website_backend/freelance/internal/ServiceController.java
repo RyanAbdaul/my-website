@@ -38,6 +38,7 @@ class ServiceController {
     private final ServiceRequests requests;
     private final Projects projects;
     private final ProjectChanges changes;
+    private final ProjectUpdates updates;
     private final StudentDirectory students;
 
     @GetMapping("/services")
@@ -163,6 +164,26 @@ class ServiceController {
     @PostMapping("/admin/service-requests/{id}/messages/answered")
     List<MessageView> noAnswerNeeded(@PathVariable UUID id) {
         return projects.noAnswerNeeded(id);
+    }
+
+    @GetMapping("/admin/service-requests/{id}/updates")
+    List<UpdateView> updates(@PathVariable UUID id) {
+        return updates.list(id);
+    }
+
+    @PostMapping("/admin/service-requests/{id}/updates")
+    List<UpdateView> addUpdate(@PathVariable UUID id, @Valid @RequestBody UpdateText update) {
+        return updates.add(id, update);
+    }
+
+    @PutMapping("/admin/service-requests/{id}/updates/{updateId}")
+    List<UpdateView> editUpdate(@PathVariable UUID id, @PathVariable UUID updateId, @Valid @RequestBody UpdateText update) {
+        return updates.edit(id, updateId, update);
+    }
+
+    @DeleteMapping("/admin/service-requests/{id}/updates/{updateId}")
+    List<UpdateView> deleteUpdate(@PathVariable UUID id, @PathVariable UUID updateId) {
+        return updates.delete(id, updateId);
     }
 
     @GetMapping("/admin/service-requests/{id}/changes")

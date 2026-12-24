@@ -7,7 +7,9 @@ import BillDownload from '@/components/site/BillDownload.vue'
 import FilePicker from '@/components/site/FilePicker.vue'
 import ProjectAdd from '@/components/site/ProjectAdd.vue'
 import ProjectOffers from '@/components/site/ProjectOffers.vue'
+import ProjectProgress from '@/components/site/ProjectProgress.vue'
 import ProjectSteps from '@/components/site/ProjectSteps.vue'
+import ProjectUpdates from '@/components/site/ProjectUpdates.vue'
 import { api, ApiError } from '@/lib/api'
 import { fileSize } from '@/lib/download'
 import { formatDate, price } from '@/lib/format'
@@ -46,6 +48,7 @@ onBeforeUnmount(() => {
 
 const now = computed(() => {
   const terms = project.value?.terms
+  if (project.value?.onHold && project.value.status !== 'DECLINED') return t('The work is paused for now.')
   switch (project.value?.status) {
     case 'NEW':
     case 'CONTACTED':
@@ -76,6 +79,8 @@ function billed() {
   hasBill.value = bill.value!.payments[0]!.id
 }
 
+/** The bar and the list belong to work that has begun, or has something to show. Right after a release the server can still be the older one, without updates. */
+const building = computed(() => !!project.value?.updates && project.value.status !== 'DECLINED' && (project.value.status === 'IN_PROGRESS' || project.value.updates.length > 0))
 const tab = ref<'MESSAGES' | 'ADD'>('MESSAGES')
 const talk = ref<HTMLElement>()
 /** What keeps running and costs something each month or year. */
@@ -175,8 +180,10 @@ async function copyLink() {
       </div>
 
       <div class="s-card s-card-pad now">
-        <ProjectSteps v-if="project.status !== 'DECLINED'" :status="project.status" />
+        <ProjectSteps v-if="project.status !== 'DECLINED'" :status="project.status" :on-hold="project.onHold" :say="project.onHold ? undefined : project.updates?.[0]?.text" />
+        <ProjectProgress v-if="building" :project="project" />
         <p class="s-h3 say" aria-live="polite">{{ now }}</p>
+        <p v-if="project.onHold && project.holdReason && project.status !== 'DECLINED'" class="s-notice s-notice-warn"><b>{{ t('Why it\'s paused') }}</b><span dir="auto">{{ project.holdReason }}</span></p>
         <p v-if="project.waitingFor" class="s-notice s-notice-warn"><b>{{ t('I need this from you') }}</b><span dir="auto">{{ project.waitingFor }}</span></p>
         <div v-if="toPay" class="s-notice s-notice-warn"><b>{{ t('Waiting for your payment') }}</b><span>{{ t('You have {price} to pay. Once I approve your payment, you can download your bill here.', { price: price(toPay, payment!.currency) }) }}</span>
           <RouterLink :to="`/services/pay/${requestId}`" class="s-btn s-btn-primary s-btn-sm in-notice">{{ t('Pay now') }}</RouterLink></div>
@@ -194,6 +201,7 @@ async function copyLink() {
 
       <div class="columns">
         <div class="side">
+          <ProjectUpdates v-if="building" :updates="project.updates" />
           <section v-if="project.terms" class="s-card s-card-pad">
             <h2 class="s-h3">{{ t('What we agreed on') }}</h2>
             <p class="words" dir="auto">{{ project.terms.included }}</p>
@@ -212,12 +220,18 @@ async function copyLink() {
             </template>
           </section>
 
-          <section v-if="payment && (payment.amount != null || payment.payments.length)" class="s-card s-card-pad">
+          <section v-if="payment && (project.payment !== 'NONE' || payment.amount != null || payment.payments.length)" class="s-card s-card-pad">
             <h2 class="s-h3">{{ t('Payments') }}</h2>
             <template v-if="payment.amount != null && !checking">
               <p class="due">{{ price(payment.amount, payment.currency) }}</p>
               <RouterLink :to="`/services/pay/${requestId}`" class="s-btn s-btn-primary s-btn-block">{{ t('Pay now') }}</RouterLink>
             </template>
+            <template v-else-if="project.payment === 'LOCKED'">
+              <p v-if="project.lockedAmount" class="due locked">{{ price(project.lockedAmount, payment.currency) }}</p>
+              <button class="s-btn s-btn-block lock" disabled aria-describedby="payment-note"><PixelIcon name="lock" />{{ t('Pay now') }}</button>
+              <p id="payment-note" class="s-hint">{{ project.lockedAmount ? t('Payment opens once we agree on the list.') : t('Payment opens once we agree on the list and the price.') }}</p>
+            </template>
+            <p v-else-if="!checking" class="s-hint">{{ t('There is nothing to pay now.') }}</p>
             <ul v-if="payment.payments.length">
               <li v-for="paid in payment.payments" :key="paid.id"><span>{{ price(paid.amount, paid.currency) }}<small class="s-muted">{{ formatDate(paid.createdAt) }}</small></span><span class="s-chip" :class="PAYMENT_TONE[paid.status]">{{ t(PAYMENT_TEXT[paid.status]) }}</span></li>
             </ul>
@@ -290,6 +304,8 @@ dd { margin: 0 0 .7rem; overflow-wrap: anywhere; }
 .agree { margin-top: 1rem; }
 .tick { display: flex; align-items: flex-start; gap: .75rem; margin-top: 1rem; line-height: 1.55; cursor: var(--cursor-pointer); }
 .due { margin: .9rem 0; font-family: var(--font-pixel); font-weight: 600; font-size: 2.5rem; line-height: 1; color: var(--color-gold); }
+.locked { color: var(--color-muted-ink); }
+.lock { margin-top: 1rem; }
 .side ul { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; gap: .8rem; }
 .side li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .side li small { display: block; }

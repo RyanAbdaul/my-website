@@ -5,8 +5,8 @@ import { nextQuip } from '@/lib/quips'
 import { MASCOT, type MascotPose } from '@/lib/sprites'
 import PixelSprite from './PixelSprite.vue'
 
-/** The academy's boy as a small sprite. Decorative, so hidden from screen readers. Point at him and he says something. */
-withDefaults(defineProps<{ pose?: MascotPose; scale?: number }>(), { pose: 'stand', scale: 4 })
+/** The academy's boy as a small sprite. Decorative, so hidden from screen readers. Point at him and he says something, unless he is `quiet` because he is already saying something else. */
+const props = withDefaults(defineProps<{ pose?: MascotPose; scale?: number; quiet?: boolean }>(), { pose: 'stand', scale: 4 })
 
 const boy = ref<HTMLElement>()
 const bubble = ref<HTMLElement>()
@@ -16,6 +16,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 /** The bubble hangs on the page itself, so no card cuts it off; it stays inside the window and turns below when there is no room above. */
 async function talk() {
+  if (props.quiet) return
   quip.value = nextQuip()
   clearTimeout(timer)
   window.addEventListener('scroll', hush, { capture: true, passive: true, once: true })

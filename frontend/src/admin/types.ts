@@ -279,6 +279,10 @@ export type ServiceRequest = {
   changeRoundsUsed: number
   deliveryDate: string | null
   refundRule: string | null
+  onHold: boolean
+  holdReason: string | null
+  plannedUpdates: number
+  late: boolean
   agreedAt: string | null
   /** The client's last words have no answer yet. */
   unanswered: boolean
