@@ -10,6 +10,7 @@ import { api } from '@/lib/api'
 import { currentUser, verifyAdminAccess } from '@/lib/auth'
 import { formatDate, price } from '@/lib/format'
 import { key, t } from '@/lib/i18n'
+import { STATUS_CLASS, STATUS_TEXT } from '@/lib/assignments'
 import type { MyAssignment, MyCourse, MyPayment, MyProject, SubmissionStatus } from '@/lib/types'
 
 const router = useRouter()
@@ -22,8 +23,6 @@ const visibleAssignments = computed(() =>
   assignments.value.filter((a) => assignmentFilter.value === 'ALL' || a.latest.status === assignmentFilter.value),
 )
 const assignmentCount = (status: SubmissionStatus) => assignments.value.filter((a) => a.latest.status === status).length
-const submissionText: Record<SubmissionStatus, string> = { PENDING: key('Waiting for review'), APPROVED: key('Approved'), NEEDS_WORK: key('Needs work') }
-const submissionClass: Record<SubmissionStatus, string> = { PENDING: 's-chip-warn', APPROVED: 's-chip-ok', NEEDS_WORK: 's-chip-danger' }
 const code = ref('')
 const codeMessage = ref('')
 const codeError = ref('')
@@ -137,12 +136,12 @@ async function changePassword() {
       <ul class="payments">
         <li v-for="item in visibleAssignments" :key="item.assignmentId">
           <div>
-            <RouterLink :to="{ name: 'course-content', params: { courseId: item.courseId }, query: { lesson: item.lessonId, tab: 'assignments' } }" class="assignment-link"><b>{{ item.assignmentTitle }}</b></RouterLink>
+            <RouterLink :to="{ name: 'assignment', params: { lessonId: item.lessonId, assignmentId: item.assignmentId } }" class="assignment-link"><b>{{ item.assignmentTitle }}</b></RouterLink>
             <span class="s-small s-muted"><bdi>{{ item.courseTitle }} / {{ item.lessonTitle }}</bdi>{{ t(', attempt {number}', { number: item.attempts }) }}</span>
             <span v-if="item.latest.status === 'PENDING'" class="s-small s-muted">{{ t('Feedback by {date}', { date: formatDate(item.latest.feedbackDueBy) }) }}</span>
             <span v-else-if="item.latest.feedback" class="s-small feedback-line">“{{ item.latest.feedback.slice(0, 160) }}{{ item.latest.feedback.length > 160 ? '…' : '' }}”</span>
           </div>
-          <span class="s-chip" :class="submissionClass[item.latest.status]">{{ t(submissionText[item.latest.status]) }}</span>
+          <span class="s-chip" :class="STATUS_CLASS[item.latest.status]">{{ t(STATUS_TEXT[item.latest.status]) }}</span>
         </li>
       </ul>
     </div>

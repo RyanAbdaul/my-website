@@ -1,4 +1,5 @@
 // Shapes returned by the public / student API.
+import type { Level, Task } from './duel'
 
 export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
 export type Course = {
@@ -123,6 +124,7 @@ export type Assignment = {
   id: string
   lessonId: string
   title: string
+  level: Level
   instructions: string
   language: string
   starterCode: string | null
@@ -130,7 +132,11 @@ export type Assignment = {
   solutionExplanation: string | null
   submissions: Submission[]
 }
-export type LessonExtras = { lessonId: string; resources: LessonResource[]; assignments: Assignment[]; canSubmit: boolean }
+/** The Assignments tab: courses, their classes (videos) with assignments, and how every attempt went. */
+export type BoardTask = Task & { title: string; language: string }
+export type BoardClass = { lessonId: string; title: string; sectionTitle: string; assignments: BoardTask[] }
+export type BoardCourse = { courseId: string; title: string; thumbnailLink: string | null; classes: BoardClass[] }
+export type LessonExtras = { lessonId: string; lessonTitle: string; courseId: string; courseTitle: string; resources: LessonResource[]; assignments: Assignment[]; canSubmit: boolean }
 export type MyAssignment = {
   assignmentId: string
   assignmentTitle: string

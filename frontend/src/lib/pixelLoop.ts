@@ -55,4 +55,6 @@ export function usePixelLoop(
     if (request !== undefined) cancelAnimationFrame(request)
     observer?.disconnect()
   })
+  /** For a scene that changed while it stands still. */
+  return { redraw: () => request === undefined && render(true) }
 }

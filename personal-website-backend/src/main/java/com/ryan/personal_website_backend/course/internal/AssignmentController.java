@@ -60,6 +60,11 @@ class AssignmentController {
         return assignments.submit(viewer.studentId(authentication), assignmentId, request);
     }
 
+    @GetMapping("/assignments/board")
+    List<BoardCourse> board(Authentication authentication) {
+        return assignments.board(viewer.studentId(authentication));
+    }
+
     @GetMapping("/assignments/me")
     List<MyAssignmentRow> mine(Authentication authentication) {
         return assignments.mine(viewer.studentId(authentication));

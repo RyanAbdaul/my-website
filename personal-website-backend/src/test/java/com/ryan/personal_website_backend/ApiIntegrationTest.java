@@ -269,6 +269,50 @@ class ApiIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    /** The Assignments tab: every class of an unlocked course, with what the fight there is worked out from. */
+    @Test
+    void theBoardListsTheAssignmentsOfUnlockedCourses() throws Exception {
+        String courseId = createCourse("Loops and lists", "150");
+        String sectionId = JsonPath.read(body(as(admin, post("/admin/courses/" + courseId + "/sections")).content("{\"title\":\"Basics\"}")), "$.sections[0].id");
+        String unitId = JsonPath.read(body(as(admin, post("/admin/sections/" + sectionId + "/units")).content("{\"title\":\"Loops\"}")), "$.sections[0].units[0].id");
+        as(admin, post("/admin/units/" + unitId + "/lessons")).content("{\"title\":\"No tasks here\"}").andExpect(status().isOk());
+        as(admin, post("/admin/units/" + unitId + "/lessons")).content("{\"title\":\"For loops\"}").andExpect(status().isOk());
+        String curriculum = body(as(admin, post("/admin/units/" + unitId + "/lessons")).content("{\"title\":\"Not published\",\"draft\":true}"));
+        String lessonId = JsonPath.read(curriculum, "$.sections[0].units[0].lessons[1].id");
+        String draftId = JsonPath.read(curriculum, "$.sections[0].units[0].lessons[2].id");
+        String extras = "";
+        for (String title : new String[]{"[Hard] Pyramid", "Count to ten"})
+            extras = body(as(admin, post("/admin/lessons/" + lessonId + "/assignments")).content("{\"title\":\"" + title + "\",\"instructions\":\"Do it\",\"language\":\"python\"}"));
+        as(admin, post("/admin/lessons/" + draftId + "/assignments")).content("{\"title\":\"Secret\",\"instructions\":\"Do it\",\"language\":\"python\"}").andExpect(status().isOk());
+        String assignmentId = JsonPath.read(extras, "$.assignments[0].id");
+
+        mvc.perform(get("/assignments/board")).andExpect(status().isUnauthorized());
+        String student = register("Farida Board", "farida.board@test.local");
+        as(student, get("/assignments/board")).andExpect(jsonPath("$.length()").value(0));
+        String studentId = JsonPath.read(body(as(admin, get("/admin/students?q=farida"))), "$.items[0].id");
+        as(admin, post("/admin/students/" + studentId + "/courses")).content("{\"courseId\":\"" + courseId + "\"}").andExpect(status().isOk());
+
+        for (String review : new String[]{"NEEDS_WORK", "APPROVED"}) {
+            String submissionId = JsonPath.read(body(as(student, post("/assignments/" + assignmentId + "/submissions")).content("{\"code\":\"print(1)\"}")), "$.id");
+            as(admin, post("/admin/submissions/" + submissionId + "/review")).content("{\"status\":\"" + review + "\",\"feedback\":\"ok\"}").andExpect(status().isOk());
+        }
+        as(student, get("/assignments/board"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Loops and lists"))
+                .andExpect(jsonPath("$[0].classes.length()").value(1))
+                .andExpect(jsonPath("$[0].classes[0].title").value("For loops"))
+                .andExpect(jsonPath("$[0].classes[0].sectionTitle").value("Basics"))
+                .andExpect(jsonPath("$[0].classes[0].assignments[0].level").value("HARD"))
+                .andExpect(jsonPath("$[0].classes[0].assignments[0].statuses[0]").value("APPROVED"))
+                .andExpect(jsonPath("$[0].classes[0].assignments[0].statuses[1]").value("NEEDS_WORK"))
+                .andExpect(jsonPath("$[0].classes[0].assignments[1].level").value("EASY"))
+                .andExpect(jsonPath("$[0].classes[0].assignments[1].statuses.length()").value(0));
+        as(student, get("/lessons/" + lessonId + "/extras"))
+                .andExpect(jsonPath("$.lessonTitle").value("For loops"))
+                .andExpect(jsonPath("$.courseId").value(courseId))
+                .andExpect(jsonPath("$.assignments[0].level").value("HARD"));
+    }
+
     @Test
     void securityRules() throws Exception {
         String student = register("Ali Mostafa", "ali@test.local");

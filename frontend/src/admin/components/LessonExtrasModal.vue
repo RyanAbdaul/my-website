@@ -65,7 +65,7 @@ function newAssignment() {
   editing.value = {
     id: null,
     title: '',
-    instructions: 'Write a program that:\n\n1. …\n2. …\n3. …',
+    instructions: 'Write a program that:\n\n1. …\n2. …\n3. …\n\n**Example**\n\n```\nInput: …\nOutput: …\n```',
     language: 'java',
     starterCode: '',
     solution: '',
@@ -164,8 +164,8 @@ async function removeAssignment(a: AdminAssignment) {
       </template>
 
       <form v-else class="a-stack" @submit.prevent="saveAssignment">
-        <div class="a-row" style="align-items: flex-end">
-          <div style="flex: 1; min-width: 220px"><label class="a-label" for="as-title">Title</label><input id="as-title" v-model="editing.title" class="a-input" required maxlength="255" placeholder="e.g. Find the active users" /></div>
+        <div class="a-row" style="align-items: flex-start">
+          <div style="flex: 1; min-width: 220px"><label class="a-label" for="as-title">Title</label><input id="as-title" v-model="editing.title" class="a-input" required maxlength="255" placeholder="e.g. [Easy] Find the active users" /><p class="a-hint">Start with [Easy], [Medium] or [Hard]. It decides which monster students fight.</p></div>
           <div><label class="a-label" for="as-lang">Language</label>
             <select id="as-lang" v-model="editing.language" class="a-select">
               <option v-for="l in languages" :key="l" :value="l">{{ l === 'sql' ? 'SQL' : l[0]!.toUpperCase() + l.slice(1) }}</option>

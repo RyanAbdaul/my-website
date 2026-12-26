@@ -85,8 +85,7 @@ class CurriculumService {
      * that is still short isn't given away.
      */
     private static Set<UUID> freeLessons(List<Lesson> ofCourse) {
-        List<Lesson> published = ofCourse.stream().filter(lesson -> lesson.getUnit() != null && !lesson.isDraft())
-                .sorted(COURSE_ORDER).toList();
+        List<Lesson> published = inCourseOrder(ofCourse);
         Set<UUID> free = ofCourse.stream()
                 .filter(lesson -> lesson.isFreePreview() || lesson.getUnit() != null && lesson.getUnit().isFreePreview())
                 .map(Lesson::getId).collect(Collectors.toSet());
@@ -95,6 +94,15 @@ class CurriculumService {
         int most = course.isFree() ? published.size() : published.size() - 1;
         published.stream().limit(Math.min(course.getFreeLessons(), most)).map(Lesson::getId).forEach(free::add);
         return free;
+    }
+
+    /** What students see of a course, from the first video to the last. */
+    List<Lesson> publishedLessons(UUID courseId) {
+        return inCourseOrder(lessonRepo.findByCourseId(courseId));
+    }
+
+    private static List<Lesson> inCourseOrder(List<Lesson> ofCourse) {
+        return ofCourse.stream().filter(lesson -> lesson.getUnit() != null && !lesson.isDraft()).sorted(COURSE_ORDER).toList();
     }
 
     private static final Comparator<Lesson> COURSE_ORDER = Comparator

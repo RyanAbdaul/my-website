@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,11 +66,12 @@ class AssignmentService implements AssignmentQueries {
         List<AssignmentView> views = assignments.stream().map(a -> {
             List<AssignmentSubmission> attempts = mine.getOrDefault(a.getId(), List.of());
             boolean reviewed = attempts.stream().anyMatch(s -> s.getStatus() != AssignmentSubmission.Status.PENDING);
-            return new AssignmentView(a.getId(), lessonId, a.getTitle(), a.getInstructions(), a.getLanguage(),
+            return new AssignmentView(a.getId(), lessonId, a.getTitle(), a.level().name(), a.getInstructions(), a.getLanguage(),
                     a.getStarterCode(), reviewed ? a.getSolution() : null, reviewed ? a.getSolutionExplanation() : null,
                     attempts.stream().map(AssignmentService::view).toList());
         }).toList();
-        return new LessonExtras(lessonId, resources(lessonId), views, enrolled && studentId != null);
+        return new LessonExtras(lessonId, lesson.getTitle(), lesson.getCourse().getId(), lesson.getCourse().getTitle(),
+                resources(lessonId), views, enrolled && studentId != null);
     }
 
     Resource resourceFile(UUID lessonId, UUID resourceId, UUID studentId, boolean admin) {
@@ -107,6 +109,25 @@ class AssignmentService implements AssignmentQueries {
         events.publishEvent(new AssignmentSubmitted(submission.getId(), student.name(), assignment.getTitle(),
                 lesson.getCourse().getTitle()));
         return view(submission);
+    }
+
+    /** Every assignment of the courses the student has, newest course first. Classes and courses without any are left out. */
+    List<BoardCourse> board(UUID studentId) {
+        Map<UUID, List<String>> statuses = new HashMap<>();
+        for (Object[] row : submissionRepo.statuses(studentId)) {
+            statuses.computeIfAbsent((UUID) row[0], id -> new ArrayList<>()).add(((AssignmentSubmission.Status) row[1]).name());
+        }
+        return enrollments.coursesOf(studentId).stream().map(course -> {
+            List<Lesson> lessons = curriculum.publishedLessons(course.getId());
+            Map<UUID, List<BoardAssignment>> byLesson = new HashMap<>();
+            for (Assignment a : assignmentRepo.findByLessonIdInOrderByOrderIndexAsc(lessons.stream().map(Lesson::getId).toList())) {
+                byLesson.computeIfAbsent(a.getLesson().getId(), id -> new ArrayList<>()).add(new BoardAssignment(a.getId(),
+                        a.getTitle(), a.level().name(), a.getLanguage(), statuses.getOrDefault(a.getId(), List.of())));
+            }
+            return new BoardCourse(course.getId(), course.getTitle(), course.getThumbnailLink(),
+                    lessons.stream().filter(lesson -> byLesson.containsKey(lesson.getId())).map(lesson -> new BoardClass(
+                            lesson.getId(), lesson.getTitle(), lesson.getUnit().getSection().getTitle(), byLesson.get(lesson.getId()))).toList());
+        }).filter(course -> !course.classes().isEmpty()).toList();
     }
 
     /** Latest attempt per assignment, newest first. */

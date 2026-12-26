@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -24,6 +26,9 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 class Assignment implements Positioned {
+
+    /** How hard it is; decides which monsters the student fights. */
+    enum Level { EASY, MEDIUM, HARD }
 
     @Id
     private UUID id = UUID.randomUUID();
@@ -57,4 +62,10 @@ class Assignment implements Positioned {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    /** Written at the start of the title: "[Hard] Design a Todo API". Without it, easy. */
+    Level level() {
+        String start = title.strip().toUpperCase(Locale.ROOT);
+        return Arrays.stream(Level.values()).filter(level -> start.startsWith("[" + level + "]")).findFirst().orElse(Level.EASY);
+    }
 }

@@ -81,7 +81,7 @@ const WINGS = [
 ]
 export const SHELLS = { red: ['R', 'M'], green: ['L', 'V'], violet: ['F', 'O'] } as const
 
-type Move = 'slash' | 'leap' | 'slam'
+export type Move = 'slash' | 'leap' | 'slam'
 /** `at` is the frame each blow lands. */
 const HITS: { at: number; move: Move; shell: keyof typeof SHELLS }[] = [
   { at: 31, move: 'slash', shell: 'red' },
@@ -95,9 +95,9 @@ const HIT_X = 48
 const BUG_SPEED = 2.1
 
 /** Sword arm keys: frame relative to the hit, hand offset from the shoulder, blade angle (0 right, -90 up). */
-type Key = { f: number; hx: number; hy: number; angle: number }
-const GUARD: Omit<Key, 'f'> = { hx: 6, hy: 2, angle: -62 }
-const SWINGS: Record<Move, Key[]> = {
+export type Key = { f: number; hx: number; hy: number; angle: number }
+export const GUARD: Omit<Key, 'f'> = { hx: 6, hy: 2, angle: -62 }
+export const SWINGS: Record<Move, Key[]> = {
   slash: [
     { f: -8, ...GUARD }, { f: -6, hx: -6, hy: -5, angle: -140 }, { f: -2, hx: -9, hy: -4, angle: -155 },
     { f: -1, hx: 5, hy: -4, angle: -60 }, { f: 0, hx: 9, hy: 1, angle: 8 }, { f: 3, hx: 9, hy: 1, angle: 12 },
@@ -115,7 +115,7 @@ const SWINGS: Record<Move, Key[]> = {
   ],
 }
 /** The sweep the blade draws, from and to, and which way it curves. */
-const ARCS: Record<Move, [number, number]> = { slash: [-130, 20], leap: [115, -40], slam: [-125, 30] }
+export const ARCS: Record<Move, [number, number]> = { slash: [-130, 20], leap: [115, -40], slam: [-125, 30] }
 /** How high the boy is off the ground, by frame from the hit. */
 const JUMPS: Partial<Record<Move, Record<number, number>>> = {
   leap: { [-5]: 3, [-4]: 6, [-3]: 8, [-2]: 9, [-1]: 10, 0: 10, 1: 10, 2: 10, 3: 9, 4: 7, 5: 4, 6: 1 },

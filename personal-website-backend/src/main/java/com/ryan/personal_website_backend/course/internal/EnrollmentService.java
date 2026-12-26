@@ -93,6 +93,11 @@ class EnrollmentService implements CourseAccess {
         enrollmentRepo.save(new Enrollment(studentId, course, AccessSource.FREE));
     }
 
+    /** Newest first. */
+    List<Course> coursesOf(UUID studentId) {
+        return enrollmentRepo.findByStudentIdOrderByEnrolledAtDesc(studentId).stream().map(Enrollment::getCourse).toList();
+    }
+
     List<MyCourseResponse> myCourses(UUID studentId) {
         List<Enrollment> enrollments = enrollmentRepo.findByStudentIdOrderByEnrolledAtDesc(studentId);
         Map<UUID, long[]> stats = catalog.lessonStats(enrollments.stream().map(e -> e.getCourse().getId()).toList());

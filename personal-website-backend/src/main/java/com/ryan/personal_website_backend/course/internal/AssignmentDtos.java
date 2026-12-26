@@ -21,11 +21,22 @@ record SubmissionView(UUID id, UUID assignmentId, String code, String studentNot
 }
 
 /** The model solution is only included once one of the student's submissions has been reviewed. */
-record AssignmentView(UUID id, UUID lessonId, @Localized String title, @Localized String instructions, String language, String starterCode,
+record AssignmentView(UUID id, UUID lessonId, @Localized String title, String level, @Localized String instructions, String language, String starterCode,
                       String solution, @Localized String solutionExplanation, List<SubmissionView> submissions) {
 }
 
-record LessonExtras(UUID lessonId, List<ResourceView> resources, List<AssignmentView> assignments, boolean canSubmit) {
+record LessonExtras(UUID lessonId, @Localized String lessonTitle, UUID courseId, @Localized String courseTitle, List<ResourceView> resources, List<AssignmentView> assignments, boolean canSubmit) {
+}
+
+/** A course the student has, with every class (video) that has assignments, in course order. */
+record BoardCourse(UUID courseId, @Localized String title, String thumbnailLink, List<BoardClass> classes) {
+}
+
+record BoardClass(UUID lessonId, @Localized String title, @Localized String sectionTitle, List<BoardAssignment> assignments) {
+}
+
+/** {@code statuses}: one for each of the student's attempts, newest first. The page works the fight out from them. */
+record BoardAssignment(UUID id, @Localized String title, String level, String language, List<String> statuses) {
 }
 
 /** One row per assignment the student worked on, with their latest attempt. */

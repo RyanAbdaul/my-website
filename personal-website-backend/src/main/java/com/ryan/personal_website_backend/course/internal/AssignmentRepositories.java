@@ -22,6 +22,8 @@ interface AssignmentRepo extends JpaRepository<Assignment, UUID> {
 
     List<Assignment> findByLessonIdOrderByOrderIndexAsc(UUID lessonId);
 
+    List<Assignment> findByLessonIdInOrderByOrderIndexAsc(Collection<UUID> lessonIds);
+
     @Query("SELECT a.lesson.id, COUNT(a) FROM Assignment a WHERE a.lesson.course.id = :courseId GROUP BY a.lesson.id")
     List<Object[]> countByLessonForCourse(@Param("courseId") UUID courseId);
 }
@@ -38,6 +40,10 @@ interface AssignmentSubmissionRepo extends JpaRepository<AssignmentSubmission, U
 
     @Query("SELECT s FROM AssignmentSubmission s" + LIVE + "AND s.id = :id")
     java.util.Optional<AssignmentSubmission> findLive(@Param("id") UUID id);
+
+    /** [assignmentId, status] of every attempt, newest first, without the code. */
+    @Query("SELECT s.assignment.id, s.status FROM AssignmentSubmission s WHERE s.studentId = :studentId ORDER BY s.submittedAt DESC")
+    List<Object[]> statuses(@Param("studentId") UUID studentId);
 
     boolean existsByStudentIdAndAssignmentIdAndStatus(UUID studentId, UUID assignmentId, AssignmentSubmission.Status status);
 

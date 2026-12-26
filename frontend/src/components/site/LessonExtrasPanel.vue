@@ -4,8 +4,9 @@ import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import { api } from '@/lib/api'
 import { downloadWithAuth, fileSize } from '@/lib/download'
 import { t } from '@/lib/i18n'
-import type { LessonExtras, Submission } from '@/lib/types'
-import AssignmentCard from './AssignmentCard.vue'
+import { taskOf } from '@/lib/assignments'
+import type { LessonExtras } from '@/lib/types'
+import ClassAssignments from './ClassAssignments.vue'
 
 const props = defineProps<{ lessonId: string; initialTab?: 'resources' | 'assignments' }>()
 const extras = ref<LessonExtras | null>(null)
@@ -26,10 +27,6 @@ watch(() => props.lessonId, load, { immediate: true })
 
 const hasAny = computed(() => !!extras.value && (extras.value.resources.length > 0 || extras.value.assignments.length > 0))
 
-function onSubmitted(assignmentId: string, submission: Submission) {
-  const assignment = extras.value?.assignments.find((a) => a.id === assignmentId)
-  if (assignment) assignment.submissions = [submission, ...assignment.submissions]
-}
 async function download(url: string, name: string) {
   try {
     await downloadWithAuth(url, name)
@@ -60,9 +57,9 @@ async function download(url: string, name: string) {
       </ul>
     </div>
 
-    <div v-else class="assignments">
+    <div v-else>
       <p v-if="!extras!.assignments.length" class="s-muted">{{ t('No assignments for this video.') }}</p>
-      <AssignmentCard v-for="assignment in extras!.assignments" :key="assignment.id" :assignment="assignment" :can-submit="extras!.canSubmit" @submitted="(s) => onSubmitted(assignment.id, s)" />
+      <div v-else class="s-card s-card-pad"><ClassAssignments :lesson-id="lessonId" :tasks="extras!.assignments.map(taskOf)" /></div>
     </div>
     <p v-if="error" class="s-error">{{ error }}</p>
   </section>
@@ -81,6 +78,5 @@ async function download(url: string, name: string) {
 .resource > span:last-child { display: grid; gap: .15rem; min-width: 0; }
 .resource small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; background: var(--color-tertiary); color: var(--color-gold); flex: none; }
-.assignments { display: grid; gap: 1.5rem; }
 @media (max-width: 480px) { .tabs button { padding-inline: .6rem; font-size: 1.25rem; } }
 </style>

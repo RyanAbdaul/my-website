@@ -53,6 +53,7 @@ const router = createRouter({
         { path: 'services/pay/:requestId', name: 'service-pay', component: () => import('../views/ServicePayView.vue'), meta: { bothLanguages: true, title: key('Payment') } },
         { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: key('About') } },
         { path: 'about/projects/:projectId', name: 'project', component: () => import('../views/ProjectView.vue') },
+        { path: 'assignments/:courseId?', name: 'assignments', component: () => import('../views/AssignmentsView.vue'), meta: { requiresAuth: true, title: key('Assignments') } },
         { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: key('My learning') } },
         { path: 'projects', name: 'projects', component: () => import('../views/ProjectsView.vue'), meta: { requiresAuth: true, title: key('My projects') } },
         { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { bothLanguages: true, title: key('Sign in') } },
@@ -64,6 +65,13 @@ const router = createRouter({
       path: '/courses/:courseId/content',
       name: 'course-content',
       component: () => import('../views/CoursePlayerView.vue'),
+    },
+    {
+      // So does solving an assignment. Without an id it opens the class's first open one.
+      path: '/assignments/class/:lessonId/:assignmentId?',
+      name: 'assignment',
+      component: () => import('../views/SolveView.vue'),
+      meta: { title: key('Assignments') },
     },
     {
       // The admin panel is a separate, lazily loaded area with its own layout.

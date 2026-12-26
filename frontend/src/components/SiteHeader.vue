@@ -14,15 +14,17 @@ const menuOpen = ref(false)
 const accountOpen = ref(false)
 const account = ref<HTMLElement>()
 
-const links = [
+const links = computed(() => [
   { to: '/courses', label: key('Courses') },
+  // It lists the courses someone has, so only with an account.
+  ...(isSignedIn.value ? [{ to: '/assignments', label: key('Assignments') }] : []),
   { to: '/videos', label: key('Videos') },
   { to: '/feeds', label: key('Feeds') },
   { to: '/articles', label: key('Articles') },
   { to: '/events', label: key('Events') },
   { to: '/services', label: key('Services') },
   { to: '/about', label: key('About') },
-]
+])
 /** The language to switch to, named in that language so its readers recognise it. */
 const other = computed(() => (lang.value === 'ar' ? ({ lang: 'en', name: 'English' } as const) : ({ lang: 'ar', name: 'العربية' } as const)))
 /** On the sign-in page itself, keep pointing back to where the visitor came from. */
@@ -85,7 +87,7 @@ onBeforeUnmount(() => {
               <p v-if="currentUser?.email" class="who"><b>{{ currentUser.name }}</b><span>{{ currentUser.email }}</span></p>
               <RouterLink to="/learn">{{ t('My learning') }}</RouterLink>
               <RouterLink to="/projects">{{ t('My projects') }}</RouterLink>
-              <RouterLink to="/learn#assignments">{{ t('Assignments') }}</RouterLink>
+              <RouterLink to="/assignments">{{ t('Assignments') }}</RouterLink>
               <RouterLink to="/learn#payments">{{ t('Payments') }}</RouterLink>
               <RouterLink to="/learn#account">{{ t('Account settings') }}</RouterLink>
               <RouterLink v-if="isAdmin" to="/admin">{{ t('Admin panel') }}</RouterLink>
