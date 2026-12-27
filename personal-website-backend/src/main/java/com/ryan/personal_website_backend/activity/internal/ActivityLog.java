@@ -29,7 +29,7 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
 
     /** Requests that change nothing worth remembering. */
     private static final Set<String> IGNORED = Set.of("/admin/notifications/{id}/read", "/admin/notifications/read-all", "/admin/push/test", "/admin/menu",
-            "/admin/service-requests/{id}/messages/answered");
+            "/admin/service-requests/{id}/messages/answered", "/admin/client-templates/{id}/use");
 
     private static final Map<String, String> ACTIONS = Map.ofEntries(
             Map.entry("POST /admin/payments/{id}/approve", "Approved a payment"),

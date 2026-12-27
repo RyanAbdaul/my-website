@@ -1,76 +1,78 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
-import { deleteTemplate, loadTemplates, saveTemplate, templates, type Template } from '../templates'
-import { confirm, toast } from '../ui'
+import { computed, nextTick, ref, useId } from 'vue'
+import { countUse, loadTemplates, templates, usePicker } from '../templates'
+import { byUse, matching, slashBefore, type Template } from '../templateSearch'
+import { toast } from '../ui'
+import TemplateRows from './TemplateRows.vue'
+import TemplatesWindow from './TemplatesWindow.vue'
 
-/** A label, a Templates button and the text box itself (in the slot). A template goes in with one tap. */
+/** A label, a Templates button and the text box itself (in the slot). Typing / and a title in the box finds a template too. */
 const text = defineModel<string>({ required: true })
 const props = defineProps<{ label: string; box: string; max: number }>()
 const id = useId()
 const open = ref(false)
-const busy = ref(false)
-/** The template being written; without an id it is a new one. */
-const draft = ref<{ id?: string; box: string; name: string; text: string }>()
-/** The ones written for this box come first. */
-const sorted = computed(() => [...(templates.value ?? [])].sort((a, b) => Number(b.box === props.box) - Number(a.box === props.box)))
+/** The "/title" being typed, and the place of one that Escape closed. */
+const slash = ref<ReturnType<typeof slashBefore>>()
+let closedAt: number | undefined
+const found = computed(() => (slash.value ? matching(byUse(templates.value ?? [], props.box), slash.value.term) : []))
+/** The box holds nothing but a "/title" that no template has: a typo, not something to send to the client. */
+const missing = computed(() => slash.value?.from === 0 && !found.value.length)
+const { marked, onKey } = usePicker(() => found.value, use)
 
-function toggle() {
-  open.value = !open.value
-  draft.value = undefined
-  if (open.value) void loadTemplates()
+/** Loaded before the first / is typed, so the menu is there at once. */
+function preload() {
+  if (!templates.value) void loadTemplates()
 }
-function use(template: Template) {
-  const next = [text.value.trim(), template.text].filter(Boolean).join('\n')
+function look(event: Event) {
+  const field = event.target as HTMLInputElement | HTMLTextAreaElement
+  const typed = field.selectionStart === field.selectionEnd ? slashBefore(field.value, field.selectionEnd ?? 0) : undefined
+  if (typed?.from !== closedAt) closedAt = undefined
+  slash.value = closedAt === undefined ? typed : undefined
+}
+function onFieldKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && (found.value.length || missing.value)) {
+    // Closes the menu only, not the window that the box is in.
+    event.stopPropagation()
+    closedAt = slash.value?.from
+    slash.value = undefined
+  } else if (event.key === 'Enter' && missing.value) event.preventDefault()
+  else onKey(event)
+}
+/** From the menu it takes the place of the "/title"; from the window it goes below what is already written. */
+async function use(template: Template) {
+  const at = slash.value
+  const before = at ? text.value.slice(0, at.from) + template.text : [text.value.trim(), template.text].filter(Boolean).join('\n')
+  const next = before + (at ? text.value.slice(at.to) : '')
   if (next.length > props.max) return toast(`Too long: this box holds ${props.max} characters.`, 'error')
   text.value = next
+  slash.value = undefined
   open.value = false
-}
-async function save() {
-  if (busy.value || !draft.value?.name.trim() || !draft.value.text.trim()) return
-  busy.value = true
-  if (await saveTemplate(draft.value)) draft.value = undefined
-  busy.value = false
-}
-async function remove(template: Template) {
-  if (!(await confirm({ title: `Delete “${template.name}”?`, message: 'Texts you already pasted stay as they are.', confirmLabel: 'Delete', danger: true }))) return
-  await deleteTemplate(template.id)
+  void countUse(template.id)
+  await nextTick()
+  const field = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null
+  field?.focus()
+  field?.setSelectionRange(before.length, before.length)
 }
 </script>
 
 <template>
   <div>
-    <div class="top"><label class="a-label" :for="id">{{ label }}</label><button type="button" class="a-btn a-btn-sm" :aria-expanded="open" @click="toggle">Templates</button></div>
-    <div v-if="open" class="panel">
-      <div v-if="draft" class="a-stack">
-        <label><span class="a-label">Name</span><input v-model="draft.name" class="a-input" dir="auto" maxlength="80" placeholder="e.g. A store with 10 products" @keydown.enter.prevent="save" /></label>
-        <label style="display: block"><span class="a-label">Text</span><textarea v-model="draft.text" class="a-textarea" dir="auto" maxlength="5000" /></label>
-        <div class="a-row"><button type="button" class="a-btn a-btn-primary a-btn-sm" :disabled="busy || !draft.name.trim() || !draft.text.trim()" @click="save">Save the template</button><button type="button" class="a-btn a-btn-ghost a-btn-sm" @click="draft = undefined">Cancel</button></div>
-      </div>
-      <template v-else>
-        <p v-if="!templates" class="a-muted a-small">Loading…</p>
-        <p v-else-if="!sorted.length" class="a-muted a-small">No templates yet. Save a text once, and paste it into any box with one tap.</p>
-        <ul v-else>
-          <li v-for="template in sorted" :key="template.id">
-            <button type="button" class="use" @click="use(template)"><b dir="auto">{{ template.name }}</b><small class="a-muted" dir="auto">{{ template.text }}</small></button>
-            <button type="button" class="a-btn a-btn-ghost a-btn-sm" :aria-label="`Edit ${template.name}`" @click="draft = { ...template }">Edit</button>
-            <button type="button" class="a-btn a-btn-ghost a-btn-sm a-icon-btn" :aria-label="`Delete ${template.name}`" @click="remove(template)">✕</button>
-          </li>
-        </ul>
-        <button type="button" class="a-btn a-btn-sm" @click="draft = { box, name: '', text }">{{ text.trim() ? 'Save my text as a template' : 'New template' }}</button>
-      </template>
+    <div class="top"><label class="a-label" :for="id">{{ label }}</label><button type="button" class="a-btn a-btn-sm" title="Or type / in the box" aria-haspopup="dialog" @click="open = true">Templates<kbd class="a-key">/</kbd></button></div>
+    <div class="box" @focusin="preload" @input="look" @click="look" @keyup="look" @keydown="onFieldKey" @focusout="slash = undefined">
+      <slot :id="id" />
     </div>
-    <slot :id="id" />
+    <div v-if="found.length || missing" class="anchor" @mousedown.prevent>
+      <TemplateRows v-if="found.length" :id="`${id}-menu`" class="menu" :options="found" :marked="marked" @pick="use" />
+      <p v-else class="menu a-muted" role="status">{{ templates ? `No template is called “${slash?.term}”. Press Esc to write it as it is.` : 'Loading…' }}</p>
+    </div>
+    <TemplatesWindow v-if="open" :box="box" :text="text" @pick="use" @close="open = false" />
   </div>
 </template>
 
 <style scoped>
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .top .a-label { margin-bottom: 2px; }
-.panel { margin-bottom: 8px; padding: 10px; background: var(--a-raised); }
-.panel p { margin: 0 0 10px; }
-ul { list-style: none; margin: 0 0 10px; padding: 0; max-height: 260px; overflow-y: auto; }
-li { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--a-border); }
-.use { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: var(--cursor-pointer); }
-.use:hover b { color: var(--color-gold); }
-.use :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anchor { position: relative; }
+p.menu { margin: 0; padding: 10px 12px; }
+.menu { position: absolute; z-index: 5; inset: 4px 0 auto; max-height: 264px; background: var(--a-card); border: 2px solid var(--color-gold); }
 </style>

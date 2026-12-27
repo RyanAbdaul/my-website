@@ -1,14 +1,27 @@
+<script lang="ts">
+/** The open windows, the newest last: Escape closes only that one. */
+const openWindows: symbol[] = []
+</script>
+
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 
 const props = withDefaults(defineProps<{ title: string; width?: string; side?: boolean }>(), { width: '520px', side: false })
 const emit = defineEmits<{ close: [] }>()
 
+const me = Symbol('window')
+
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') emit('close')
+  if (event.key === 'Escape' && openWindows.at(-1) === me) emit('close')
 }
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onMounted(() => {
+  openWindows.push(me)
+  window.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => {
+  openWindows.splice(openWindows.indexOf(me), 1)
+  window.removeEventListener('keydown', onKey)
+})
 </script>
 
 <template>

@@ -71,7 +71,7 @@ function onKey(event: KeyboardEvent) {
       <button
         v-for="(tag, index) in suggestions" :id="`${id}-${index}`" :key="tag.name" type="button" role="option" tabindex="-1" :aria-selected="index === marked"
         class="a-btn a-btn-sm" :class="{ marked: index === marked }" @mousedown.prevent="add(tag.name)"
-      >{{ hashtags ? '#' : '' }}{{ tag.name }}<span v-if="tag.count" class="a-muted">{{ tag.count }}</span><kbd v-if="index === marked">Tab</kbd></button>
+      >{{ hashtags ? '#' : '' }}{{ tag.name }}<span v-if="tag.count" class="a-muted">{{ tag.count }}</span><kbd v-if="index === marked" class="a-key">Tab</kbd></button>
     </div>
   </div>
 </template>
@@ -83,7 +83,4 @@ function onKey(event: KeyboardEvent) {
 .x { border: 0; background: none; color: inherit; cursor: var(--cursor-pointer); padding: 0 0 0 4px; }
 .options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .marked { border-color: var(--color-gold); }
-kbd { padding: 1px 5px 2px; background: var(--color-gold); color: #000; font-family: var(--font-pixel); font-size: 14px; line-height: 1; }
-/* A phone has no Tab key: there a tap does it. */
-@media (hover: none) { kbd { display: none; } }
 </style>

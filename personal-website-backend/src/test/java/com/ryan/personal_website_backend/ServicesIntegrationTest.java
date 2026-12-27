@@ -436,6 +436,9 @@ class ServicesIntegrationTest extends AdminTestSupport {
         ok(as(admin, post(url), "{\"box\":\"message\",\"name\":\"Hello\",\"text\":\"Hi\"}"));
         as(admin, put(url + "/" + id), "{\"box\":\"included\",\"name\":\"Store\",\"text\":\"Twenty products\"}")
                 .andExpect(jsonPath("$[*].name").value(contains("Hello", "Store"))).andExpect(jsonPath("$[1].text").value("Twenty products"));
+        // The one you use most comes first.
+        as(admin, post(url + "/" + id + "/use")).andExpect(jsonPath("$[*].name").value(contains("Store", "Hello"))).andExpect(jsonPath("$[0].uses").value(1));
+        mvc.perform(post(url + "/" + id + "/use")).andExpect(status().isUnauthorized());
         as(admin, post(url), "{\"box\":\"message\",\"name\":\"Empty\",\"text\":\" \"}").andExpect(status().isBadRequest());
         as(admin, delete(url + "/" + id)).andExpect(jsonPath("$", hasSize(1)));
         as(admin, put(url + "/" + id), "{\"box\":\"included\",\"name\":\"Store\",\"text\":\"x\"}").andExpect(status().isNotFound());

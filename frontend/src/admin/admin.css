@@ -70,6 +70,10 @@
 .a-check { display: inline-flex; align-items: center; gap: 8px; cursor: var(--cursor-pointer); color: var(--a-muted); }
 .a-check input { accent-color: var(--color-primary); width: 16px; height: 16px; }
 
+/* The key that does it. A phone has no such keys: there a tap does it. */
+.a-key { padding: 1px 5px 2px; background: var(--color-gold); color: #000; font-family: var(--font-pixel); font-size: 14px; line-height: 1; }
+@media (hover: none) { .a-key { display: none; } }
+
 .a-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; font-size: 12px; font-weight: 600; border: 1px solid var(--a-border-strong); color: var(--a-muted); white-space: nowrap; }
 .a-badge-ok { color: var(--a-ok); border-color: color-mix(in srgb, var(--a-ok) 40%, transparent); background: color-mix(in srgb, var(--a-ok) 8%, transparent); }
 .a-badge-warn { color: var(--a-warn); border-color: color-mix(in srgb, var(--a-warn) 40%, transparent); background: color-mix(in srgb, var(--a-warn) 8%, transparent); }

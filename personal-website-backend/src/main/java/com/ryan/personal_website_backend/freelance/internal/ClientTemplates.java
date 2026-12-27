@@ -19,10 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-record ClientTemplate(UUID id, @NotBlank @Size(max = 32) String box, @NotBlank @Size(max = 80) String name, @NotBlank @Size(max = 5000) String text) {
+record ClientTemplate(UUID id, @NotBlank @Size(max = 32) String box, @NotBlank @Size(max = 80) String name, @NotBlank @Size(max = 5000) String text, Integer uses) {
 }
 
-/** Texts the admin pastes into the boxes of a client's project. The box only says where one was written, to show it there first. */
+/** Texts the admin pastes into the boxes of a client's project. The most used come first; between equals, the box says where one was written, to show it there first. */
 @RestController
 @RequestMapping("/admin/client-templates")
 @RequiredArgsConstructor
@@ -32,8 +32,8 @@ class ClientTemplates {
 
     @GetMapping
     List<ClientTemplate> all() {
-        return jdbc.query("SELECT id, box, name, body FROM client_templates ORDER BY LOWER(name), created_at", (row, n) ->
-                new ClientTemplate(row.getObject("id", UUID.class), row.getString("box"), row.getString("name"), row.getString("body")));
+        return jdbc.query("SELECT id, box, name, body, uses FROM client_templates ORDER BY uses DESC, LOWER(name), created_at", (row, n) ->
+                new ClientTemplate(row.getObject("id", UUID.class), row.getString("box"), row.getString("name"), row.getString("body"), row.getInt("uses")));
     }
 
     @PostMapping
@@ -47,6 +47,13 @@ class ClientTemplates {
     List<ClientTemplate> edit(@PathVariable UUID id, @Valid @RequestBody ClientTemplate template) {
         if (jdbc.update("UPDATE client_templates SET name = ?, body = ? WHERE id = ?", template.name().trim(), template.text().trim(), id) == 0) throw new NotFoundException("Template not found.");
         ActivityNote.about(template.name().trim());
+        return all();
+    }
+
+    /** Counts that one was pasted. */
+    @PostMapping("/{id}/use")
+    List<ClientTemplate> use(@PathVariable UUID id) {
+        jdbc.update("UPDATE client_templates SET uses = uses + 1 WHERE id = ?", id);
         return all();
     }
 

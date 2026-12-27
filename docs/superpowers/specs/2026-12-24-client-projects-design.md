@@ -10,7 +10,7 @@
 - **Updates:** Ryan types one line and presses Enter. The character says the newest one in a bubble on the client's page, and all of them stand in "What's done so far", with dates. Ryan can edit and delete them.
 - **Progress bar:** every project has a rough number of parts (10 unless changed). Each update fills one block. The last block fills only when the project is delivered.
 - **Payment section:** always on the client's page unless the project is free. Before the yes, the button is locked with "Payment opens once we agree on the list."
-- **Templates:** every text box of a project has a Templates button: pick one to paste it, or save, edit and delete them. In a box that already has text, the template goes below it.
+- **Templates:** every text box of a project has a Templates button: pick one to paste it, or save, edit and delete them. In a box that already has text, the template goes below it. *(Changed 2026-12-27: the button opens a window with a search bar. Typing `/` and a title in a box finds a template too, and it goes where the `/` was. Enter picks the first match, and the most used come first.)*
 
 - **Admin menu (asked the same day):** Today on top, then the pinned tabs, then five groups that fold away: Clients and money, Teaching, Posts, About you, The website. A pin next to each tab keeps it on top until it is unpinned, saved on the server so every device shows the same. A folded group shows how much waits inside.
 
