@@ -17,7 +17,22 @@ export default {
         return Response.json({ error: 'The site is being updated. Please try again in a minute.' }, { status: 502 })
       }
     }
+    if (url.pathname.startsWith('/assets/')) return appFile(await env.ASSETS.fetch(request))
     if (request.method === 'GET' && isPreviewBot(request)) return previewPage(request, env)
     return env.ASSETS.fetch(request)
   },
+}
+
+/**
+ * A built file gets a new name whenever it changes, so browsers may keep it without asking again. During an update a
+ * page can ask for a file that isn't there. The answer to that would be index.html, which must never be kept as the file.
+ */
+function appFile(file) {
+  if (file.headers.get('content-type')?.startsWith('text/html')) {
+    return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
+  }
+  if (!file.ok && file.status !== 304) return file
+  const kept = new Response(file.body, file)
+  kept.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  return kept
 }

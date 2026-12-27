@@ -76,7 +76,8 @@ async function connectLinkedIn() {
       <form class="a-card a-card-pad" @submit.prevent="save()">
         <div class="photo">
           <div>
-            <ImageUpload :model-value="form.photoUrl" folder="site" label="Your photo (About page)" aspect="5 / 6" :removable="false" @uploaded="onPhoto" />
+            <!-- 1000 pixels is twice the largest size it is shown at, so it stays sharp on phones and good screens. -->
+            <ImageUpload :model-value="form.photoUrl" folder="site" label="Your photo (About page)" aspect="5 / 6" :max-dimension="1000" :removable="false" @uploaded="onPhoto" />
             <p class="a-hint">A PNG with the background cut out looks best. Without one, the About page uses your built-in photo.</p>
           </div>
           <PhotoPlacer v-if="savedPlace && form.photoUrl" v-model="form.photoPlace" :src="form.photoUrl">

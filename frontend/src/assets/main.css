@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './fonts/fonts.css';
 
 /* Handjet's zero has a dot in it and reads as an 8, which is no good in a price. This one-glyph font
    (Handjet's own capital O, SIL Open Font License) replaces just that digit. */
