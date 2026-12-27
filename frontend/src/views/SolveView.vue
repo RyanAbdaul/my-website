@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import ClassFight from '@/components/pixel/ClassFight.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
+import AssignmentExamples from '@/components/site/AssignmentExamples.vue'
 import CodeEditor from '@/components/site/CodeEditor.vue'
 import Phrase from '@/components/site/Phrase.vue'
 import { api } from '@/lib/api'
@@ -89,21 +90,28 @@ async function submit() {
   }
 }
 const md = (text: string | null) => DOMPurify.sanitize(marked.parse(text ?? '', { async: false }) as string)
-const back = computed(() => (extras.value?.canSubmit ? { name: 'assignments', params: { courseId: extras.value.courseId } } : extras.value ? video.value : '/assignments'))
 const video = computed(() => ({ name: 'course-content', params: { courseId: extras.value?.courseId }, query: { lesson: lessonId.value } }))
+/** Back to where the student came from: the assignments under the video, or the course's assignments page. */
+const toVideo = computed(() => route.query.from === 'video' || (!!extras.value && !extras.value.canSubmit))
+const back = computed(() => {
+  if (!extras.value) return '/assignments'
+  if (toVideo.value) return { ...video.value, query: { ...video.value.query, tab: 'assignments' } }
+  return { name: 'assignments', params: { courseId: extras.value.courseId } }
+})
+const backText = computed(() => (toVideo.value ? t('Back to the course') : t('Back to the assignments')))
 </script>
 
 <template>
   <div class="solve">
     <header class="bar">
-      <RouterLink :to="back" class="back" :aria-label="t('Back to the assignments')"><PixelIcon name="left" /></RouterLink>
+      <RouterLink :to="back" class="back" :aria-label="backText"><PixelIcon name="left" /></RouterLink>
       <div class="where">
         <b dir="auto">{{ extras?.lessonTitle ?? t('Loading…') }}</b>
         <span class="s-small s-muted" dir="auto">{{ extras?.courseTitle }}</span>
       </div>
       <nav v-if="tasks.length > 1" class="steps" :aria-label="t('Assignments of this class')">
         <RouterLink
-          v-for="(task, index) in tasks" :key="task.id" :to="{ name: 'assignment', params: { lessonId, assignmentId: task.id } }" replace
+          v-for="(task, index) in tasks" :key="task.id" :to="{ name: 'assignment', params: { lessonId, assignmentId: task.id }, query: route.query }" replace
           class="step" :class="[statusOf(task), { here: index === place }]" :aria-current="index === place ? 'page' : undefined" :title="plainTitle(task.title)"
         >{{ index + 1 }}</RouterLink>
       </nav>
@@ -115,7 +123,7 @@ const video = computed(() => ({ name: 'course-content', params: { courseId: extr
 
     <main v-else-if="extras && assignment" class="split">
       <section class="pane question" :aria-label="t('Question')">
-        <ClassFight :key="lessonId" :lesson-id="lessonId" :tasks="tasks" :task-id="assignment.id" class="duel" />
+        <ClassFight :key="lessonId" :lesson-id="lessonId" :tasks="tasks" class="duel" />
 
         <div class="chips">
           <span class="s-chip" :class="LEVEL_CLASS[assignment.level]">{{ t(LEVEL_TEXT[assignment.level]) }}</span>
@@ -123,16 +131,17 @@ const video = computed(() => ({ name: 'course-content', params: { courseId: extr
         </div>
         <h1 class="name" dir="auto">{{ plainTitle(assignment.title) }}</h1>
 
-        <div v-if="status === 'PENDING'" class="s-notice s-notice-warn"><span><Phrase text="Submitted {sent}. You'll get feedback by {due}."><template #sent>{{ formatDate(answer!.submittedAt) }}</template><template #due><strong>{{ formatDate(answer!.feedbackDueBy) }}</strong></template></Phrase></span></div>
-        <div v-else-if="status" class="s-notice" :class="status === 'APPROVED' ? 's-notice-ok' : 's-notice-danger'">
+        <div v-if="answer && status === 'PENDING'" class="s-notice s-notice-warn"><span><Phrase text="Submitted {sent}. You'll get feedback by {due}."><template #sent>{{ formatDate(answer.submittedAt) }}</template><template #due><strong>{{ formatDate(answer.feedbackDueBy) }}</strong></template></Phrase></span></div>
+        <div v-else-if="answer && status" class="s-notice" :class="status === 'APPROVED' ? 's-notice-ok' : 's-notice-danger'">
           <b>{{ status === 'APPROVED' ? t('Approved') : t('Not quite yet') }}</b>
-          <span class="s-small s-muted">{{ t('reviewed {date}', { date: formatDate(answer!.reviewedAt) }) }}</span>
+          <span class="s-small s-muted">{{ t('reviewed {date}', { date: formatDate(answer.reviewedAt) }) }}</span>
           <!-- eslint-disable-next-line vue/no-v-html -- sanitized -->
-          <div class="s-prose" v-html="md(answer!.feedback)" />
+          <div class="s-prose" v-html="md(answer.feedback)" />
         </div>
 
         <!-- eslint-disable-next-line vue/no-v-html -- sanitized -->
         <div class="s-prose task" dir="auto" v-html="md(assignment.instructions)" />
+        <AssignmentExamples :examples="assignment.examples" :language="assignment.language" />
 
         <details v-if="answer?.correctedSolution" open>
           <summary>{{ t('Your answer, corrected') }}</summary>
@@ -172,8 +181,8 @@ const video = computed(() => ({ name: 'course-content', params: { courseId: extr
           </template>
           <div v-else class="row">
             <p v-if="answer?.studentNote" class="s-small s-muted sent-note" dir="auto">“{{ answer.studentNote }}”</p>
-            <RouterLink v-if="next" :to="{ name: 'assignment', params: { lessonId, assignmentId: next.id } }" replace class="s-btn s-btn-primary">{{ t('Next assignment') }}<PixelIcon name="right" /></RouterLink>
-            <RouterLink v-else :to="back" class="s-btn">{{ t('Back to the assignments') }}</RouterLink>
+            <RouterLink v-if="next" :to="{ name: 'assignment', params: { lessonId, assignmentId: next.id }, query: route.query }" replace class="s-btn s-btn-primary">{{ t('Next assignment') }}<PixelIcon name="right" /></RouterLink>
+            <RouterLink v-else :to="back" class="s-btn">{{ backText }}</RouterLink>
           </div>
         </div>
       </form>
@@ -205,7 +214,8 @@ const video = computed(() => ({ name: 'course-content', params: { courseId: extr
 .pane { min-width: 0; overflow-y: auto; }
 .question { display: grid; align-content: start; gap: 1rem; padding: 1.25rem clamp(1rem, 2vw, 1.75rem) 2.5rem; border-right: 4px solid var(--color-line); }
 .question > * { min-width: 0; }
-.duel { justify-self: center; margin-bottom: .5rem; }
+/* From edge to edge. */
+.duel { margin: -1.25rem calc(-1 * clamp(1rem, 2vw, 1.75rem)) .25rem; box-shadow: none; border-bottom: 4px solid var(--color-line); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .name { margin: 0; font-weight: 600; font-size: clamp(1.9rem, 2.6vw, 2.5rem); line-height: 1.05; }
 [dir='rtl'] .name { line-height: 1.25; }

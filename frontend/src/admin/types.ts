@@ -1,6 +1,6 @@
 import type { Project as PublicProject } from '@/lib/types'
 // Shapes returned by the backend's admin endpoints.
-import type { ExtraOffer, PriceLine, ProjectFile, RequestStatus, ServiceKind } from '@/lib/types'
+import type { AssignmentExample, ExtraOffer, PriceLine, ProjectFile, RequestStatus, ServiceKind } from '@/lib/types'
 
 export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
 export type AccessSource = 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
@@ -213,6 +213,8 @@ export type AdminAssignment = {
   lessonId: string
   title: string
   instructions: string
+  examples: AssignmentExample[]
+  checks: { before: string; typed: string; after: string }[]
   language: string
   starterCode: string | null
   solution: string | null
@@ -223,9 +225,21 @@ export type AdminAssignment = {
 }
 export type AdminLessonExtras = { lessonId: string; lessonTitle: string; resources: ResourceItem[]; assignments: AdminAssignment[] }
 export type SubmissionStatus = 'PENDING' | 'APPROVED' | 'NEEDS_WORK'
+export type CheckResult = 'WAITING' | 'PASSED' | 'PASSED_LOOSELY' | 'FAILED' | 'UNCHECKED'
+type RunResult = 'PASSED' | 'PASSED_LOOSELY' | 'FAILED'
+export type CheckCase = {
+  result: RunResult
+  before: string | null
+  typed: string | null
+  error: string | null
+  lines: { what: string; expected: string; got: string; result: RunResult; hint: string | null }[]
+}
+/** `notes`: the small differences that were forgiven. `reason`: why nothing could be checked. */
+export type CodeCheck = { reason: string | null; notes?: string[]; cases: CheckCase[] }
 export type SubmissionRow = {
   id: string
   status: SubmissionStatus
+  checkResult: CheckResult
   submittedAt: string
   reviewedAt: string | null
   feedbackDueBy: string
@@ -252,6 +266,7 @@ export type SubmissionDetail = {
   modelSolution: string | null
   solutionExplanation: string | null
   previousAttempts: SubmissionAttempt[]
+  check: CodeCheck | null
 }
 
 export type ServiceRequest = {

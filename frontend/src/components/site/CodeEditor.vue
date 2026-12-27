@@ -8,13 +8,15 @@ import { t } from '@/lib/i18n'
  * Language packs load on demand so pages without an editor stay light.
  */
 const model = defineModel<string>({ default: '' })
-const props = withDefaults(defineProps<{ language?: string; readonly?: boolean; filename?: string; minHeight?: string; label?: string; wrap?: boolean }>(), {
+/** Whether long lines wrap. With `wrappable`, the bar has a button for it. */
+const wrap = defineModel<boolean>('wrap', { default: false })
+const props = withDefaults(defineProps<{ language?: string; readonly?: boolean; filename?: string; minHeight?: string; label?: string; wrappable?: boolean }>(), {
   language: 'text',
   readonly: false,
   filename: '',
   minHeight: '220px',
   label: '',
-  wrap: false,
+  wrappable: false,
 })
 
 const host = ref<HTMLElement>()
@@ -34,14 +36,19 @@ async function languageSupport(language: string) {
   }
 }
 
+/** Loading takes a moment, so a newer build can start meanwhile: only the newest one may add an editor. */
+let newest = 0
 async function build() {
-  const [{ basicSetup }, { EditorView: View, keymap }, { EditorState }, { indentWithTab }, { oneDark }] = await Promise.all([
+  const turn = ++newest
+  const [{ basicSetup }, { EditorView: View, keymap }, { EditorState }, { indentWithTab }, { oneDark }, support] = await Promise.all([
     import('codemirror'),
     import('@codemirror/view'),
     import('@codemirror/state'),
     import('@codemirror/commands'),
     import('@codemirror/theme-one-dark'),
+    languageSupport(props.language),
   ])
+  if (turn !== newest) return
   view.value?.destroy()
   view.value = new View({
     parent: host.value!,
@@ -50,10 +57,10 @@ async function build() {
       extensions: [
         basicSetup,
         keymap.of([indentWithTab]),
-        await languageSupport(props.language),
+        support,
         EditorState.readOnly.of(props.readonly),
         View.editable.of(!props.readonly),
-        props.wrap ? View.lineWrapping : [],
+        wrap.value ? View.lineWrapping : [],
         View.contentAttributes.of({ 'aria-label': props.label || t('Code editor') }),
         View.theme({
           '&': { minHeight: props.minHeight, fontSize: '14px', backgroundColor: '#130929' },
@@ -71,8 +78,11 @@ async function build() {
 }
 
 onMounted(build)
-onBeforeUnmount(() => view.value?.destroy())
-watch(() => [props.language, props.readonly, props.wrap], build)
+onBeforeUnmount(() => {
+  newest++ // a build still loading must not add an editor to a page that is gone
+  view.value?.destroy()
+})
+watch(() => [props.language, props.readonly, wrap.value], build)
 // Outside changes (e.g. "reset to starter code") flow into the editor.
 watch(model, (value) => {
   const current = view.value?.state.doc.toString()
@@ -87,6 +97,7 @@ watch(model, (value) => {
       <span class="file">{{ filename || `main.${extensions[language] ?? 'txt'}` }}</span>
       <span class="lang">{{ language.toUpperCase() }}</span>
       <span v-if="readonly" class="ro">{{ t('read-only') }}</span>
+      <button v-if="wrappable" type="button" class="wrap" :aria-pressed="wrap" @click="wrap = !wrap">{{ t('Wrap') }}</button>
       <slot name="actions" />
     </div>
     <div ref="host" class="ide-body" />
@@ -102,6 +113,8 @@ watch(model, (value) => {
 .dots i:nth-child(3) { background: var(--color-ok); }
 .file { color: #fff; }
 .lang { margin-left: auto; color: #a9dcff; }
+.wrap { margin: -4px 0; padding: 4px 8px 6px; border: 0; background: transparent; color: inherit; font: inherit; }
+.wrap[aria-pressed='true'] { background: var(--color-gold); color: #000; }
 .ide-body :deep(.cm-editor) { outline: none; }
 .ide:has(.cm-focused) { --line-color: var(--color-gold); }
 </style>

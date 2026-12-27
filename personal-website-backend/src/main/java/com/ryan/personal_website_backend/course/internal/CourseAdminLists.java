@@ -28,7 +28,7 @@ class CourseAdminLists implements TodaySource, PinSource {
 
     @Override
     public List<TodayItem> today() {
-        Stream<TodayItem> code = assignments.searchSubmissions(Set.of("PENDING"), null, 0, LIMIT).items().stream()
+        Stream<TodayItem> code = assignments.searchSubmissions(Set.of("PENDING"), null, null, 0, LIMIT).items().stream()
                 .map(s -> new TodayItem("SUBMISSION", s.studentName() + ", " + s.assignmentTitle(), s.courseTitle(),
                         s.submittedAt(), s.feedbackDueBy(), "/admin/submissions/" + s.id()));
         Stream<TodayItem> draftCourses = courses.findByStatusOrderByCreateTimeAsc(CourseStatus.DRAFT, PageRequest.of(0, LIMIT))

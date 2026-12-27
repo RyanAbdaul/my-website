@@ -59,7 +59,7 @@ async function download(url: string, name: string) {
 
     <div v-else>
       <p v-if="!extras!.assignments.length" class="s-muted">{{ t('No assignments for this video.') }}</p>
-      <div v-else class="s-card s-card-pad"><ClassAssignments :lesson-id="lessonId" :tasks="extras!.assignments.map(taskOf)" /></div>
+      <div v-else class="s-card s-card-pad"><ClassAssignments :lesson-id="lessonId" :tasks="extras!.assignments.map(taskOf)" under-video /></div>
     </div>
     <p v-if="error" class="s-error">{{ error }}</p>
   </section>

@@ -1,18 +1,23 @@
 package com.ryan.personal_website_backend.course.internal;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -43,6 +48,17 @@ class Assignment implements Positioned {
     /** Markdown: the task, usually a numbered list of steps. */
     @Column(nullable = false, columnDefinition = "TEXT")
     private String instructions;
+
+    @ElementCollection
+    @CollectionTable(name = "assignment_examples", joinColumns = @JoinColumn(name = "assignment_id"))
+    @OrderColumn(name = "order_index")
+    private List<AssignmentExample> examples = new ArrayList<>();
+
+    /** How a submitted answer is checked by running it. None: it is only reviewed by hand. */
+    @ElementCollection
+    @CollectionTable(name = "assignment_checks", joinColumns = @JoinColumn(name = "assignment_id"))
+    @OrderColumn(name = "order_index")
+    private List<AssignmentCheck> checks = new ArrayList<>();
 
     /** Editor language: java, python, sql, javascript, typescript, html, css or text. */
     @Column(nullable = false, length = 32)

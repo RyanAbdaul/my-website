@@ -66,7 +66,8 @@ class AssignmentService implements AssignmentQueries {
         List<AssignmentView> views = assignments.stream().map(a -> {
             List<AssignmentSubmission> attempts = mine.getOrDefault(a.getId(), List.of());
             boolean reviewed = attempts.stream().anyMatch(s -> s.getStatus() != AssignmentSubmission.Status.PENDING);
-            return new AssignmentView(a.getId(), lessonId, a.getTitle(), a.level().name(), a.getInstructions(), a.getLanguage(),
+            return new AssignmentView(a.getId(), lessonId, a.getTitle(), a.level().name(), a.getInstructions(),
+                    a.getExamples().stream().map(e -> new ExampleView(e.input(), e.output(), e.explanation())).toList(), a.getLanguage(),
                     a.getStarterCode(), reviewed ? a.getSolution() : null, reviewed ? a.getSolutionExplanation() : null,
                     attempts.stream().map(AssignmentService::view).toList());
         }).toList();
@@ -103,6 +104,8 @@ class AssignmentService implements AssignmentQueries {
         submission.setStudentId(studentId);
         submission.setCode(request.code());
         submission.setStudentNote(blankToNull(request.note()));
+        submission.askForCheck();
+        events.publishEvent(new SubmissionChecker.CheckAsked());
         submissionRepo.save(submission);
 
         StudentRef student = studentDirectory.require(studentId);
@@ -215,14 +218,17 @@ class AssignmentService implements AssignmentQueries {
 
     // ------------------------------------------------------------ admin: reviewing
 
-    PageResponse<AdminSubmissionRow> searchSubmissions(Set<String> statuses, UUID courseId, int page, int size) {
+    PageResponse<AdminSubmissionRow> searchSubmissions(Set<String> statuses, Set<String> checks, UUID courseId, int page, int size) {
         Set<AssignmentSubmission.Status> filter = statuses == null || statuses.isEmpty()
                 ? EnumSet.allOf(AssignmentSubmission.Status.class)
                 : statuses.stream().map(AssignmentSubmission.Status::valueOf).collect(Collectors.toSet());
+        Set<AssignmentSubmission.Check> results = checks == null || checks.isEmpty()
+                ? EnumSet.allOf(AssignmentSubmission.Check.class)
+                : checks.stream().map(AssignmentSubmission.Check::valueOf).collect(Collectors.toSet());
         boolean waiting = filter.equals(EnumSet.of(AssignmentSubmission.Status.PENDING));
         // Oldest first while waiting (fair queue), newest first otherwise.
         Sort sort = Sort.by(waiting ? Sort.Direction.ASC : Sort.Direction.DESC, "submittedAt");
-        var result = submissionRepo.search(filter, courseId, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), sort));
+        var result = submissionRepo.search(filter, results, courseId, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), sort));
         Map<UUID, StudentRef> students = studentDirectory.findAllById(
                 result.getContent().stream().map(AssignmentSubmission::getStudentId).collect(Collectors.toSet()));
         return PageResponse.of(result, s -> row(s, students.get(s.getStudentId())));
@@ -237,7 +243,7 @@ class AssignmentService implements AssignmentQueries {
                 .filter(other -> !other.getId().equals(s.getId())).map(AssignmentService::view).toList();
         return new AdminSubmissionDetail(row(s, studentDirectory.findById(s.getStudentId()).orElse(null)), s.getCode(),
                 s.getStudentNote(), s.getFeedback(), s.getCorrectedSolution(), a.getInstructions(), a.getLanguage(),
-                a.getSolution(), a.getSolutionExplanation(), previous);
+                a.getSolution(), a.getSolutionExplanation(), previous, s.getCheckDetails());
     }
 
     @Transactional
@@ -248,6 +254,16 @@ class AssignmentService implements AssignmentQueries {
         s.setFeedback(request.feedback().trim());
         s.setCorrectedSolution(blankToNull(request.correctedSolution()));
         s.setReviewedAt(Instant.now());
+        ActivityNote.about(s.getAssignment().getTitle());
+        return submission(submissionId);
+    }
+
+    @Transactional
+    AdminSubmissionDetail checkAgain(UUID submissionId) {
+        AssignmentSubmission s = submissionRepo.findLive(submissionId)
+                .orElseThrow(() -> new NotFoundException("Submission not found."));
+        s.askForCheck();
+        events.publishEvent(new SubmissionChecker.CheckAsked());
         ActivityNote.about(s.getAssignment().getTitle());
         return submission(submissionId);
     }
@@ -274,7 +290,7 @@ class AssignmentService implements AssignmentQueries {
     }
 
     private AdminAssignment adminView(Assignment a) {
-        return new AdminAssignment(a.getId(), a.getLesson().getId(), a.getTitle(), a.getInstructions(), a.getLanguage(),
+        return new AdminAssignment(a.getId(), a.getLesson().getId(), a.getTitle(), a.getInstructions(), List.copyOf(a.getExamples()), List.copyOf(a.getChecks()), a.getLanguage(),
                 a.getStarterCode(), a.getSolution(), a.getSolutionExplanation(), a.getOrderIndex(),
                 submissionRepo.countByAssignmentId(a.getId()),
                 submissionRepo.countByAssignmentIdAndStatus(a.getId(), AssignmentSubmission.Status.PENDING));
@@ -287,7 +303,8 @@ class AssignmentService implements AssignmentQueries {
                 s.getSubmittedAt().plus(FEEDBACK_WITHIN), s.getStudentId(),
                 student == null ? "Deleted student" : student.name(), student == null ? null : student.email(),
                 a.getId(), a.getTitle(), lesson.getId(), lesson.getTitle(), lesson.getCourse().getId(),
-                lesson.getCourse().getTitle(), submissionRepo.countByStudentIdAndAssignmentId(s.getStudentId(), a.getId()));
+                lesson.getCourse().getTitle(), submissionRepo.countByStudentIdAndAssignmentId(s.getStudentId(), a.getId()),
+                s.getCheckResult().name());
     }
 
     static SubmissionView view(AssignmentSubmission s) {
@@ -299,6 +316,16 @@ class AssignmentService implements AssignmentQueries {
     private static void apply(Assignment assignment, AssignmentRequest request) {
         assignment.setTitle(request.title().trim());
         assignment.setInstructions(request.instructions().trim());
+        if (request.examples() != null) {
+            assignment.getExamples().clear();
+            for (AssignmentExample example : request.examples()) {
+                assignment.getExamples().add(new AssignmentExample(blankToNull(example.input()), example.output(), blankToNull(example.explanation())));
+            }
+        }
+        if (request.checks() != null) {
+            assignment.getChecks().clear();
+            assignment.getChecks().addAll(request.checks());
+        }
         assignment.setLanguage(request.language());
         assignment.setStarterCode(blankToNull(request.starterCode()));
         assignment.setSolution(blankToNull(request.solution()));

@@ -225,6 +225,7 @@ class ApiIntegrationTest {
         String fileUrl = JsonPath.read(extras, "$.resources[1].downloadUrl");
         extras = body(as(admin, post("/admin/lessons/" + lessonId + "/assignments")).content("""
                 {"title":"Active users","instructions":"1. Select users\\n2. Only active ones","language":"sql",
+                 "examples":[{"input":"users: Mona (active), Ali","output":"Mona","explanation":"Ali is not active."},{"input":" ","output":"Nobody"}],
                  "starterCode":"SELECT ","solution":"SELECT * FROM users WHERE active;","solutionExplanation":"Filter with WHERE."}"""));
         String assignmentId = JsonPath.read(extras, "$.assignments[0].id");
         as(admin, get("/admin/courses/" + courseId + "/curriculum"))
@@ -239,7 +240,17 @@ class ApiIntegrationTest {
         as(student, get("/lessons/" + lessonId + "/extras"))
                 .andExpect(jsonPath("$.canSubmit").value(true))
                 .andExpect(jsonPath("$.assignments[0].solution").doesNotExist())
-                .andExpect(jsonPath("$.assignments[0].starterCode").value("SELECT "));
+                .andExpect(jsonPath("$.assignments[0].starterCode").value("SELECT "))
+                .andExpect(jsonPath("$.assignments[0].examples.length()").value(2))
+                .andExpect(jsonPath("$.assignments[0].examples[0].explanation").value("Ali is not active."))
+                .andExpect(jsonPath("$.assignments[0].examples[1].input").doesNotExist());
+        String edited = "{\"title\":\"Active users\",\"instructions\":\"1. Select users\\n2. Only active ones\",\"language\":\"sql\",\"starterCode\":\"SELECT \",\"solution\":\"SELECT * FROM users WHERE active;\",\"solutionExplanation\":\"Filter with WHERE.\"%s}";
+        as(admin, put("/admin/assignments/" + assignmentId)).content(edited.formatted(",\"examples\":[{\"output\":\" \"}]")).andExpect(status().isBadRequest());
+        as(admin, put("/admin/assignments/" + assignmentId)).content(edited.formatted(",\"examples\":[{\"output\":\"Only one\"}]"))
+                .andExpect(jsonPath("$.assignments[0].examples.length()").value(1));
+        // An admin page from before the examples doesn't send them, and must not delete them.
+        as(admin, put("/admin/assignments/" + assignmentId)).content(edited.formatted(""))
+                .andExpect(jsonPath("$.assignments[0].examples[0].output").value("Only one"));
         as(student, get(fileUrl.substring("/api".length()))).andExpect(status().isOk());
 
         // Submit; a second submission waits for the review.

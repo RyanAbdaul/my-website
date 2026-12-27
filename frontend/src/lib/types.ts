@@ -120,12 +120,15 @@ export type Submission = {
   reviewedAt: string | null
   feedbackDueBy: string
 }
+/** `input` is null when nothing goes in, `explanation` when the output speaks for itself. */
+export type AssignmentExample = { input: string | null; output: string; explanation: string | null }
 export type Assignment = {
   id: string
   lessonId: string
   title: string
   level: Level
   instructions: string
+  examples: AssignmentExample[]
   language: string
   starterCode: string | null
   solution: string | null

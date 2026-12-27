@@ -1,7 +1,10 @@
 package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.shared.Localized;
+import com.fasterxml.jackson.annotation.JsonRawValue;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -20,8 +23,11 @@ record SubmissionView(UUID id, UUID assignmentId, String code, String studentNot
                       String correctedSolution, Instant submittedAt, Instant reviewedAt, Instant feedbackDueBy) {
 }
 
+record ExampleView(String input, String output, @Localized String explanation) {
+}
+
 /** The model solution is only included once one of the student's submissions has been reviewed. */
-record AssignmentView(UUID id, UUID lessonId, @Localized String title, String level, @Localized String instructions, String language, String starterCode,
+record AssignmentView(UUID id, UUID lessonId, @Localized String title, String level, @Localized String instructions, List<ExampleView> examples, String language, String starterCode,
                       String solution, @Localized String solutionExplanation, List<SubmissionView> submissions) {
 }
 
@@ -50,7 +56,7 @@ record SubmitRequest(@NotBlank @Size(max = 100_000, message = "is too long") Str
 
 // ---------------------------------------------------------------- admin
 
-record AdminAssignment(UUID id, UUID lessonId, String title, String instructions, String language, String starterCode,
+record AdminAssignment(UUID id, UUID lessonId, String title, String instructions, List<AssignmentExample> examples, List<AssignmentCheck> checks, String language, String starterCode,
                        String solution, String solutionExplanation, Integer orderIndex, long submissions,
                        long pendingSubmissions) {
 }
@@ -59,14 +65,22 @@ record AdminLessonExtras(UUID lessonId, String lessonTitle, List<ResourceView> r
                          List<AdminAssignment> assignments) {
 }
 
+/** Without {@code examples} or {@code checks}, the ones it has stay. */
 record AssignmentRequest(
         @NotBlank @Size(max = 255) String title,
         @NotBlank @Size(max = 20_000) String instructions,
+        @Size(max = 20) List<@Valid AssignmentExample> examples,
+        @Size(max = 10) List<@NotNull @Valid AssignmentCheck> checks,
         @NotBlank @Pattern(regexp = "java|python|sql|javascript|typescript|html|css|text") String language,
         @Size(max = 50_000) String starterCode,
         @Size(max = 50_000) String solution,
         @Size(max = 20_000) String solutionExplanation
 ) {
+}
+
+/** Runs the model solution alone, to see what will be expected from the students. */
+record TryChecksRequest(@NotBlank @Pattern(regexp = "python|sql") String language, @NotBlank @Size(max = 50_000) String solution,
+                        @NotEmpty @Size(max = 10) List<@NotNull @Valid AssignmentCheck> checks) {
 }
 
 record ResourceLinkRequest(@NotBlank @Size(max = 255) String title,
@@ -76,12 +90,14 @@ record ResourceLinkRequest(@NotBlank @Size(max = 255) String title,
 record AdminSubmissionRow(UUID id, String status, Instant submittedAt, Instant reviewedAt, Instant feedbackDueBy,
                           UUID studentId, String studentName, String studentEmail, UUID assignmentId,
                           String assignmentTitle, UUID lessonId, String lessonTitle, UUID courseId, String courseTitle,
-                          long attempt) {
+                          long attempt, String checkResult) {
 }
 
+/** {@code check}: what running the code showed, as the code runner wrote it. The student's {@link SubmissionView} has nothing of it. */
 record AdminSubmissionDetail(AdminSubmissionRow submission, String code, String studentNote, String feedback,
                              String correctedSolution, String instructions, String language, String modelSolution,
-                             String solutionExplanation, List<SubmissionView> previousAttempts) {
+                             String solutionExplanation, List<SubmissionView> previousAttempts,
+                             @JsonRawValue String check) {
 }
 
 record SubmissionReviewRequest(

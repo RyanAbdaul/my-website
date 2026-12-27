@@ -39,6 +39,14 @@ export function usePixelLoop(
     if (!allowed) render(true)
   }
 
+  function resize(width: number, height: number) {
+    if (!canvas.value || !context || (canvas.value.width === width && canvas.value.height === height)) return
+    canvas.value.width = width
+    canvas.value.height = height
+    image = context.createImageData(width, height)
+    render(request === undefined)
+  }
+
   onMounted(() => {
     context = canvas.value!.getContext('2d')
     image = context?.createImageData(options.width, options.height)
@@ -55,6 +63,6 @@ export function usePixelLoop(
     if (request !== undefined) cancelAnimationFrame(request)
     observer?.disconnect()
   })
-  /** For a scene that changed while it stands still. */
-  return { redraw: () => request === undefined && render(true) }
+  /** `redraw`: for a scene that changed while it stands still. */
+  return { resize, redraw: () => request === undefined && render(true) }
 }

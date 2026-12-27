@@ -70,6 +70,9 @@ app:
     vodafone-cash:
       number: ${PAYMENT_VODAFONE_CASH_NUMBER:}
       account-name: ${PAYMENT_ACCOUNT_NAME:}
+  # The locked box that runs submitted code (folder code-runner): unix:/a/file on the server, localhost:5055 on a Mac.
+  # Empty: submissions are saved as usual and marked "couldn't check".
+  code-runner: ${CODE_RUNNER:}
   youtube:
     # Gives the title of a pasted video link; no key needed.
     oembed-url: https://www.youtube.com/oembed

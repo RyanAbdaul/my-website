@@ -1,3 +1,4 @@
+import { MONSTERS } from './monsters'
 import type { SubmissionStatus } from './types'
 
 /**
@@ -8,19 +9,14 @@ export type Level = 'EASY' | 'MEDIUM' | 'HARD'
 /** `statuses`: of every attempt, newest first. */
 export type Task = { id: string; level: Level; statuses: SubmissionStatus[] }
 
-export const MONSTERS = {
-  EASY: ['beetle', 'slime', 'mosquito'],
-  MEDIUM: ['spider', 'ghost'],
-  HARD: ['dragon', 'golem', 'skull'],
-} as const
-export type MonsterName = (typeof MONSTERS)[Level][number]
-
-/** One of its level's monsters. It looks random, but an assignment always gets the same one. */
-export function monsterFor(task: Pick<Task, 'id' | 'level'>): MonsterName {
+/**
+ * The one boss of a class: its number in MONSTERS. It looks random, but a class always gets the same one. The levels
+ * don't choose it: nearly every class has an easy, a medium and a hard assignment.
+ */
+export function monsterFor(lessonId: string): number {
   let hash = 2166136261
-  for (const letter of task.id) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619)
-  const choice = MONSTERS[task.level]
-  return choice[(hash >>> 8) % choice.length]!
+  for (const letter of lessonId) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619)
+  return (hash >>> 8) % MONSTERS.length
 }
 
 export const isSolved = (task: Task) => task.statuses.includes('APPROVED')
@@ -36,9 +32,10 @@ export const scoreOf = (tasks: Task[]): Score => ({
 })
 /** In percent. The monster is dead at 0; the character is left with 10 when every assignment came back. */
 export const monsterHealth = (score: Score, total: number) => (total ? Math.round((100 * (total - score.hits)) / total) : 0)
-export const heroHealth = (score: Score, total: number) => (total ? Math.round(100 - (90 * score.hurts) / total) : 100)
+/** `healed`: how many of the blows he drank a potion for. */
+export const heroHealth = (score: Score, total: number, healed = 0) => (total ? Math.round(100 - (90 * Math.max(0, score.hurts - healed)) / total) : 100)
 
-/** Whom the class is fighting now: the first assignment that isn't approved, or the last one when all are. */
+/** Where the student is in the class: the first assignment that isn't approved, or the last one when all are. */
 export const currentTask = <T extends Task>(tasks: T[]) => tasks.find((task) => !isSolved(task)) ?? tasks.at(-1)
 
 export type Blow = 'hurt' | 'hit' | 'kill'

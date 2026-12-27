@@ -703,6 +703,16 @@ export const isPictureUrl = (value: string | null | undefined): value is string 
 
 // ------------------------------------------------------------ one-colour icons ('#' is filled)
 export const ICONS = {
+  potion: rows(`
+    ..#####..
+    ...#.#...
+    ...#.#...
+    ..#...#..
+    .#.....#.
+    .#######.
+    .###.###.
+    .#######.
+    ..#####..`),
   play: rows(`
     ..##.....
     ..####...

@@ -130,10 +130,11 @@ onBeforeUnmount(() => {
 .language:hover { color: var(--color-gold); }
 .nav .mobile-only { display: none; }
 @media (max-width: 1400px) { .bar { gap: 1rem; } .nav { gap: 1rem; } .nav a { font-size: 1.25rem; } }
-/* The Arabic links are longer than the widest page has room for. */
+/* As large as the English links: at 1.25rem the pixels blur and the Arabic dots run together.
+   The gaps are a little tighter, because signed out this row is nearly full. */
 [dir='rtl'] .bar { gap: .75rem; }
-[dir='rtl'] .nav { gap: .8rem; }
-[dir='rtl'] .nav a { font-size: 1.25rem; }
+[dir='rtl'] .nav { gap: 1.5rem; }
+@media (max-width: 1400px) { [dir='rtl'] .nav { gap: 1.4rem; } [dir='rtl'] .nav a { font-size: 1.35rem; } }
 /* Below this width the links no longer fit next to the buttons; the Arabic ones are the longest. */
 @media (max-width: 1260px) {
   .desktop-only { display: none; }

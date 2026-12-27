@@ -37,17 +37,46 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       UPLOAD_DIR: /app/uploads
       PRIVATE_UPLOAD_DIR: /app/private-uploads
+      CODE_RUNNER: unix:/run/code-runner/runner.sock
     ports:
       - "127.0.0.1:8081:8080"   # for curl on the server only
     volumes:
       - uploads:/app/uploads
       - private-uploads:/app/private-uploads
+      - code-runner:/run/code-runner
+    group_add: ["61000"]   # may open the code runner's socket
     networks: [default, velox]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 15s
       timeout: 5s
       retries: 20
+
+  # Runs the code students submit, so it is locked in: no network at all, no secrets, a read-only disk, and limits on
+  # memory, processor and processes. The backend reaches it only through a socket in a shared volume.
+  code-runner:
+    build:
+      context: ../code-runner
+    container_name: bashmobarmeg-code-runner
+    restart: unless-stopped
+    network_mode: none
+    ipc: none
+    read_only: true
+    tmpfs: ["/work:size=160m,mode=0711"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, KILL]   # to become the student's user, and to clean up after it
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 1
+    pids_limit: 128
+    environment:
+      RUNNER_SOCKET: /run/code-runner/runner.sock
+      RUNNER_GROUP: "61000"
+    volumes:
+      - code-runner:/run/code-runner
+    logging:
+      options: { max-size: 5m, max-file: "2" }
 
 networks:
   velox:
@@ -59,3 +88,4 @@ volumes:
   pgdata:
   uploads:
   private-uploads:
+  code-runner:

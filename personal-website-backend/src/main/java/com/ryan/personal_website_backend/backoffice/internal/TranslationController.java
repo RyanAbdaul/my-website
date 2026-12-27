@@ -52,6 +52,7 @@ class TranslationController {
             UNION ALL SELECT 9, 'Assignment', title, title, 1 FROM assignments
             UNION ALL SELECT 9, 'Assignment', instructions, title, 2 FROM assignments
             UNION ALL SELECT 9, 'Assignment', solution_explanation, title, 3 FROM assignments
+            UNION ALL SELECT 9, 'Assignment', e.explanation, a.title, 4 FROM assignment_examples e JOIN assignments a ON a.id = e.assignment_id
             UNION ALL SELECT 10, 'Resource', title, title, 1 FROM lesson_resources
             UNION ALL SELECT 11, 'Project', title, title, 1 FROM projects
             UNION ALL SELECT 11, 'Project', description, title, 2 FROM projects

@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import { downloadWithAuth, fileSize } from '@/lib/download'
 import CodeEditor from '@/components/site/CodeEditor.vue'
 import AModal from './AModal.vue'
+import ChecksEditor from './ChecksEditor.vue'
 import type { AdminAssignment, AdminLessonExtras } from '../types'
 import { confirm, run, toast } from '../ui'
 
@@ -20,7 +21,7 @@ const link = ref({ title: '', url: '' })
 const fileTitle = ref('')
 const fileInput = ref<HTMLInputElement>()
 
-type Draft = { id: string | null; title: string; instructions: string; language: string; starterCode: string; solution: string; solutionExplanation: string }
+type Draft = { id: string | null; title: string; instructions: string; examples: { input: string; output: string; explanation: string }[]; checks: { before: string; typed: string; after: string }[]; language: string; starterCode: string; solution: string; solutionExplanation: string }
 const editing = ref<Draft | null>(null)
 
 onMounted(async () => {
@@ -61,11 +62,14 @@ async function removeResource(id: string, title: string) {
   }
 }
 
+const newExample = () => ({ input: '', output: '', explanation: '' })
 function newAssignment() {
   editing.value = {
     id: null,
     title: '',
-    instructions: 'Write a program that:\n\n1. …\n2. …\n3. …\n\n**Example**\n\n```\nInput: …\nOutput: …\n```',
+    instructions: 'Write a program that:\n\n1. …\n2. …\n3. …',
+    examples: [newExample()],
+    checks: [],
     language: 'java',
     starterCode: '',
     solution: '',
@@ -77,6 +81,8 @@ function edit(a: AdminAssignment) {
     id: a.id,
     title: a.title,
     instructions: a.instructions,
+    examples: a.examples.map(({ input, output, explanation }) => ({ input: input ?? '', output, explanation: explanation ?? '' })),
+    checks: a.checks.map((check) => ({ ...check })),
     language: a.language,
     starterCode: a.starterCode ?? '',
     solution: a.solution ?? '',
@@ -86,7 +92,8 @@ function edit(a: AdminAssignment) {
 async function saveAssignment() {
   const draft = editing.value
   if (!draft) return
-  const body = JSON.stringify({ ...draft, id: undefined })
+  const examples = draft.examples.filter(({ input, output, explanation }) => (input + output + explanation).trim())
+  const body = JSON.stringify({ ...draft, id: undefined, examples })
   const path = draft.id ? `/admin/assignments/${draft.id}` : `/admin/lessons/${props.lessonId}/assignments`
   if (await change(() => api(path, { method: draft.id ? 'PUT' : 'POST', body }), 'Assignment saved.')) editing.value = null
 }
@@ -175,6 +182,19 @@ async function removeAssignment(a: AdminAssignment) {
           <label class="a-label" for="as-instructions">Task — what should the student do? (Markdown: numbered steps work well)</label>
           <textarea id="as-instructions" v-model="editing.instructions" class="a-textarea" rows="7" required />
         </div>
+        <div class="a-stack">
+          <div><h3>Examples</h3><p class="a-hint">They make the question clear, like on LeetCode: what goes in, what must come out, and why. Don't say how to solve it.</p></div>
+          <fieldset v-for="(example, index) in editing.examples" :key="index" class="a-card a-card-pad example">
+            <legend class="s-sr-only">Example {{ index + 1 }}</legend>
+            <div class="a-row"><b>Example {{ index + 1 }}</b><span class="a-spacer" /><button type="button" class="a-btn a-btn-ghost a-btn-sm" :aria-label="`Remove example ${index + 1}`" @click="editing.examples.splice(index, 1)">Remove</button></div>
+            <div class="a-grid-2">
+              <label><span class="a-label">{{ editing.language === 'text' ? 'Question' : 'Input' }} (optional)</span><textarea v-model="example.input" class="a-textarea a-mono" dir="auto" rows="3" maxlength="4000" placeholder="nums = [4, 1, 5]" /></label>
+              <label><span class="a-label">{{ editing.language === 'text' ? 'Answer' : 'Output' }}</span><textarea v-model="example.output" class="a-textarea a-mono" dir="auto" rows="3" maxlength="4000" placeholder="10" :required="!!(example.input + example.explanation).trim()" /></label>
+            </div>
+            <label><span class="a-label">Explanation (optional)</span><input v-model="example.explanation" class="a-input" dir="auto" maxlength="2000" placeholder="4 + 1 + 5 = 10" /></label>
+          </fieldset>
+          <button v-if="editing.examples.length < 20" type="button" class="a-btn" @click="editing.examples.push(newExample())">+ Add an example</button>
+        </div>
         <div>
           <p class="a-label">Starter code (optional) — what the student's editor starts with</p>
           <CodeEditor v-model="editing.starterCode" :language="editing.language" filename="starter" min-height="120px" label="Starter code" />
@@ -183,6 +203,7 @@ async function removeAssignment(a: AdminAssignment) {
           <p class="a-label">Model solution — shown to the student only after you review their answer</p>
           <CodeEditor v-model="editing.solution" :language="editing.language" filename="solution" min-height="140px" label="Model solution" />
         </div>
+        <ChecksEditor v-if="editing.language === 'python' || editing.language === 'sql'" v-model="editing.checks" :language="editing.language" :solution="editing.solution" />
         <div>
           <label class="a-label" for="as-explain">Why this is the right solution (optional)</label>
           <textarea id="as-explain" v-model="editing.solutionExplanation" class="a-textarea" rows="4" placeholder="Explain the key idea, common mistakes…" />
@@ -199,5 +220,7 @@ async function removeAssignment(a: AdminAssignment) {
 <style scoped>
 .line { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
 .kind { display: grid; place-items: center; width: 32px; height: 32px; background: color-mix(in srgb, var(--color-primary) 18%, transparent); color: var(--color-accent); flex: none; }
+.example { display: grid; gap: 10px; margin-inline: 0; }
+.example label { display: block; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

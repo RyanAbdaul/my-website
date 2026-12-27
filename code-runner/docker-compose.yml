@@ -1,0 +1,28 @@
+# The code runner on a developer's machine, with exactly the server's locks: they are read from deploy/docker-compose.yml.
+# Start it with run-local.sh.
+name: bashmobarmeg-local
+
+services:
+  code-runner:
+    extends:
+      file: ../deploy/docker-compose.yml
+      service: code-runner
+
+  relay:
+    build: .
+    command: python relay.py
+    container_name: bashmobarmeg-code-relay
+    restart: unless-stopped
+    depends_on: [code-runner]
+    user: "65534:61000"   # nobody, in the group that may open the socket
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:5055:5055"
+    volumes:
+      - code-runner:/run/code-runner
+
+volumes:
+  code-runner:

@@ -36,6 +36,14 @@ Check from the server that Cloudflare answers (it should print `"success":true`)
 curl -s https://challenges.cloudflare.com/turnstile/v0/siteverify -d 'secret=1x0000000000000000000000000000000AA&response=XXXX.DUMMY.TOKEN.XXXX'
 ```
 
+## Checking submitted code
+`deploy.sh` also starts `bashmobarmeg-code-runner`: a locked container without a network that runs submitted Python and SQL
+next to the model solution. The result shows in Admin → Review code, never to students. It uses at most 640 MB and one processor.
+```bash
+docker logs --tail 20 bashmobarmeg-code-runner     # one line for each check
+docker stop bashmobarmeg-code-runner               # turn it off; answers then say "Couldn't check"
+```
+
 ## Backups
 ```bash
 ~/bashmobarmeg/deploy/backup.sh          # manual

@@ -1,9 +1,12 @@
 package com.ryan.personal_website_backend;
 
 import com.jayway.jsonpath.JsonPath;
+import com.ryan.personal_website_backend.shared.Translations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import java.util.List;
@@ -329,7 +332,9 @@ class ServicesIntegrationTest extends AdminTestSupport {
     }
 
     @Test
-    void contentComesInTheLanguageOfThePage() throws Exception {
+    void contentComesInTheLanguageOfThePage(@Autowired Translations translations) throws Exception {
+        // Other test classes start their own application, and the last one started is the one the serializers know.
+        ReflectionTestUtils.setField(Translations.class, "instance", translations);
         ok(as(admin, post("/admin/courses"), "{\"title\":\"Java\",\"description\":\"From zero\",\"price\":0,\"status\":\"ACTIVE\"}"));
         as(admin, get("/admin/translations")).andExpect(jsonPath("$[?(@.text == 'Java')].to").value(contains("ar")));
         ok(as(admin, put("/admin/translations"), "{\"text\":\"From zero\",\"translation\":\"من الصفر\"}"));

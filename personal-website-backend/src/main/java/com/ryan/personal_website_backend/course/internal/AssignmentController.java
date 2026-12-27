@@ -1,5 +1,6 @@
 package com.ryan.personal_website_backend.course.internal;
 
+import com.ryan.personal_website_backend.shared.ConflictException;
 import com.ryan.personal_website_backend.shared.PageResponse;
 import com.ryan.personal_website_backend.shared.RateLimit;
 import com.ryan.personal_website_backend.shared.RateLimitTier;
@@ -24,6 +25,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import tools.jackson.databind.JsonNode;
+
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +39,7 @@ class AssignmentController {
 
     private final AssignmentService assignments;
     private final Viewer viewer;
+    private final CodeRunner runner;
 
     // ------------------------------------------------------------ students
 
@@ -108,19 +113,35 @@ class AssignmentController {
         return assignments.deleteAssignment(assignmentId);
     }
 
+    /** Waits for the result: the admin is looking at it. */
+    @PostMapping("/admin/assignments/try-checks")
+    JsonNode tryChecks(@Valid @RequestBody TryChecksRequest request) {
+        try {
+            return runner.check(request.language(), request.solution(), request.solution(), request.checks());
+        } catch (IOException e) {
+            throw new ConflictException("The code runner isn't answering, so nothing could be run.");
+        }
+    }
+
     // ------------------------------------------------------------ admin: reviewing
 
     @GetMapping("/admin/submissions")
     PageResponse<AdminSubmissionRow> submissions(@RequestParam(required = false) Set<String> status,
+                                                 @RequestParam(required = false) Set<String> check,
                                                  @RequestParam(required = false) UUID courseId,
                                                  @RequestParam(defaultValue = "0") int page,
                                                  @RequestParam(defaultValue = "20") int size) {
-        return assignments.searchSubmissions(status, courseId, page, size);
+        return assignments.searchSubmissions(status, check, courseId, page, size);
     }
 
     @GetMapping("/admin/submissions/{submissionId}")
     AdminSubmissionDetail submission(@PathVariable UUID submissionId) {
         return assignments.submission(submissionId);
+    }
+
+    @PostMapping("/admin/submissions/{submissionId}/check")
+    AdminSubmissionDetail checkAgain(@PathVariable UUID submissionId) {
+        return assignments.checkAgain(submissionId);
     }
 
     @PostMapping("/admin/submissions/{submissionId}/review")

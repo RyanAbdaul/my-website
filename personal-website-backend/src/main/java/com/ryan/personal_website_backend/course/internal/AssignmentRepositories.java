@@ -3,6 +3,7 @@ package com.ryan.personal_website_backend.course.internal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -54,14 +55,23 @@ interface AssignmentSubmissionRepo extends JpaRepository<AssignmentSubmission, U
 
     long countByAssignmentId(UUID assignmentId);
 
+    @Query("SELECT s.id FROM AssignmentSubmission s WHERE s.checkResult = 'WAITING' ORDER BY s.checkAskedAt")
+    List<UUID> waitingForCheck();
+
+    /** Does nothing when the check was asked for again in the meantime: that one has its own turn. */
+    @Modifying
+    @Query("UPDATE AssignmentSubmission s SET s.checkResult = :result, s.checkDetails = :details WHERE s.id = :id AND s.checkResult = 'WAITING' AND s.checkAskedAt = :askedAt")
+    void saveCheck(@Param("id") UUID id, @Param("askedAt") java.time.Instant askedAt, @Param("result") AssignmentSubmission.Check result, @Param("details") String details);
+
     long countByStudentIdAndAssignmentId(UUID studentId, UUID assignmentId);
 
-    @Query(value = "SELECT s FROM AssignmentSubmission s" + LIVE + "AND s.status IN :statuses AND (:courseId IS NULL OR c.id = :courseId)",
+    @Query(value = "SELECT s FROM AssignmentSubmission s" + LIVE + "AND s.status IN :statuses AND s.checkResult IN :checks AND (:courseId IS NULL OR c.id = :courseId)",
             countQuery = """
             SELECT COUNT(s) FROM AssignmentSubmission s JOIN s.assignment a JOIN a.lesson l JOIN l.course c
             WHERE l.deletedAt IS NULL AND c.deletedAt IS NULL AND s.status IN :statuses
-              AND (:courseId IS NULL OR c.id = :courseId)
+              AND s.checkResult IN :checks AND (:courseId IS NULL OR c.id = :courseId)
             """)
     Page<AssignmentSubmission> search(@Param("statuses") Collection<AssignmentSubmission.Status> statuses,
+                                      @Param("checks") Collection<AssignmentSubmission.Check> checks,
                                       @Param("courseId") UUID courseId, Pageable pageable);
 }
