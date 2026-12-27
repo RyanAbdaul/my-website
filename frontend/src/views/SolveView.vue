@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import ClassFight from '@/components/pixel/ClassFight.vue'
@@ -10,13 +10,15 @@ import CodeEditor from '@/components/site/CodeEditor.vue'
 import Phrase from '@/components/site/Phrase.vue'
 import { api } from '@/lib/api'
 import { LEVEL_CLASS, LEVEL_TEXT, STATUS_CLASS, STATUS_TEXT, taskOf } from '@/lib/assignments'
-import { currentTask, plainTitle, statusOf } from '@/lib/duel'
+import { currentTask, isSolved, monsterFor, plainTitle, statusOf } from '@/lib/duel'
 import { formatDate } from '@/lib/format'
 import { plural, t } from '@/lib/i18n'
-import type { LessonExtras, Submission } from '@/lib/types'
+import { MONSTERS } from '@/lib/monsters'
+import type { LessonExtras, Submission, SubmissionStatus } from '@/lib/types'
 
 /** One assignment on the whole screen: the question on the left, the code on the right. */
 const route = useRoute()
+const router = useRouter()
 const lessonId = computed(() => String(route.params.lessonId))
 const extras = ref<LessonExtras | null>(null)
 const error = ref('')
@@ -38,7 +40,24 @@ watch(lessonId, () => {
   void load()
 }, { immediate: true })
 
-const tasks = computed(() => (extras.value?.assignments ?? []).map(taskOf))
+const tasks = computed(() => (extras.value?.assignments ?? []).map(taskOf).map((task) => ({ ...task, statuses: pretend.value[task.id] ?? task.statuses })))
+/** On the developer's machine only: reviews that exist on this page alone, to see the fight without sending anything. */
+const TRY = import.meta.env.DEV && { note: 'Only on localhost, nothing is saved:', approve: 'Approve', reject: 'Reject', boss: 'Next boss', reset: 'Reset' }
+const pretend = ref<Record<string, SubmissionStatus[]>>({})
+const boss = ref<number>()
+function review(status: 'APPROVED' | 'NEEDS_WORK') {
+  const task = tasks.value[place.value]!
+  const before = task.statuses.filter((old) => old !== 'PENDING' && (old !== 'APPROVED' || status === 'APPROVED'))
+  pretend.value = { ...pretend.value, [task.id]: [status, ...before] }
+  // On to the next one, so the whole class is a few clicks.
+  if (status === 'APPROVED') {
+    const open = tasks.value.find((other) => !isSolved(other))
+    if (open) void router.replace({ name: 'assignment', params: { lessonId: lessonId.value, assignmentId: open.id }, query: route.query })
+  }
+}
+function reset() {
+  pretend.value = Object.fromEntries(tasks.value.map((task) => [task.id, []]))
+}
 const assignment = computed(() => {
   const id = route.params.assignmentId || currentTask(tasks.value)?.id
   return extras.value?.assignments.find((item) => item.id === id)
@@ -123,7 +142,14 @@ const backText = computed(() => (toVideo.value ? t('Back to the course') : t('Ba
 
     <main v-else-if="extras && assignment" class="split">
       <section class="pane question" :aria-label="t('Question')">
-        <ClassFight :key="lessonId" :lesson-id="lessonId" :tasks="tasks" class="duel" />
+        <ClassFight :key="lessonId" :lesson-id="lessonId" :tasks="tasks" :boss="boss" class="duel" />
+        <div v-if="TRY" class="try" dir="ltr">
+          <span class="s-small s-muted">{{ TRY.note }}</span>
+          <button type="button" class="s-btn s-btn-sm" @click="review('APPROVED')">{{ TRY.approve }}</button>
+          <button type="button" class="s-btn s-btn-sm" @click="review('NEEDS_WORK')">{{ TRY.reject }}</button>
+          <button type="button" class="s-btn s-btn-sm" @click="boss = ((boss ?? monsterFor(lessonId)) + 1) % MONSTERS.length">{{ TRY.boss }}</button>
+          <button type="button" class="s-btn s-btn-sm" @click="reset">{{ TRY.reset }}</button>
+        </div>
 
         <div class="chips">
           <span class="s-chip" :class="LEVEL_CLASS[assignment.level]">{{ t(LEVEL_TEXT[assignment.level]) }}</span>
@@ -216,6 +242,7 @@ const backText = computed(() => (toVideo.value ? t('Back to the course') : t('Ba
 .question > * { min-width: 0; }
 /* From edge to edge. */
 .duel { margin: -1.25rem calc(-1 * clamp(1rem, 2vw, 1.75rem)) .25rem; box-shadow: none; border-bottom: 4px solid var(--color-line); }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: .5rem; border: 2px dashed var(--color-muted-ink); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .name { margin: 0; font-weight: 600; font-size: clamp(1.9rem, 2.6vw, 2.5rem); line-height: 1.05; }
 [dir='rtl'] .name { line-height: 1.25; }

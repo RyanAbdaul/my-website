@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /** Lesson completion and "continue where you left off". */
@@ -37,6 +38,8 @@ class LearningService {
             return created;
         });
         ActivityNote.about(lesson.getTitle() + (complete ? ": watched" : ": not watched yet"));
+        if (!complete) progress.setCompletedAt(null);
+        else if (!Boolean.TRUE.equals(progress.getIsComplete())) progress.setCompletedAt(Instant.now());
         progress.setIsComplete(complete);
         progressRepo.save(progress);
         return progress(studentId, courseId);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PaymentForm from '@/components/site/PaymentForm.vue'
@@ -48,13 +48,32 @@ onMounted(async () => {
       api<boolean>(`/enrollments/courses/${courseId}/me`).catch(() => false),
       refreshPayment(),
     ])
-    if (enrolled || Number(details.price) === 0) return void router.replace(`/courses/${courseId}`)
+    // The first visit after the approval is for the treasure chest; after that the course page is more useful.
+    const fresh = enrolled && payment.value?.status === 'APPROVED' && !opened(payment.value.id)
+    if (!fresh && (enrolled || Number(details.price) === 0)) return void router.replace(`/courses/${courseId}`)
     // Approved once, but access was removed since: they can buy it again.
-    if (payment.value?.status === 'APPROVED') payment.value = null
+    if (!enrolled && payment.value?.status === 'APPROVED') payment.value = null
     course.value = details
     options.value = paymentOptions
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : t('Could not load the checkout.')
+  }
+})
+
+const chestKey = (id: string) => `chest-opened:${id}`
+function opened(id: string) {
+  try {
+    return localStorage.getItem(chestKey(id)) !== null
+  } catch {
+    return true
+  }
+}
+watch(() => payment.value?.status === 'APPROVED' && course.value && payment.value.id, (id) => {
+  if (!id) return
+  try {
+    localStorage.setItem(chestKey(id), 'yes')
+  } catch {
+    /* storage blocked: next time the course page opens */
   }
 })
 
@@ -71,7 +90,7 @@ async function send(form: FormData) {
       <RouterLink :to="`/courses/${courseId}`" class="s-back"><PixelIcon name="left" />{{ t('Back to the course') }}</RouterLink>
 
       <!-- Sent: waiting for approval, or approved -->
-      <PaymentStatusCard v-if="payment && (payment.status === 'PENDING' || payment.status === 'APPROVED')" :payment="payment" :review-time="options?.reviewTime ?? '24–48 hours'" />
+      <PaymentStatusCard v-if="payment && (payment.status === 'PENDING' || payment.status === 'APPROVED')" :payment="payment" :cover="course?.thumbnailLink" :review-time="options?.reviewTime ?? '24–48 hours'" />
 
       <!-- Not accepted: say why before asking again -->
       <div v-else-if="payment && !retrying" class="s-card s-card-pad refused">

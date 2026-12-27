@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import CourseCard from '@/components/site/CourseCard.vue'
 import BugFight from '@/components/pixel/BugFight.vue'
+import LivingSky from '@/components/pixel/LivingSky.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
@@ -40,6 +41,7 @@ const steps = [
 <template>
   <PinnedStrip show="announcements" />
   <section class="hero">
+    <LivingSky />
     <div class="s-container hero-grid">
       <div class="copy">
         <h1 class="s-h1">{{ t('Master the basics.') }}<br />{{ t('Put AI to work.') }}</h1>
@@ -136,7 +138,7 @@ const steps = [
 </template>
 
 <style scoped>
-.hero { position: relative; overflow: hidden; background: var(--color-canvas) url('@/assets/pixel/sky.png') center bottom 48px / 2560px 760px repeat-x; image-rendering: pixelated; }
+.hero { position: relative; overflow: hidden; background: var(--color-canvas); }
 .hero-grid { position: relative; display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem; min-height: min(46rem, calc(100svh - 4.5rem)); padding-bottom: 64px; }
 .copy { position: relative; z-index: 2; align-self: center; padding-block: 2.5rem 9.5rem; }
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 0; margin-inline-start: -4px; }
@@ -148,7 +150,7 @@ const steps = [
 .hero-ground { position: absolute; z-index: 1; inset: auto 0 0; height: 64px; border-bottom: 4px solid var(--color-line); }
 @media (max-width: 860px) {
   /* Phones: the big character fills the ground, so the fight gets a tunnel underneath it. */
-  .hero { --tunnel: 168px; background-position: center bottom calc(48px + var(--tunnel)); }
+  .hero { --tunnel: 168px; }
   .hero::after { content: ''; position: absolute; inset: auto 0 0; height: var(--tunnel); background: linear-gradient(var(--color-line) 0 4px, transparent 4px), url('@/assets/pixel/edge.png') 0 100% / 64px 16px repeat-x, var(--color-well); image-rendering: pixelated; }
   .hero-ground { bottom: var(--tunnel); }
   .bug-fight, [dir='rtl'] .bug-fight { z-index: 1; left: -16px; bottom: 16px; width: 1920px; }

@@ -9,6 +9,7 @@ import com.ryan.personal_website_backend.freelance.ServiceBilling;
 import com.ryan.personal_website_backend.identity.StudentRef;
 import com.ryan.personal_website_backend.payment.PaymentMethod;
 import com.ryan.personal_website_backend.payment.PaymentQueries;
+import com.ryan.personal_website_backend.payment.PaymentReviewed;
 import com.ryan.personal_website_backend.payment.PaymentStats;
 import com.ryan.personal_website_backend.payment.PaymentStatus;
 import com.ryan.personal_website_backend.payment.PaymentSubmitted;
@@ -196,6 +197,7 @@ class PaymentService implements PaymentQueries, TodaySource {
         payment.setStatus(PaymentStatus.APPROVED);
         payment.setAdminNote(request == null ? null : blankToNull(request.note()));
         payment.setReviewedAt(Instant.now());
+        tell(payment);
         return admin(payment);
     }
 
@@ -206,6 +208,7 @@ class PaymentService implements PaymentQueries, TodaySource {
         payment.setStatus(PaymentStatus.REJECTED);
         payment.setAdminNote(request.reason().trim());
         payment.setReviewedAt(Instant.now());
+        tell(payment);
         return admin(payment);
     }
 
@@ -226,7 +229,12 @@ class PaymentService implements PaymentQueries, TodaySource {
         }
         payment.setRefundedAt(Instant.now());
         if (payment.getReviewedAt() == null) payment.setReviewedAt(payment.getRefundedAt());
+        tell(payment);
         return admin(payment);
+    }
+
+    private void tell(PaymentRequest p) {
+        events.publishEvent(new PaymentReviewed(p.getStudentId(), p.getCourseId(), p.getServiceRequestId(), p.getStudentEmail(), p.getCourseTitle(), p.getStatus()));
     }
 
     // ------------------------------------------------------------ settings

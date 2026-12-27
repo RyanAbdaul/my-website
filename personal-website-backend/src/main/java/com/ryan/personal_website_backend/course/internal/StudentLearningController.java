@@ -26,6 +26,8 @@ class StudentLearningController {
     private final LearningService learning;
     private final ReviewService reviews;
     private final AccessCodeService accessCodes;
+    private final CertificateService certificates;
+    private final LearningWeek week;
     private final Viewer viewer;
 
     @GetMapping("/enrollments/me")
@@ -66,6 +68,28 @@ class StudentLearningController {
     CourseProgressResponse setLastLesson(@PathVariable UUID courseId, @Valid @RequestBody LastLessonRequest request,
                                          Authentication authentication) {
         return learning.setLastLesson(viewer.studentId(authentication), courseId, request.lessonId());
+    }
+
+    /** Makes the certificate the first time, and gives back the same one after that. */
+    @PostMapping("/progress/course/{courseId}/certificate")
+    CertificateView certificate(@PathVariable UUID courseId, Authentication authentication) {
+        return certificates.issue(viewer.studentId(authentication), courseId);
+    }
+
+    /** For everyone who was sent the link. */
+    @GetMapping("/course-certificates/{id}")
+    CertificateView certificate(@PathVariable UUID id) {
+        return certificates.get(id);
+    }
+
+    @GetMapping("/learning/week")
+    WeekView week(Authentication authentication) {
+        return week.of(viewer.studentId(authentication));
+    }
+
+    @PutMapping("/learning/week")
+    WeekView setGoal(@Valid @RequestBody WeeklyGoalRequest request, Authentication authentication) {
+        return week.setGoal(viewer.studentId(authentication), request.goal());
     }
 
     @GetMapping({"/reviews/course/{courseId}", "/courses/{courseId}/reviews"})

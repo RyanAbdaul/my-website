@@ -48,6 +48,15 @@ test('chosen covers and uploaded pictures are used', async () => {
   assert.equal(tag(await visit(`/courses/${ID}`), 'og:image'), `${SITE}/api/uploads/courses/a.webp`)
 })
 
+test('a shared certificate says who finished what', async () => {
+  api({ [`/api/course-certificates/${ID}`]: { studentName: 'Mona <b>', courseTitle: 'Python for Beginners', lessonCount: 59 } })
+  const html = await visit(`/certificates/${ID}`)
+  assert.equal(tag(html, 'og:title'), 'Mona &#60;b&#62; finished Python for Beginners')
+  assert.match(tag(html, 'og:image'), /\/share\/python-/)
+  api({})
+  assert.equal(tag(await visit(`/certificates/${ID}`), 'og:title'), 'Courses')
+})
+
 test('articles, shorts and the About page', async () => {
   api({
     [`/api/articles/${ID}`]: { title: "DON'T USE NOT IN", content: '# Why\n\nIt `fails`.', tags: ['sql'] },

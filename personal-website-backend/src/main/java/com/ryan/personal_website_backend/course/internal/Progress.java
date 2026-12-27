@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /** Whether a student finished a lesson. */
@@ -36,4 +37,8 @@ class Progress {
 
     @Column(name = "is_complete", nullable = false)
     private Boolean isComplete;
+
+    /** Null when it isn't finished, or was before this was kept. */
+    @Column(name = "completed_at")
+    private Instant completedAt;
 }

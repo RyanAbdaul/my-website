@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import NewsToast from './components/site/NewsToast.vue'
+import PageWipe from './components/pixel/PageWipe.vue'
 import ClosedSite from './components/site/ClosedSite.vue'
 import { isAdmin, verifyAdminAccess } from './lib/auth'
 import { t } from './lib/i18n'
@@ -25,6 +27,8 @@ watch(stopped, (on) => {
 
 <template>
   <RouterView />
+  <PageWipe />
+  <NewsToast v-if="!inAdmin" />
   <Teleport to="body">
     <ClosedSite v-if="stopped" :status="serverDown ? null : siteStatus" />
     <RouterLink v-else-if="siteClosed && isAdmin && !inAdmin" to="/admin/site-status" class="only-you">{{ t('Closed for visitors. Only you can see the site.') }}</RouterLink>

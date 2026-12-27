@@ -52,6 +52,13 @@ export async function describe(pathname, load) {
     return { title: project.title, description: summary(project.description || project.purpose), ...(isPictureUrl(project.imagePath) ? { image: project.imagePath } : cardFor(`${project.title} ${(project.technologies ?? []).join(' ')}`)) }
   }
 
+  const [, certificateId] = path.match(/^\/certificates\/([0-9a-f-]{36})$/i) ?? []
+  if (certificateId) {
+    const certificate = await load(`/course-certificates/${certificateId}`)
+    if (!certificate?.courseTitle) return PAGES['/courses']
+    return { title: `${certificate.studentName} finished ${certificate.courseTitle}`, description: `A certificate for finishing every video of the course ${certificate.courseTitle}.`, ...cardFor(certificate.courseTitle) }
+  }
+
   const [, kind, id] = path.match(/^\/(courses|articles|videos|events|feeds)\/([0-9a-f-]{36})(?:\/|$)/i) ?? []
   if (!id) return null
   const item = await load(`/${kind === 'videos' ? 'articles' : kind}/${id}`)

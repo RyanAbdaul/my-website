@@ -61,6 +61,7 @@ function countsOf(item: BoardCourse) {
       <template v-else-if="!route.params.courseId">
         <h1 class="s-h1">{{ t('Assignments') }}</h1>
         <p class="s-lead">{{ t('Know a topic already? Skip the video and prove it. Every class has a monster, and each approved answer hits it.') }}</p>
+        <RouterLink to="/monsters" class="s-btn album">{{ t('Monster album') }}</RouterLink>
       </template>
     </div>
   </section>
@@ -109,6 +110,7 @@ function countsOf(item: BoardCourse) {
 
 <style scoped>
 .list { display: grid; gap: 1.75rem; }
+.album { margin-top: 1.25rem; }
 .list > * { min-width: 0; }
 .course-title { margin-top: 1.25rem; font-size: clamp(2.5rem, 5.5vw, 4.25rem); }
 .section + .section { margin-top: 3.5rem; }

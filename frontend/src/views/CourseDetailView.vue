@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CourseMap from '@/components/pixel/CourseMap.vue'
 import CurriculumList from '@/components/site/CurriculumList.vue'
 import VideoFrame from '@/components/site/VideoFrame.vue'
 import CourseCover from '@/components/pixel/CourseCover.vue'
@@ -10,7 +11,7 @@ import { api } from '@/lib/api'
 import { currentUser, isAdmin, isSignedIn } from '@/lib/auth'
 import { duration, formatDate, price } from '@/lib/format'
 import { plural, t } from '@/lib/i18n'
-import type { Course, Lesson, MyPayment, Review, Section } from '@/lib/types'
+import type { Course, CourseProgress, Lesson, MyPayment, Review, Section } from '@/lib/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,8 +65,28 @@ onMounted(async () => {
     ])
     enrolled.value = isEnrolled
     payments.value = mine
+    if (isEnrolled) progress.value = await api<CourseProgress>(`/progress/course/${courseId}/me`).catch(() => null)
   }
 })
+
+// ------------------------------------------------------------ the map
+const progress = ref<CourseProgress | null>(null)
+const completed = computed(() => new Set(progress.value?.completedLessonIds ?? []))
+/** On a phone the map runs down the page: a piece of it first, the rest on demand. */
+const narrow = window.matchMedia('(max-width: 760px)')
+const phone = ref(narrow.matches)
+const wholeMap = ref(false)
+const onWidth = () => (phone.value = narrow.matches)
+onMounted(() => narrow.addEventListener('change', onWidth))
+onBeforeUnmount(() => narrow.removeEventListener('change', onWidth))
+const buy = ref<HTMLElement>()
+const toBuy = () => buy.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+/** What someone may watch opens; anything else shows how to get it. */
+function visit(lesson: Lesson) {
+  if (enrolled.value || isAdmin.value) void router.push({ name: 'course-content', params: { courseId }, query: { lesson: lesson.id } })
+  else if (lesson.locked) toBuy()
+  else preview.value = lesson
+}
 
 const onKey = (event: KeyboardEvent) => {
   if (event.key === 'Escape') preview.value = null
@@ -136,7 +157,7 @@ async function submitReview() {
           </template>
         </div>
 
-        <aside v-if="course" class="s-card buy">
+        <aside v-if="course" ref="buy" class="s-card buy">
           <CourseCover :title="course.title" :image="course.thumbnailLink" class="thumb" />
           <div class="s-card-pad">
             <p v-if="enrolled" class="amount owned"><PixelIcon name="check" :scale="3" />{{ t('You\'re enrolled') }}</p>
@@ -180,7 +201,11 @@ async function submitReview() {
 
     <section v-if="sections.length" class="s-container content">
       <h2 class="s-h2">{{ t('What you\'ll watch') }}</h2>
-      <CurriculumList :sections="sections" style="margin-top: 1.25rem" @preview="(lesson) => (preview = lesson)" />
+      <div class="s-card world" :class="{ whole: wholeMap }">
+        <CourseMap :key="phone ? 'phone' : 'wide'" :tall="phone" :sections="sections" :completed="completed" :current-id="progress?.lastLessonId" @open="visit" @gate="toBuy" @ending="router.push({ name: 'course-content', params: { courseId } })" />
+        <button v-if="phone && !wholeMap" type="button" class="s-btn s-btn-sm more" @click="wholeMap = true">{{ t('Show the whole map') }}</button>
+      </div>
+      <CurriculumList :sections="sections" style="margin-top: 1.75rem" @preview="(lesson) => (preview = lesson)" />
     </section>
 
     <section id="reviews" class="s-container content">
@@ -233,6 +258,12 @@ async function submitReview() {
 .code-form .s-input { min-width: 0; padding: .6rem .8rem; text-transform: uppercase; }
 .content { margin-top: 4rem; }
 .content > * { max-width: 52rem; }
+.content > .world { position: relative; max-width: none; margin: 1.5rem var(--px) 0; overflow: hidden; }
+@media (max-width: 760px) {
+  .world:not(.whole) { height: 30rem; }
+  .world:not(.whole)::after { content: ''; position: absolute; inset: auto 0 0; height: 4.75rem; background: repeating-conic-gradient(var(--color-canvas) 0 25%, transparent 0 50%) 0 0 / 8px 8px, linear-gradient(transparent 0 35%, var(--color-canvas) 35%); pointer-events: none; }
+  .more { position: absolute; z-index: 5; bottom: .6rem; inset-inline: 0; width: max-content; margin-inline: auto; }
+}
 .review-form { margin: 1.5rem 0; }
 .reviews { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
 .stars { display: flex; gap: .35rem; color: #6d55a3; }

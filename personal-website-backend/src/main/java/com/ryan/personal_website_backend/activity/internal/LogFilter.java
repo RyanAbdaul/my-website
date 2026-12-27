@@ -29,7 +29,7 @@ class LogFilter extends OncePerRequestFilter {
     }
 
     private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
-    private static final Set<String> IGNORED = Set.of("POST /site/events", "POST /services/requests/{id}/changes/preview");
+    private static final Set<String> IGNORED = Set.of("POST /site/events", "POST /services/requests/{id}/changes/preview", "POST /news/me/read");
     private static final String LOGIN = "POST /auth/login";
 
     private static final Map<String, Known> KNOWN = Map.ofEntries(
@@ -47,6 +47,8 @@ class LogFilter extends OncePerRequestFilter {
             Map.entry("PUT /progress/lesson/{lessonId}/me", new Known(LogKind.LEARNING, "Marked a video")),
             Map.entry("POST /assignments/{assignmentId}/submissions", new Known(LogKind.LEARNING, "Sent code for review")),
             Map.entry("GET /lessons/{lessonId}/resources/{resourceId}/file", new Known(LogKind.LEARNING, "Downloaded a file")),
+            Map.entry("POST /progress/course/{courseId}/certificate", new Known(LogKind.LEARNING, "Finished a course and made the certificate")),
+            Map.entry("PUT /learning/week", new Known(LogKind.LEARNING, "Chose a weekly goal")),
             Map.entry("POST /reviews", new Known(LogKind.LEARNING, "Reviewed a course")),
             Map.entry("POST /feeds/{id}/comments", new Known(LogKind.LEARNING, "Commented on a short")),
             Map.entry("POST /events/{id}/signup", new Known(LogKind.LEARNING, "Signed up for an event")),

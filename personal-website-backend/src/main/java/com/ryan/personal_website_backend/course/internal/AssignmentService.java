@@ -1,6 +1,7 @@
 package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.course.AssignmentQueries;
+import com.ryan.personal_website_backend.course.AssignmentReviewed;
 import com.ryan.personal_website_backend.course.AssignmentSubmitted;
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
@@ -250,11 +251,15 @@ class AssignmentService implements AssignmentQueries {
     AdminSubmissionDetail review(UUID submissionId, SubmissionReviewRequest request) {
         AssignmentSubmission s = submissionRepo.findLive(submissionId)
                 .orElseThrow(() -> new NotFoundException("Submission not found."));
-        s.setStatus(AssignmentSubmission.Status.valueOf(request.status()));
+        var status = AssignmentSubmission.Status.valueOf(request.status());
+        boolean news = status != s.getStatus();
+        s.setStatus(status);
         s.setFeedback(request.feedback().trim());
         s.setCorrectedSolution(blankToNull(request.correctedSolution()));
         s.setReviewedAt(Instant.now());
-        ActivityNote.about(s.getAssignment().getTitle());
+        Assignment a = s.getAssignment();
+        if (news) events.publishEvent(new AssignmentReviewed(s.getStudentId(), a.getLesson().getId(), a.getId(), a.getTitle(), status == AssignmentSubmission.Status.APPROVED));
+        ActivityNote.about(a.getTitle());
         return submission(submissionId);
     }
 
