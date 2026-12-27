@@ -20,7 +20,7 @@ import { FILM_W, STAGE_H, STAGE_W } from '@/lib/stage'
  * The fight of one class. A review that came in since the last visit is played once, as a blow, and then the bars go
  * down. The last blow is a short film on the whole screen.
  */
-const props = defineProps<{ lessonId: string; tasks: Task[]; /** Another boss than the class's own, to try them out. */ boss?: number }>()
+const props = defineProps<{ lessonId: string; tasks: Task[]; }>()
 
 /** How long they face each other before a blow. */
 const BREATH = 10
@@ -128,7 +128,7 @@ function skip() {
   resting()
 }
 
-const monster = computed(() => props.boss ?? monsterFor(props.lessonId))
+const monster = computed(() => monsterFor(props.lessonId))
 const name = computed(() => t(MONSTERS[monster.value]!.label))
 const you = computed(() => heroHealth(shown.value, total.value, healed.value))
 const its = computed(() => monsterHealth(shown.value, total.value))
