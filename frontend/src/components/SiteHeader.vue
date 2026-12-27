@@ -18,21 +18,19 @@ const account = ref<HTMLElement>()
 const exploreOpen = ref(false)
 const explore = ref<HTMLElement>()
 
-/** What people come for has its own place in the bar; what they browse is together under Explore. */
-const first = computed(() => [
+/** What people come for has its own place in the bar; what they browse is together under Explore, at the end. */
+const links = computed(() => [
   { to: '/courses', label: key('Courses') },
   // It lists the courses someone has, so only with an account.
   ...(isSignedIn.value ? [{ to: '/assignments', label: key('Assignments') }] : []),
+  { to: '/services', label: key('Services') },
+  { to: '/about', label: key('About') },
 ])
 const browse = [
   { to: '/feeds', label: key('Feeds'), text: key('One idea in under a minute'), item: ITEMS.phone },
   { to: '/videos', label: key('Videos'), text: key('What I learned making them'), item: ITEMS.idea },
   { to: '/articles', label: key('Articles'), text: key('Worth reading slowly'), item: ITEMS.book },
   { to: '/events', label: key('Events'), text: key('Join live and ask me'), item: ITEMS.rocket },
-]
-const last = [
-  { to: '/services', label: key('Services') },
-  { to: '/about', label: key('About') },
 ]
 /** The language to switch to, named in that language so its readers recognise it. */
 const other = computed(() => (lang.value === 'ar' ? ({ lang: 'en', name: 'English' } as const) : ({ lang: 'ar', name: 'العربية' } as const)))
@@ -86,7 +84,7 @@ onBeforeUnmount(() => {
       </RouterLink>
 
       <nav class="nav" :class="{ open: menuOpen }" :aria-label="t('Main')">
-        <RouterLink v-for="link in first" :key="link.to" :to="link.to" class="link" :class="{ active: isActive(link.to) }">{{ t(link.label) }}</RouterLink>
+        <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="link" :class="{ active: isActive(link.to) }">{{ t(link.label) }}</RouterLink>
         <div ref="explore" class="explore" @focusout="onLeave">
           <button type="button" class="link" :class="{ active: browse.some((link) => isActive(link.to)), on: exploreOpen }" :aria-expanded="exploreOpen" aria-controls="explore" @click="exploreOpen = !exploreOpen">{{ t('Explore') }}<PixelIcon :name="exploreOpen ? 'up' : 'down'" :scale="1.5" /></button>
           <div id="explore" class="tiles" :class="{ open: exploreOpen }">
@@ -96,7 +94,6 @@ onBeforeUnmount(() => {
             </RouterLink>
           </div>
         </div>
-        <RouterLink v-for="link in last" :key="link.to" :to="link.to" class="link" :class="{ active: isActive(link.to) }">{{ t(link.label) }}</RouterLink>
         <RouterLink v-if="isSignedIn" to="/learn" class="link mobile-only" :class="{ active: isActive('/learn') }">{{ t('My learning') }}</RouterLink>
         <RouterLink v-if="isSignedIn" to="/projects" class="link mobile-only" :class="{ active: isActive('/projects') }">{{ t('My projects') }}</RouterLink>
         <RouterLink v-if="!isSignedIn" :to="{ path: '/auth', query: { mode: 'register', redirect: redirectTarget } }" class="link mobile-only">{{ t('Sign up') }}</RouterLink>
@@ -150,7 +147,7 @@ onBeforeUnmount(() => {
 
 /* Like the bag in a game: everything in it has its picture. */
 .explore { position: relative; }
-.tiles { --px: 4px; display: none; position: absolute; z-index: 5; top: calc(100% + 1rem); inset-inline-start: -1rem; grid-template-columns: repeat(2, 17rem); gap: .5rem; padding: .75rem; background: var(--color-surface); box-shadow: var(--outline), inset 0 -4px 0 #1f1044; }
+.tiles { --px: 4px; display: none; position: absolute; z-index: 5; top: calc(100% + 1rem); inset-inline-end: -1rem; grid-template-columns: repeat(2, 16rem); gap: .5rem; padding: .75rem; background: var(--color-surface); box-shadow: var(--outline), inset 0 -4px 0 #1f1044; }
 .tiles.open { display: grid; animation: drop .16s steps(4); }
 @keyframes drop { from { transform: translateY(-14px); opacity: 0; } }
 .tile { display: flex; align-items: center; gap: .9rem; min-width: 0; padding: .6rem; color: var(--color-ink); text-decoration: none; }
