@@ -5,7 +5,9 @@ import CourseCover from '@/components/pixel/CourseCover.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import ProgressTrail from '@/components/pixel/ProgressTrail.vue'
 import BillDownload from '@/components/site/BillDownload.vue'
+import CertificateButton from '@/components/site/CertificateButton.vue'
 import ProjectList from '@/components/site/ProjectList.vue'
+import WeekFire from '@/components/site/WeekFire.vue'
 import { api } from '@/lib/api'
 import { currentUser, verifyAdminAccess } from '@/lib/auth'
 import { formatDate, price } from '@/lib/format'
@@ -93,6 +95,8 @@ async function changePassword() {
     </div>
   </section>
 
+  <section v-if="courses?.length" class="s-container" style="margin-bottom: 2.5rem"><WeekFire /></section>
+
   <section v-if="projects.length" id="projects" class="s-container" style="margin-bottom: 2.5rem">
     <div class="s-card s-card-pad">
       <h2 class="s-h3">{{ t('My projects') }}</h2>
@@ -115,9 +119,12 @@ async function changePassword() {
           <ProgressTrail class="trail" :percent="percent(item)" :label="t('{percent}% complete', { percent: percent(item) })" />
           <p class="s-small s-muted" style="margin: .5rem 0 0">{{ t('{done} of {total} videos done', { done: item.completedLessons, total: item.course.lessonCount }) }}</p>
         </div>
-        <RouterLink :to="{ name: 'course-content', params: { courseId: item.course.id } }" class="s-btn s-btn-primary">
-          {{ item.completedLessons ? t('Continue') : t('Start') }}
-        </RouterLink>
+        <div class="go">
+          <CertificateButton v-if="percent(item) >= 100" :course-id="item.course.id" primary />
+          <RouterLink :to="{ name: 'course-content', params: { courseId: item.course.id } }" class="s-btn" :class="{ 's-btn-primary': percent(item) < 100 }">
+            {{ item.completedLessons ? t('Continue') : t('Start') }}
+          </RouterLink>
+        </div>
       </article>
     </div>
   </section>
@@ -203,6 +210,7 @@ async function changePassword() {
 .mine { display: grid; grid-template-columns: 13rem 1fr auto; gap: 1.75rem; align-items: center; padding-inline-end: 1.5rem; }
 .cover { align-self: stretch; aspect-ratio: auto; min-height: 9rem; border-inline-end: 4px solid var(--color-line); }
 .info { padding-block: 1.25rem 1.4rem; min-width: 0; }
+.go { display: grid; gap: .35rem; }
 .trail { max-width: 30rem; margin-top: .5rem; }
 @media (max-width: 760px) { .mine { grid-template-columns: 1fr; gap: 0; padding: 0 1.25rem 1.4rem; } .cover { display: none; } }
 .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.75rem; margin-top: 3rem; align-items: start; }

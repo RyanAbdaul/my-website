@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ChestOpening from '@/components/pixel/ChestOpening.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { formatDate, price } from '@/lib/format'
@@ -11,7 +12,7 @@ import BillDownload from './BillDownload.vue'
 import Phrase from './Phrase.vue'
 
 /** Where a sent payment is: sent, being checked, course open. With `service`, it paid for one instead, and `bill` is the whole project's. */
-const props = defineProps<{ payment: MyPayment; reviewTime: string; service?: boolean; bill?: Bill | null }>()
+const props = defineProps<{ payment: MyPayment; reviewTime: string; service?: boolean; /** The picture of the course that was paid for. */ cover?: string | null; bill?: Bill | null }>()
 const emit = defineEmits<{ billed: [] }>()
 const approved = computed(() => props.payment.status === 'APPROVED')
 const theBill = computed<Bill | null | undefined>(() => (props.service ? props.bill : { title: props.payment.courseTitle, lines: [], payments: [props.payment], name: currentUser.value?.name }))
@@ -24,8 +25,9 @@ const currentStage = computed(() => (approved.value ? 2 : 1))
 </script>
 
 <template>
-  <div class="s-card status">
-    <div class="s-perch"><PixelMascot :key="payment.status" :pose="approved ? 'cheer' : 'read'" :scale="5" /></div>
+  <div class="s-card status" :class="{ opened: approved && !service }">
+    <ChestOpening v-if="approved && !service" class="treasure" :title="payment.courseTitle" :image="cover" />
+    <div v-else class="s-perch"><PixelMascot :key="payment.status" :pose="approved ? 'cheer' : 'read'" :scale="5" /></div>
     <div aria-live="polite">
       <h1 class="s-h2">{{ approved ? (service ? t('Your payment arrived. Thank you!') : t('Approved! Your course is open')) : t('Waiting for approval') }}</h1>
       <p v-if="service" class="s-lead"><Phrase :text="approved ? key('We received your {method} transfer of {price}, sent on {date}.') : key('We\'re checking your {method} transfer of {price}, sent on {date}. It takes up to {time}.')">
@@ -67,6 +69,8 @@ const currentStage = computed(() => (approved.value ? 2 : 1))
 <style scoped>
 .status { position: relative; margin-top: 9rem; padding: clamp(2rem, 6vw, 3.25rem) clamp(1.25rem, 5vw, 3rem); text-align: center; }
 .status .s-perch { left: 50%; transform: translateX(-50%); }
+.status.opened { margin-top: 1.75rem; padding-top: 0; }
+.treasure { margin: 0 calc(-1 * clamp(1.25rem, 5vw, 3rem)) 2rem; border-bottom: 4px solid var(--color-line); }
 .s-lead { margin-inline: auto; }
 .stages { list-style: none; margin: 2.25rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); font-family: var(--font-pixel); font-weight: 450; font-size: 1.35rem; line-height: 1; color: var(--color-muted-ink); }
 .stages li { position: relative; display: grid; justify-items: center; gap: .9rem; }

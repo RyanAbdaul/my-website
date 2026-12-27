@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CertificateButton from '@/components/site/CertificateButton.vue'
 import LessonExtrasPanel from '@/components/site/LessonExtrasPanel.vue'
 import VideoFrame from '@/components/site/VideoFrame.vue'
+import CourseEnding from '@/components/pixel/CourseEnding.vue'
+import CourseMapWindow from '@/components/pixel/CourseMapWindow.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import ProgressTrail from '@/components/pixel/ProgressTrail.vue'
@@ -10,7 +13,8 @@ import { api } from '@/lib/api'
 import { isAdmin, isSignedIn } from '@/lib/auth'
 import { duration } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import type { Course, CourseProgress, Lesson, Section } from '@/lib/types'
+import type { BoardCourse, BoardTask, Course, CourseProgress, Lesson, Section } from '@/lib/types'
+import { forgetWatched } from '@/lib/watched'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,6 +56,7 @@ onMounted(async () => {
       const progress = await api<CourseProgress>(`/progress/course/${courseId}/me`).catch(() => null)
       completed.value = new Set(progress?.completedLessonIds ?? [])
       resume = progress?.lastLessonId ?? null
+      void loadTasks()
     }
     const requested = route.query.lesson as string | undefined
     const firstOpen = lessons.value.find((l) => !l.locked && !completed.value.has(l.id)) ?? lessons.value.find((l) => !l.locked)
@@ -63,12 +68,72 @@ onMounted(async () => {
 
 watch(currentId, (id) => {
   if (!id) return
+  nextWaits = false
+  showEnding()
   void router.replace({ query: { lesson: id, tab: route.query.lesson === id ? route.query.tab : undefined } })
   outlineOpen.value = false
+  mapOpen.value = false
   if (canTrack.value && !current.value?.locked) {
     api(`/progress/course/${courseId}/last-lesson`, { method: 'PUT', body: JSON.stringify({ lessonId: id }) }).catch(() => undefined)
   }
 })
+
+// ------------------------------------------------------------ the map
+const tasks = ref<Map<string, BoardTask[]>>()
+async function loadTasks() {
+  if (!lessons.value.some((lesson) => lesson.assignmentCount)) return
+  const board = await api<BoardCourse[]>('/assignments/board').catch(() => null)
+  const mine = board?.find((item) => item.courseId === courseId)
+  if (mine) tasks.value = new Map(mine.classes.map((item) => [item.lessonId, item.assignments]))
+}
+/** A monster may have been beaten in the meantime. */
+const onReturn = () => document.visibilityState === 'visible' && canTrack.value && void loadTasks()
+onMounted(() => document.addEventListener('visibilitychange', onReturn))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onReturn))
+
+const mapOpen = ref(false)
+/** The video that was just finished: the map comes up for a moment and he walks on from there. */
+const walkFrom = ref<string | null>(null)
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** The next video opens right away, so it has loaded by the time he arrives. */
+function walkOn() {
+  if (!next.value) return
+  if (!calm) walkFrom.value = currentId.value
+  currentId.value = next.value.id
+}
+const toCoursePage = () => void router.push(`/courses/${courseId}`)
+
+// ------------------------------------------------------------ done with a video, and with the course
+const finished = computed(() => lessons.value.length > 0 && lessons.value.every((lesson) => completed.value.has(lesson.id)))
+const ending = ref(false)
+/** The last video counts as watched a little before it ends; the film waits for its last words. */
+let endingWaits = false
+/** The same for the walk to the next video. */
+let nextWaits = false
+function onWatched(lesson: Lesson) {
+  if (!canTrack.value || completed.value.has(lesson.id)) return
+  const before = finished.value
+  void setComplete(lesson, true)
+  endingWaits = finished.value && !before
+  nextWaits = !endingWaits
+}
+function showEnding() {
+  if (endingWaits) ending.value = true
+  endingWaits = false
+}
+function onEnded() {
+  const goOn = nextWaits
+  nextWaits = false
+  showEnding()
+  if (goOn) walkOn()
+}
+/** Taken back by hand: it has to be watched again before it counts by itself. */
+function takeBack(lesson: Lesson) {
+  forgetWatched(lesson.id)
+  endingWaits = false
+  nextWaits = false
+  void setComplete(lesson, false)
+}
 
 async function setComplete(lesson: Lesson, value: boolean) {
   const nextSet = new Set(completed.value)
@@ -81,8 +146,11 @@ async function setComplete(lesson: Lesson, value: boolean) {
 }
 async function completeAndNext() {
   if (!current.value) return
-  await setComplete(current.value, true)
-  if (next.value) currentId.value = next.value.id
+  const before = finished.value
+  const saved = setComplete(current.value, true)
+  if (finished.value && !before) ending.value = true
+  else walkOn()
+  await saved
 }
 </script>
 
@@ -94,8 +162,15 @@ async function completeAndNext() {
         <b dir="auto">{{ course?.title ?? t('Loading…') }}</b>
         <span v-if="canTrack" class="s-small s-muted">{{ t('{done} of {total} videos done', { done: completed.size, total: lessons.length }) }}</span>
       </div>
+      <button v-if="lessons.length" class="s-btn s-btn-sm map-btn" aria-haspopup="dialog" @click="mapOpen = true">{{ t('Map') }}</button>
       <button class="s-btn s-btn-sm outline-btn" :aria-expanded="outlineOpen" @click="outlineOpen = !outlineOpen">{{ t('Contents') }}</button>
     </header>
+
+    <CourseMapWindow
+      v-if="mapOpen || walkFrom" :key="walkFrom ?? 'open'" :from="walkFrom" :sections="sections" :completed="completed" :current-id="currentId" :tasks="tasks"
+      @close="mapOpen = false; walkFrom = null" @open="(lesson) => { currentId = lesson.id; mapOpen = false }" @gate="toCoursePage" @ending="mapOpen = false; ending = true"
+    />
+    <CourseEnding v-if="ending && course" :title="course.title" @close="ending = false"><CertificateButton :course-id="courseId" primary /></CourseEnding>
 
     <p v-if="error" class="s-error" style="padding: 2rem">{{ error }}</p>
 
@@ -108,7 +183,7 @@ async function completeAndNext() {
             <p class="s-muted">{{ t('This video is part of the full course.') }}</p>
             <RouterLink :to="`/courses/${courseId}`" class="s-btn s-btn-primary">{{ isSignedIn ? t('Get access') : t('Sign up to get access') }}</RouterLink>
           </div>
-          <VideoFrame v-else :key="current.id" :link="current.videoLink" :title="current.title" />
+          <VideoFrame v-else :key="current.id" :link="current.videoLink" :title="current.title" :lesson-id="canTrack ? current.id : undefined" @watched="onWatched(current)" @ended="onEnded" />
 
           <div class="lesson-head">
             <div>
@@ -118,14 +193,19 @@ async function completeAndNext() {
             <div class="actions">
               <button class="s-btn s-btn-sm" :disabled="!previous" @click="previous && (currentId = previous.id)"><PixelIcon name="left" />{{ t('Previous') }}</button>
               <template v-if="canTrack && !current.locked">
-                <button v-if="completed.has(current.id)" class="s-btn s-btn-sm" @click="setComplete(current, false)"><PixelIcon name="check" />{{ t('Completed') }}</button>
-                <button v-else class="s-btn s-btn-sm s-btn-primary" @click="completeAndNext">{{ next ? t('Mark complete and continue') : t('Mark complete') }}</button>
+                <button v-if="completed.has(current.id)" class="s-btn s-btn-sm" @click="takeBack(current)"><PixelIcon name="check" />{{ t('Completed') }}</button>
+                <button v-if="completed.has(current.id) && next" class="s-btn s-btn-sm s-btn-primary" @click="nextWaits ? walkOn() : (currentId = next.id)">{{ t('Next') }}<PixelIcon name="right" /></button>
+                <button v-if="!completed.has(current.id)" class="s-btn s-btn-sm s-btn-primary" @click="completeAndNext">{{ next ? t('Mark complete and continue') : t('Mark complete') }}</button>
               </template>
               <button v-else class="s-btn s-btn-sm" :disabled="!next" @click="next && (currentId = next.id)">{{ t('Next') }}<PixelIcon name="right" /></button>
             </div>
           </div>
           <LessonExtrasPanel v-if="!current.locked && ((current.resourceCount ?? 0) + (current.assignmentCount ?? 0)) > 0" :key="current.id" :lesson-id="current.id" :initial-tab="route.query.tab === 'assignments' ? 'assignments' : undefined" />
-          <p v-if="canTrack && completed.size === lessons.length && lessons.length" class="finished s-card s-card-pad"><PixelMascot pose="cheer" :scale="3" /><span><b>{{ t('You finished the course!') }}</b><RouterLink :to="`/courses/${courseId}#reviews`" class="s-accent">{{ t('Leave a review') }}</RouterLink></span></p>
+          <div v-if="canTrack && finished" class="finished s-card s-card-pad">
+            <PixelMascot pose="cheer" :scale="3" />
+            <span><b>{{ t('You finished the course!') }}</b><RouterLink :to="`/courses/${courseId}#reviews`" class="s-accent">{{ t('Leave a review') }}</RouterLink></span>
+            <div class="rewards"><CertificateButton :course-id="courseId" primary /><button type="button" class="s-btn" @click="ending = true"><PixelIcon name="play" />{{ t('Watch the ending') }}</button></div>
+          </div>
         </template>
         <div v-else-if="course" class="s-empty"><PixelMascot /><b>{{ t('No videos yet') }}</b>{{ t('Check back soon.') }}</div>
       </main>
@@ -160,7 +240,9 @@ async function completeAndNext() {
 .back:hover { background: #4a2c93; }
 .title { display: grid; gap: .2rem; min-width: 0; }
 .title b { font-family: var(--font-pixel); font-size: 1.6rem; font-weight: 500; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .outline-btn { display: none; }
+.map-btn { margin-inline-start: auto; }
 .body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 23rem; }
 .stage { padding: clamp(1rem, 2.5vw, 2rem); max-width: 72rem; width: 100%; margin: 0 auto; }
 .locked.s-card { aspect-ratio: 16 / 9; display: grid; place-content: center; justify-items: center; gap: .7rem; text-align: center; padding: 1rem; }
@@ -170,8 +252,9 @@ async function completeAndNext() {
 .crumbs { margin: 0 0 .4rem; }
 .lesson-title { margin: 0; font-family: var(--font-pixel); font-weight: 600; font-size: clamp(2rem, 3vw, 2.6rem); line-height: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.finished { display: flex; align-items: center; gap: 1.25rem; margin: 2rem 0 0; }
-.finished > span:last-child { display: grid; gap: .3rem; }
+.finished { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; margin: 2rem 0 0; }
+.rewards { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-inline-start: auto; }
+.finished > span:nth-child(2) { display: grid; gap: .3rem; }
 .finished b { font-family: var(--font-pixel); font-size: 1.75rem; line-height: 1; }
 .lesson-list { border-inline-start: 4px solid var(--color-line); background: var(--color-well); overflow-y: auto; max-height: calc(100svh - 4.25rem); position: sticky; top: 4.25rem; padding: .5rem 0 2rem; }
 .my-progress { margin: .75rem 1rem 1.25rem; }
@@ -189,7 +272,7 @@ async function completeAndNext() {
 .item.locked .state { background: none; box-shadow: none; }
 @media (max-width: 960px) {
   .body { grid-template-columns: 1fr; }
-  .outline-btn { display: inline-flex; margin-inline-start: auto; }
+  .outline-btn { display: inline-flex; }
   .lesson-list { display: none; position: fixed; inset: 4.25rem 0 0 auto; width: min(23rem, 90vw); max-height: none; z-index: 20; }
   .lesson-list.open { display: block; }
 }

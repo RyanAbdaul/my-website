@@ -45,6 +45,7 @@ class SecurityConfig {
             "/courses", "/courses/**",
             "/sections/course/*/content",
             "/reviews/course/*",
+            "/course-certificates/*",
             "/articles", "/articles/**", "/tags", "/tags/**",
             "/auth/options",
             "/projects", "/projects/*", "/work-experiences", "/certificates", "/profile",
