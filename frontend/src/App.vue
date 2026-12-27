@@ -2,10 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import NewsToast from './components/site/NewsToast.vue'
+import OpeningScene from './components/pixel/OpeningScene.vue'
 import PageWipe from './components/pixel/PageWipe.vue'
 import ClosedSite from './components/site/ClosedSite.vue'
 import { isAdmin, verifyAdminAccess } from './lib/auth'
 import { t } from './lib/i18n'
+import { playsOpening } from './lib/openingSeen'
 import { serverDown, siteClosed, siteStatus, suspectDown } from './lib/siteStatus'
 
 const route = useRoute()
@@ -18,18 +20,28 @@ onMounted(() => {
 })
 const inAdmin = computed(() => route.path.startsWith('/admin'))
 const stopped = computed(() => serverDown.value || (siteClosed.value && accountKnown.value && !isAdmin.value && !inAdmin.value))
+/** The film plays once: the first time somebody opens the home page. */
+const opening = ref(playsOpening(window.location.pathname, window.location.search) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+const wall = ref<InstanceType<typeof PageWipe>>()
+/** The page appears from behind the same wall of blocks as when somebody goes to another page. */
+function open() {
+  if (!opening.value) return
+  wall.value?.wipe()
+  opening.value = false
+}
 /** The page stays underneath with whatever was typed in it, but can't be used. */
-watch(stopped, (on) => {
+watch(() => stopped.value || opening.value, (on) => {
   document.getElementById('app')!.inert = on
   document.documentElement.style.overflow = on ? 'hidden' : ''
-})
+}, { immediate: true })
 </script>
 
 <template>
   <RouterView />
-  <PageWipe />
+  <PageWipe ref="wall" />
   <NewsToast v-if="!inAdmin" />
   <Teleport to="body">
+    <OpeningScene v-if="opening && !stopped" @done="open" />
     <ClosedSite v-if="stopped" :status="serverDown ? null : siteStatus" />
     <RouterLink v-else-if="siteClosed && isAdmin && !inAdmin" to="/admin/site-status" class="only-you">{{ t('Closed for visitors. Only you can see the site.') }}</RouterLink>
   </Teleport>

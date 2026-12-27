@@ -374,6 +374,8 @@ export const ar: Record<string, string> = {
   'Rollback Scorpion': 'عقرب الـ Rollback',
   'Another finish': 'وريني نهاية تانية',
   'Skip': 'تخطي',
+  'Skip the opening scene': 'تخطي مشهد البداية',
+  'Play with sound': 'شغّله بالصوت',
   'Health of the {monster}': 'صحة {monster}',
   'Typo Beetle': 'خنفسة الـ Typo',
   'Syntax Slime': 'لزج الـ Syntax',

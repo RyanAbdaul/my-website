@@ -6,7 +6,7 @@ import { random } from '@/lib/stage'
 
 /**
  * A new page appears from behind a wall of blocks that falls apart across the screen. The page is there from the first
- * moment, so nobody waits for it, and clicks go through.
+ * moment, so nobody waits for it, and clicks go through. The opening film ends with it too.
  */
 const LASTS = 280
 const BLOCK = 48
@@ -64,6 +64,7 @@ const stop = router.afterEach((to, from, failure) => {
   if (failure || !from.name || to.name === from.name || to.path.startsWith('/admin') || from.path.startsWith('/admin')) return
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) wipe()
 })
+defineExpose({ wipe })
 onBeforeUnmount(() => {
   stop()
   end()
