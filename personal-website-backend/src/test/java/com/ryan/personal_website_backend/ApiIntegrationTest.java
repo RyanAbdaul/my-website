@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -180,7 +181,9 @@ class ApiIntegrationTest {
                 .param("folder", "site")
                 .header("Authorization", "Bearer " + admin))), "$.url");
         assertThat(url).startsWith("/api/uploads/site/").endsWith(".png");
-        mvc.perform(get(url.substring("/api".length()))).andExpect(status().isOk());
+        // Its name is never used again, so browsers may keep it.
+        mvc.perform(get(url.substring("/api".length()))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=31536000, public, immutable"));
 
         mvc.perform(get("/site/hero")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.character.width").value(100.0))
@@ -352,7 +355,8 @@ class ApiIntegrationTest {
 
         String first = JsonPath.read(body(uploadCv("%PDF-1.7 first")), "$.cvUrl");
         assertThat(first).startsWith("/api/uploads/cv/").endsWith(".pdf");
-        mvc.perform(get(first.substring("/api".length()))).andExpect(status().isOk());
+        mvc.perform(get(first.substring("/api".length()))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"));
 
         // Saving the text fields leaves the CV alone.
         as(admin, put("/admin/profile")).content(links.formatted("https://www.linkedin.com/in/test"))

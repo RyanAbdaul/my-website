@@ -131,3 +131,18 @@ test('the API gets the real visitor address, and a dead server gives a clear ans
   globalThis.fetch = async () => { throw new TypeError('connection refused') }
   assert.equal((await worker.fetch(new Request(`${SITE}/api/courses`), env)).status, 502)
 })
+
+const file = async (response) => worker.fetch(new Request(`${SITE}/assets/index-abc.js`), { ...env, ASSETS: { fetch: async () => response } })
+test('browsers keep the built files, also after asking whether one changed', async () => {
+  const fresh = await file(new Response('code', { headers: { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=0, must-revalidate' } }))
+  assert.equal(await fresh.text(), 'code')
+  assert.match(fresh.headers.get('cache-control'), /immutable/)
+  const same = await file(new Response(null, { status: 304 }))
+  assert.equal(same.status, 304)
+  assert.match(same.headers.get('cache-control'), /immutable/)
+})
+test('a built file that is gone is never kept, and is not the home page', async () => {
+  const gone = await file(new Response(INDEX, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
+  assert.equal(gone.status, 404)
+  assert.equal(gone.headers.get('cache-control'), 'no-store')
+})
