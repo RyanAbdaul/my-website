@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 // The page's files import each other without ".ts", which only the bundler understands.
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('./') && context.parentURL?.includes('/src/lib/') ? `${name}.ts` : name, context) })
-const { CUES, drawOpening, heroAt, heroOnScreen, OPENING_FPS, OPENING_LASTS, openingSize } = await import('../src/lib/opening.ts')
+const { CUES, drawOpening, heroAt, heroOnScreen, OPENING_FPS, OPENING_LASTS, openingSize, STOMPS } = await import('../src/lib/opening.ts')
 const { playsOpening, rememberOpening } = await import('../src/lib/openingSeen.ts')
 const { SOUNDS } = await import('../src/lib/openingSound.ts')
 
@@ -64,6 +64,14 @@ test('the sounds come in the order of the film, and none of them after it', () =
   })
   const at = Object.fromEntries(SOUNDS.map((sound) => [sound.name, sound.at]))
   assert.deepEqual([at.shot, at.landing, at['eyes open'], at.leap, at.cut, at.explosion], [CUES.fire, CUES.land, CUES.wake, CUES.go, CUES.cut, CUES.burst])
+})
+test('the giant stamps in, turns into a monster and only then fires', () => {
+  assert.ok(STOMPS.every((at, n) => at > (STOMPS[n - 1] ?? 0) && at < CUES.angry))
+  const order = Object.values(CUES)
+  assert.deepEqual(order, order.toSorted((a, b) => a - b))
+  const at = Object.fromEntries(SOUNDS.map((sound) => [sound.name, sound.at]))
+  assert.equal(at.roar, CUES.angry)
+  assert.ok(at.charge > at.roar && at.charge < CUES.fire)
 })
 test('the film is only for the first time, and only on the home page', () => {
   const kept = new Map()
