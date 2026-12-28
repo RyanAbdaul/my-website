@@ -1,6 +1,7 @@
 package com.ryan.personal_website_backend.event.internal;
 
 import com.ryan.personal_website_backend.identity.StudentDirectory;
+import com.ryan.personal_website_backend.identity.StudentRef;
 import com.ryan.personal_website_backend.shared.RateLimit;
 import com.ryan.personal_website_backend.shared.RateLimitTier;
 import com.ryan.personal_website_backend.shared.SiteMailer;
@@ -80,6 +81,6 @@ class EventController {
     }
 
     private UUID studentId(Authentication who) {
-        return who == null || who instanceof AnonymousAuthenticationToken ? null : students.requireByEmail(who.getName()).id();
+        return who == null || who instanceof AnonymousAuthenticationToken ? null : students.findByEmail(who.getName()).map(StudentRef::id).orElse(null);
     }
 }
