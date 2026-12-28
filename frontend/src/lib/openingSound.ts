@@ -1,4 +1,4 @@
-import { CUES } from './opening'
+import { CUES, STOMPS } from './opening'
 
 /**
  * The sounds of the opening film, made by the browser itself, without any files. Each starts at a moment of the film.
@@ -117,16 +117,42 @@ export const STEP = Math.PI / 25
 
 export const SOUNDS: readonly Sound[] = [
   {
-    name: 'machine', at: 0.02,
+    name: 'steps', at: 0.02,
+    play({ thud, noise, wave }, at) {
+      // Something very heavy comes nearer.
+      STOMPS.forEach((step, n) => {
+        const near = 0.7 + n * 0.15
+        thud(at + step - 0.02, 78, near, 0.32)
+        noise({ at: at + step, filter: 'lowpass', from: 600, to: 90, steps: [[0.01, 0.55 * near], [0.3, 0]] })
+      })
+      wave({ at, type: 'sawtooth', from: 38, to: 44, steps: [[0.15, 0.13], [CUES.angry - 0.1, 0.18], [CUES.angry, 0]], rough: true })
+      // Its small, friendly voice, while it still has its friendly face.
+      wave({ at: at + 0.68, type: 'square', from: 620, to: 930, steps: [[0.004, 0.07], [0.05, 0.05], [0.07, 0]] })
+      wave({ at: at + 0.77, type: 'square', from: 930, to: 740, steps: [[0.004, 0.07], [0.05, 0.05], [0.08, 0]] })
+    },
+  },
+  {
+    name: 'roar', at: CUES.angry,
     play({ wave, noise }, at) {
-      const until = CUES.fire - 0.02
-      // It hums, and its eye fills up.
+      const roar = (volume: number) => [[0.03, volume], [0.4, volume * 0.75], [0.8, 0]] as const
+      wave({ at, type: 'sawtooth', from: 165, to: 52, steps: roar(0.4), rough: true })
+      wave({ at, type: 'sawtooth', from: 117, to: 39, steps: roar(0.32), rough: true })
+      noise({ at, from: 900, to: 260, q: 1.1, steps: roar(0.7), flutter: 31 })
+      // The clay cracks.
+      for (let n = 0; n < 9; n++) noise({ at: at + n * 0.034, filter: 'highpass', from: 1900 + ((n * 7) % 5) * 520, steps: [[0.002, 0.34], [0.022, 0]] })
+    },
+  },
+  {
+    name: 'charge', at: CUES.angry + 0.2,
+    play({ wave, noise }, at) {
+      const until = CUES.fire - CUES.angry - 0.22
+      // Its mouth fills up.
       wave({ at, type: 'sawtooth', from: 46, to: 62, steps: [[0.15, 0.2], [until - 0.1, 0.26], [until, 0]], rough: true })
-      wave({ at: at + 0.2, type: 'sawtooth', from: 80, to: 1250, steps: [[0.3, 0.05], [until - 0.25, 0.17], [until - 0.2, 0]] })
-      wave({ at: at + 0.2, from: 160, to: 2500, steps: [[0.3, 0.04], [until - 0.25, 0.16], [until - 0.2, 0]] })
-      noise({ at: at + 0.3, from: 500, to: 6000, q: 2, steps: [[0.4, 0.08], [until - 0.35, 0.3], [until - 0.3, 0]] })
+      wave({ at, type: 'sawtooth', from: 80, to: 1250, steps: [[0.3, 0.05], [until - 0.1, 0.17], [until, 0]] })
+      wave({ at, from: 160, to: 2500, steps: [[0.3, 0.04], [until - 0.1, 0.16], [until, 0]] })
+      noise({ at, from: 500, to: 6000, q: 2, steps: [[0.4, 0.08], [until - 0.1, 0.3], [until, 0]] })
       // The ones and zeros, faster and faster.
-      for (let n = 0, after = 0.12; after < until - 0.05; n++, after += 0.1 - 0.065 * (after / until))
+      for (let n = 0, after = 0.05; after < until - 0.05; n++, after += 0.1 - 0.065 * (after / until))
         wave({ at: at + after, type: 'square', from: n % 3 ? 740 + (n % 4) * 185 : 1480, steps: [[0.004, 0.06], [0.03, 0]] })
     },
   },
@@ -226,10 +252,11 @@ export const SOUNDS: readonly Sound[] = [
     },
   },
   {
-    name: 'alarm', at: CUES.meet + 0.02,
+    name: 'growl', at: CUES.meet + 0.02,
     play({ wave, noise }, at) {
-      for (let n = 0; n < 3; n++) wave({ at: at + n * 0.13, type: 'square', from: n % 2 ? 660 : 880, steps: [[0.004, 0.16], [0.08, 0.14], [0.1, 0]] })
-      wave({ at, type: 'sawtooth', from: 52, to: 70, steps: [[0.05, 0.24], [0.4, 0.24], [0.44, 0]], rough: true })
+      // It has seen him.
+      wave({ at, type: 'sawtooth', from: 58, to: 96, steps: [[0.05, 0.34], [0.36, 0.34], [0.42, 0]], rough: true })
+      noise({ at, from: 320, to: 620, q: 1.2, steps: [[0.05, 0.5], [0.36, 0.45], [0.42, 0]], flutter: 27 })
       // He comes closer.
       noise({ at: at + 0.1, from: 500, to: 5200, q: 1.3, steps: [[0.26, 0.7], [0.36, 0]] })
     },
@@ -245,9 +272,9 @@ export const SOUNDS: readonly Sound[] = [
     },
   },
   {
-    name: 'head comes off', at: CUES.off - 0.16,
+    name: 'upper half comes off', at: CUES.off - 0.16,
     play({ noise, wave }, at) {
-      // Torn steel, then short circuits.
+      // The clay grinds over itself, then the fire inside crackles.
       wave({ at, type: 'sawtooth', from: 190, to: 74, steps: [[0.05, 0.22], [0.3, 0.16], [0.44, 0]], rough: true })
       wave({ at: at + 0.05, type: 'sawtooth', from: 283, to: 118, steps: [[0.05, 0.14], [0.36, 0]], rough: true })
       for (let n = 0; n < 12; n++) noise({ at: at + 0.06 + n * 0.042 + ((n * 5) % 4) * 0.008, filter: 'highpass', from: 2500 + ((n * 7) % 5) * 700, steps: [[0.002, 0.42], [0.018, 0]] })
@@ -259,7 +286,7 @@ export const SOUNDS: readonly Sound[] = [
     name: 'his eyes', at: CUES.eyes,
     play({ wave, thud, noise }, at) {
       const lasts = CUES.burst - CUES.eyes
-      // Quiet: his heart, a low tone, and the head that whirls away.
+      // Quiet: his heart, a low tone, and the half that whirls away.
       wave({ at, from: 58, to: 82, steps: [[0.1, 0.07], [lasts - 0.12, 0.13], [lasts - 0.04, 0]] })
       for (const after of [0.06, 0.24, 0.72, 0.9]) thud(at + after, 70, after % 0.66 < 0.1 ? 0.55 : 0.38, 0.17)
       for (let n = 0; n < 7; n++) noise({ at: at + 0.12 + n * 0.15, from: 520 + n * 60, to: 900 + n * 80, q: 2.4, steps: [[0.05, 0.34 - n * 0.03], [0.13, 0]] })
