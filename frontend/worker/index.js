@@ -19,8 +19,19 @@ export default {
     }
     if (url.pathname.startsWith('/assets/')) return appFile(await env.ASSETS.fetch(request))
     if (request.method === 'GET' && isPreviewBot(request)) return previewPage(request, env)
-    return env.ASSETS.fetch(request)
+    return protect(await env.ASSETS.fetch(request))
   },
+}
+
+/** No other site may show this one inside a frame, where it could trick the admin into pressing a button they don't see. */
+function protect(page) {
+  const safe = new Response(page.body, page)
+  safe.headers.set('Content-Security-Policy', "frame-ancestors 'none'")
+  safe.headers.set('X-Frame-Options', 'DENY')
+  safe.headers.set('X-Content-Type-Options', 'nosniff')
+  // Video players need to know the site, but nobody needs the private address of a client's project.
+  safe.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  return safe
 }
 
 /**
