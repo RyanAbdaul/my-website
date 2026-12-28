@@ -1,9 +1,11 @@
 package com.ryan.personal_website_backend.payment.internal;
 
 import com.ryan.personal_website_backend.payment.PaymentStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -11,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 interface PaymentRequestRepo extends JpaRepository<PaymentRequest, UUID> {
@@ -39,6 +42,11 @@ interface PaymentRequestRepo extends JpaRepository<PaymentRequest, UUID> {
     List<PaymentRequest> findByStatusInOrderByCreatedAtAsc(Collection<PaymentStatus> statuses, Pageable pageable);
 
     long countByStatus(PaymentStatus status);
+
+    /** Held while deciding, so a double click can't approve or refund the same payment twice. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PaymentRequest p WHERE p.id = :id")
+    Optional<PaymentRequest> lock(@Param("id") UUID id);
 
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM PaymentRequest p WHERE p.status = :status")
     BigDecimal sumByStatus(@Param("status") PaymentStatus status);
