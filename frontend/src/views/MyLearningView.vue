@@ -9,7 +9,7 @@ import CertificateButton from '@/components/site/CertificateButton.vue'
 import ProjectList from '@/components/site/ProjectList.vue'
 import WeekFire from '@/components/site/WeekFire.vue'
 import { api } from '@/lib/api'
-import { currentUser, verifyAdminAccess } from '@/lib/auth'
+import { currentUser, renewAuthToken, verifyAdminAccess } from '@/lib/auth'
 import { formatDate, price } from '@/lib/format'
 import { key, t } from '@/lib/i18n'
 import { STATUS_CLASS, STATUS_TEXT } from '@/lib/assignments'
@@ -79,9 +79,10 @@ async function changePassword() {
   accountError.value = ''
   accountMessage.value = ''
   try {
-    await api('/account/password', { method: 'PUT', body: JSON.stringify(passwords.value) })
+    const session = await api<{ token: string } | undefined>('/account/password', { method: 'PUT', body: JSON.stringify(passwords.value) })
+    if (session) renewAuthToken(session.token) // Right after a release the server can still be the older one, which gives none.
     passwords.value = { currentPassword: '', newPassword: '' }
-    accountMessage.value = t('Password changed.')
+    accountMessage.value = t('Password changed. Your other devices are signed out.')
   } catch (reason) {
     accountError.value = reason instanceof Error ? reason.message : t('Could not change the password.')
   }

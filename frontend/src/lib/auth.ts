@@ -21,6 +21,11 @@ export function setAuthToken(token: string, role?: string, remember = false) {
   if (role) currentUser.value = { email: '', role }
 }
 
+/** The server ended every sign-in and gave this browser a new one; it is kept for as long as the old one was. */
+export function renewAuthToken(token: string) {
+  setAuthToken(token, undefined, localStorage.getItem(TOKEN_KEY) !== null)
+}
+
 export function signOut() {
   authToken.value = ''
   currentUser.value = null
