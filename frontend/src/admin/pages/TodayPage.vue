@@ -22,6 +22,7 @@ const kinds: Record<string, { label: string; tone: string }> = {
   PAYMENT: { label: 'Payment', tone: 'a-badge-warn' },
   REFUND: { label: 'Send refund', tone: 'a-badge-danger' },
   SUBMISSION: { label: 'Code', tone: 'a-badge-accent' },
+  PROJECT: { label: 'Project', tone: 'a-badge-accent' },
   SERVICE_REQUEST: { label: 'Client', tone: 'a-badge-ok' },
   CLIENT_CHANGE: { label: 'Addition', tone: 'a-badge-ok' },
   CLIENT_MESSAGE: { label: 'Message', tone: 'a-badge-ok' },

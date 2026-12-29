@@ -42,7 +42,7 @@ onBeforeUnmount(() => {
     <div v-if="open" class="list s-card">
       <p v-if="!news.length" class="none s-muted">{{ t('Nothing yet. Reviews and payments show up here.') }}</p>
       <RouterLink v-for="item in news" :key="item.id" :to="item.link" :class="{ unseen: !item.read }">
-        <span class="mark" :class="{ good: isGood(item) }"><PixelIcon :name="isGood(item) ? 'check' : item.kind === 'ANSWER_NEEDS_WORK' ? 'pencil' : 'mail'" :scale="1.5" /></span>
+        <span class="mark" :class="{ good: isGood(item) }"><PixelIcon :name="isGood(item) ? 'check' : item.kind === 'ANSWER_NEEDS_WORK' || item.kind === 'PROJECT_NEEDS_WORK' ? 'pencil' : 'mail'" :scale="1.5" /></span>
         <span>{{ newsText(item) }}<small class="s-muted">{{ formatDate(item.createdAt) }}</small></span>
       </RouterLink>
     </div>

@@ -27,6 +27,7 @@ const links = computed(() => [
   { to: '/about', label: key('About') },
 ])
 const browse = [
+  { to: '/paths', label: key('Paths'), text: key('One big map with bosses'), item: ITEMS.map },
   { to: '/feeds', label: key('Feeds'), text: key('One idea in under a minute'), item: ITEMS.phone },
   { to: '/videos', label: key('Videos'), text: key('What I learned making them'), item: ITEMS.idea },
   { to: '/articles', label: key('Articles'), text: key('Worth reading slowly'), item: ITEMS.book },
@@ -115,6 +116,7 @@ onBeforeUnmount(() => {
               <RouterLink to="/learn">{{ t('My learning') }}</RouterLink>
               <RouterLink to="/projects">{{ t('My projects') }}</RouterLink>
               <RouterLink to="/assignments">{{ t('Assignments') }}</RouterLink>
+              <RouterLink to="/bosses">{{ t('My bosses') }}</RouterLink>
               <RouterLink to="/monsters">{{ t('Monster album') }}</RouterLink>
               <RouterLink to="/learn#payments">{{ t('Payments') }}</RouterLink>
               <RouterLink to="/learn#account">{{ t('Account settings') }}</RouterLink>

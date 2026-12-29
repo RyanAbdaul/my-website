@@ -54,6 +54,9 @@ const router = createRouter({
         { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: key('About') } },
         { path: 'about/projects/:projectId', name: 'project', component: () => import('../views/ProjectView.vue') },
         { path: 'assignments/:courseId?', name: 'assignments', component: () => import('../views/AssignmentsView.vue'), meta: { requiresAuth: true, title: key('Assignments') } },
+        { path: 'paths', name: 'paths', component: () => import('../views/PathsView.vue'), meta: { title: key('Paths') } },
+        { path: 'courses/:courseId/boss', name: 'boss', component: () => import('../views/BossView.vue') },
+        { path: 'bosses', name: 'bosses', component: () => import('../views/BossesView.vue'), meta: { requiresAuth: true, title: key('My bosses') } },
         { path: 'monsters', name: 'monsters', component: () => import('../views/MonstersView.vue'), meta: { requiresAuth: true, title: key('Monster album') } },
         { path: 'certificates/:certificateId', name: 'certificate', component: () => import('../views/CertificateView.vue'), meta: { bothLanguages: true, title: key('Certificate') } },
         { path: 'learn', name: 'learn', component: () => import('../views/MyLearningView.vue'), meta: { requiresAuth: true, title: key('My learning') } },
@@ -61,6 +64,12 @@ const router = createRouter({
         { path: 'auth', name: 'auth', component: () => import('../views/AuthView.vue'), meta: { bothLanguages: true, title: key('Sign in') } },
         { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: key('Not found') } },
       ],
+    },
+    {
+      // The map of a path is the whole page.
+      path: '/paths/:pathId',
+      name: 'path',
+      component: () => import('../views/PathMapView.vue'),
     },
     {
       // The course player uses the whole screen.
@@ -96,6 +105,8 @@ const router = createRouter({
         { path: 'submissions/:submissionId?', name: 'admin-submissions', component: () => import('../admin/pages/SubmissionsPage.vue') },
         { path: 'students/:studentId?', name: 'admin-students', component: () => import('../admin/pages/StudentsPage.vue') },
         { path: 'courses', name: 'admin-courses', component: () => import('../admin/pages/CoursesPage.vue') },
+        { path: 'paths/:pathId?', name: 'admin-paths', component: () => import('../admin/pages/PathsPage.vue') },
+        { path: 'projects-to-review/:submissionId?', name: 'admin-projects', component: () => import('../admin/pages/ProjectReviewsPage.vue') },
         { path: 'courses/:courseId', name: 'admin-course', component: () => import('../admin/pages/CourseBuilderPage.vue') },
         { path: 'access-codes', name: 'admin-access-codes', component: () => import('../admin/pages/AccessCodesPage.vue') },
         { path: 'articles', name: 'admin-articles', component: () => import('../admin/pages/ArticlesPage.vue') },

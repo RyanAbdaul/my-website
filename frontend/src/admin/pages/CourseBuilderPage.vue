@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import AddVideosModal from '../components/AddVideosModal.vue'
+import CourseEndEditor from '../components/CourseEndEditor.vue'
 import CourseForm from '../components/CourseForm.vue'
 import LessonExtrasModal from '../components/LessonExtrasModal.vue'
 import LessonModal from '../components/LessonModal.vue'
@@ -18,7 +19,7 @@ const route = useRoute()
 const router = useRouter()
 const courseId = route.params.courseId as string
 
-const tab = ref<'content' | 'details' | 'students'>('content')
+const tab = ref<'content' | 'details' | 'boss' | 'students'>(route.query.tab === 'boss' ? 'boss' : 'content')
 const course = ref<CourseDetails>()
 const curriculum = ref<Curriculum>()
 const enrollments = ref<CourseEnrollment[]>()
@@ -233,6 +234,7 @@ async function deleteCourse() {
     <div class="a-tabs" role="tablist" style="margin-bottom: 16px">
       <button class="a-tab" role="tab" :aria-selected="tab === 'content'" @click="tab = 'content'">Content</button>
       <button class="a-tab" role="tab" :aria-selected="tab === 'details'" @click="tab = 'details'">Details & price</button>
+      <button class="a-tab" role="tab" :aria-selected="tab === 'boss'" @click="tab = 'boss'">Boss & project</button>
       <button class="a-tab" role="tab" :aria-selected="tab === 'students'" @click="loadEnrollments">Students</button>
     </div>
 
@@ -361,6 +363,9 @@ async function deleteCourse() {
         <template #extra><button type="button" class="a-btn a-btn-danger" style="margin-right: auto" @click="deleteCourse">Delete course…</button></template>
       </CourseForm>
     </section>
+
+    <!-- ============================== BOSS -->
+    <CourseEndEditor v-else-if="tab === 'boss'" :course-id="courseId" />
 
     <!-- ============================== STUDENTS -->
     <section v-else-if="tab === 'students'" class="a-card">

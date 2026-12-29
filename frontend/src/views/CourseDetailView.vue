@@ -7,10 +7,13 @@ import VideoFrame from '@/components/site/VideoFrame.vue'
 import CourseCover from '@/components/pixel/CourseCover.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
+import BossLair from '@/components/pixel/BossLair.vue'
 import { api } from '@/lib/api'
 import { currentUser, isAdmin, isSignedIn } from '@/lib/auth'
 import { duration, formatDate, price } from '@/lib/format'
 import { plural, t } from '@/lib/i18n'
+import { bossOf } from '@/lib/bosses'
+import { isBeaten, loadProject, sceneOf, type CourseProject } from '@/lib/paths'
 import type { Course, CourseProgress, Lesson, MyPayment, Review, Section } from '@/lib/types'
 
 const route = useRoute()
@@ -68,6 +71,11 @@ onMounted(async () => {
     if (isEnrolled) progress.value = await api<CourseProgress>(`/progress/course/${courseId}/me`).catch(() => null)
   }
 })
+
+// ------------------------------------------------------------ the boss at the end
+const project = ref<CourseProject | null>(null)
+const boss = computed(() => bossOf(project.value?.boss, courseId))
+onMounted(() => loadProject(courseId).then((found) => (project.value = found)).catch(() => undefined))
 
 // ------------------------------------------------------------ the map
 const progress = ref<CourseProgress | null>(null)
@@ -208,6 +216,14 @@ async function submitReview() {
       <CurriculumList :sections="sections" style="margin-top: 1.75rem" @preview="(lesson) => (preview = lesson)" />
     </section>
 
+    <section v-if="project" class="s-container content">
+      <h2 class="s-h2">{{ t('The boss at the end') }}</h2>
+      <RouterLink :to="{ name: 'boss', params: { courseId } }" class="s-card s-card-link world lair">
+        <BossLair class="fight" :boss="boss" :scene="project.scene ? sceneOf(project.scene) : boss.scene" :standing="isBeaten(project) ? 'beaten' : 'open'" />
+        <span class="caption"><b>{{ isBeaten(project) ? t('{boss} is beaten!', { boss: t(boss.name) }) : t(boss.name) }}</b><span dir="auto">{{ project.title }}</span></span>
+      </RouterLink>
+    </section>
+
     <section id="reviews" class="s-container content">
       <h2 class="s-h2">{{ t('Reviews') }}</h2>
       <form v-if="enrolled && !reviewDone && !alreadyReviewed" class="s-card s-card-pad review-form" @submit.prevent="submitReview">
@@ -264,6 +280,10 @@ async function submitReview() {
   .world:not(.whole)::after { content: ''; position: absolute; inset: auto 0 0; height: 4.75rem; background: repeating-conic-gradient(var(--color-canvas) 0 25%, transparent 0 50%) 0 0 / 8px 8px, linear-gradient(transparent 0 35%, var(--color-canvas) 35%); pointer-events: none; }
   .more { position: absolute; z-index: 5; bottom: .6rem; inset-inline: 0; width: max-content; margin-inline: auto; }
 }
+.content > .lair { display: block; max-width: 52rem; }
+.fight { height: clamp(13rem, 34vw, 20rem); }
+.caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1.5rem; padding: .85rem 1.2rem 1rem; border-top: 4px solid var(--color-line); }
+.caption b { font-family: var(--font-pixel); font-weight: 500; font-size: 1.6rem; line-height: 1.1; }
 .review-form { margin: 1.5rem 0; }
 .reviews { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
 .stars { display: flex; gap: .35rem; color: #6d55a3; }

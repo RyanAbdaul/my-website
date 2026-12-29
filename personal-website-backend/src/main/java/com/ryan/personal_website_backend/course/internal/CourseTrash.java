@@ -24,6 +24,12 @@ class CourseTrash {
         return new JdbcTrashBin(jdbc, "course", "courses");
     }
 
+    /** Its courses are not part of it: they stay where they are. */
+    @Bean
+    static TrashBin pathTrashBin(JdbcTemplate jdbc) {
+        return new JdbcTrashBin(jdbc, "path", "paths");
+    }
+
     @Bean
     static TrashBin sectionTrashBin(JdbcTemplate jdbc) {
         return new JdbcTrashBin(jdbc, "section", "sections") {

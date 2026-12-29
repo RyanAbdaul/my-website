@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 class CourseAdminLists implements TodaySource, PinSource {
 
     private final AssignmentService assignments;
+    private final CourseProjectService projects;
     private final CourseRepo courses;
     private final LessonRepo lessons;
 
@@ -31,13 +32,16 @@ class CourseAdminLists implements TodaySource, PinSource {
         Stream<TodayItem> code = assignments.searchSubmissions(Set.of("PENDING"), null, null, 0, LIMIT).items().stream()
                 .map(s -> new TodayItem("SUBMISSION", s.studentName() + ", " + s.assignmentTitle(), s.courseTitle(),
                         s.submittedAt(), s.feedbackDueBy(), "/admin/submissions/" + s.id()));
+        Stream<TodayItem> finals = projects.search(Set.of("PENDING"), 0, LIMIT).items().stream()
+                .map(s -> new TodayItem("PROJECT", s.studentName() + ", " + s.projectTitle(), s.courseTitle(),
+                        s.submittedAt(), s.feedbackDueBy(), "/admin/projects-to-review/" + s.id()));
         Stream<TodayItem> draftCourses = courses.findByStatusOrderByCreateTimeAsc(CourseStatus.DRAFT, PageRequest.of(0, LIMIT))
                 .stream().map(c -> new TodayItem("DRAFT_COURSE", c.getTitle(), null,
                         c.getCreateTime().toInstant(), null, "/admin/courses/" + c.getId()));
         Stream<TodayItem> draftLessons = lessons.drafts(PageRequest.of(0, LIMIT)).stream()
                 .map(l -> new TodayItem("DRAFT_LESSON", l.getTitle(), l.getCourse().getTitle(),
                         l.getCreateTime().toInstant(), null, "/admin/courses/" + l.getCourse().getId() + "?lesson=" + l.getId()));
-        return Stream.of(code, draftCourses, draftLessons).flatMap(items -> items).toList();
+        return Stream.of(code, finals, draftCourses, draftLessons).flatMap(items -> items).toList();
     }
 
     @Override

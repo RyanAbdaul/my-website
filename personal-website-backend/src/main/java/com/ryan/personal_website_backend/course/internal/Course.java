@@ -59,6 +59,13 @@ class Course {
     @Column(name = "free_lessons", nullable = false)
     private int freeLessons = 3;
 
+    /** The boss at the end of the course, by its id in the site's catalogue. Null: the site picks one. */
+    private String boss;
+
+    /** The colour of the course on the map of a path. Null: by its place in the path. */
+    @Column(name = "map_scene")
+    private String mapScene;
+
     boolean isFree() {
         return price.signum() == 0;
     }

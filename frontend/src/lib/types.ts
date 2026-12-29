@@ -39,7 +39,7 @@ export type MyCourse = {
   lastLessonId: string | null
 }
 /** Something the student should know: a review or a decision about a payment. `subject` is an assignment or a course. */
-export type NewsKind = 'ANSWER_APPROVED' | 'ANSWER_NEEDS_WORK' | 'PAYMENT_APPROVED' | 'PAYMENT_REJECTED' | 'PAYMENT_REFUNDED'
+export type NewsKind = 'ANSWER_APPROVED' | 'ANSWER_NEEDS_WORK' | 'PROJECT_APPROVED' | 'PROJECT_NEEDS_WORK' | 'PAYMENT_APPROVED' | 'PAYMENT_REJECTED' | 'PAYMENT_REFUNDED'
 export type NewsItem = { id: string; kind: NewsKind; subject: string; link: string; read: boolean; createdAt: string }
 /** This week's videos and answers; `total` is everything ever done. */
 export type LearningWeek = { goal: number; videos: number; answers: number; total: number }

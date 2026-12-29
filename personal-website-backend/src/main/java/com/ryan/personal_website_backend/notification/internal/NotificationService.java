@@ -2,6 +2,7 @@ package com.ryan.personal_website_backend.notification.internal;
 
 import com.ryan.personal_website_backend.activity.SuspiciousActivity;
 import com.ryan.personal_website_backend.course.AssignmentSubmitted;
+import com.ryan.personal_website_backend.course.ProjectSubmitted;
 import com.ryan.personal_website_backend.freelance.ServiceRequested;
 import com.ryan.personal_website_backend.freelance.ServiceUpdate;
 import com.ryan.personal_website_backend.payment.PaymentSubmitted;
@@ -58,6 +59,13 @@ class NotificationService {
                 "New assignment to review: " + event.assignmentTitle(),
                 event.studentName() + " submitted an answer in \"" + event.courseTitle() + "\".",
                 "/admin/submissions/" + event.submissionId());
+    }
+
+    @ApplicationModuleListener
+    void on(ProjectSubmitted event) {
+        create("PROJECT_SUBMITTED", "New project to review: " + event.projectTitle(),
+                event.studentName() + " wants to beat the boss of \"" + event.courseTitle() + "\".",
+                "/admin/projects-to-review/" + event.submissionId());
     }
 
     @ApplicationModuleListener
