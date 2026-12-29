@@ -9,5 +9,7 @@ public enum AccessSource {
     /** The administrator granted access directly. */
     ADMIN_GRANT,
     /** Redeemed a free-access code. */
-    ACCESS_CODE
+    ACCESS_CODE,
+    /** Came with a path or a package the student bought. */
+    PATH
 }

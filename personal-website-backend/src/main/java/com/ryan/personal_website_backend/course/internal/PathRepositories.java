@@ -14,6 +14,9 @@ import java.util.UUID;
 interface CoursePathRepo extends JpaRepository<CoursePath, UUID> {
 
     List<CoursePath> findAllByOrderByOrderIndexAsc();
+
+    @Query("SELECT DISTINCT course FROM CoursePath p JOIN p.courseIds course WHERE p.price > 0 AND p.kind = :kind AND p.status IN :statuses")
+    List<UUID> coursesOfPaidPaths(@Param("kind") PathKind kind, @Param("statuses") Collection<PathStatus> statuses);
 }
 
 interface CourseProjectRepo extends JpaRepository<CourseProject, UUID> {

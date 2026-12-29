@@ -66,7 +66,12 @@ class Course {
     @Column(name = "map_scene")
     private String mapScene;
 
-    boolean isFree() {
-        return price.signum() == 0;
+    /** Free even in a paid path. Only means something without a price; see {@link CoursePrices}. */
+    @Column(name = "always_free", nullable = false)
+    private boolean alwaysFree;
+
+    /** Whether it can be bought alone. */
+    boolean hasPrice() {
+        return price.signum() > 0;
     }
 }

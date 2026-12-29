@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 class CurriculumService {
 
     private final CatalogService catalog;
+    private final CoursePrices prices;
     private final SectionRepo sectionRepo;
     private final UnitRepo unitRepo;
     private final LessonRepo lessonRepo;
@@ -84,14 +85,14 @@ class CurriculumService {
      * the first few published ones. That last rule leaves at least one video of a paid course locked, so a course
      * that is still short isn't given away.
      */
-    private static Set<UUID> freeLessons(List<Lesson> ofCourse) {
+    private Set<UUID> freeLessons(List<Lesson> ofCourse) {
         List<Lesson> published = inCourseOrder(ofCourse);
         Set<UUID> free = ofCourse.stream()
                 .filter(lesson -> lesson.isFreePreview() || lesson.getUnit() != null && lesson.getUnit().isFreePreview())
                 .map(Lesson::getId).collect(Collectors.toSet());
         if (published.isEmpty()) return free;
         Course course = published.getFirst().getCourse();
-        int most = course.isFree() ? published.size() : published.size() - 1;
+        int most = prices.isFree(course) ? published.size() : published.size() - 1;
         published.stream().limit(Math.min(course.getFreeLessons(), most)).map(Lesson::getId).forEach(free::add);
         return free;
     }

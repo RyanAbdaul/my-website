@@ -2,11 +2,14 @@ package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.shared.Localized;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +20,13 @@ import java.util.UUID;
 record PathCourseView(CourseResponse course, String boss, String scene, boolean hasProject, Instant beatenAt) {
 }
 
-record PathView(UUID id, @Localized String title, @Localized String description, PathStatus status, List<PathCourseView> courses) {
+/**
+ * {@code price}: for all of it, 0 when nobody has to buy it. {@code regularPrice}: what its courses cost one by one, only when
+ * that is more. {@code restPrice}: the same without the courses this student has; null when they can't all be bought alone.
+ * {@code owned}: this student bought it.
+ */
+record PathView(UUID id, @Localized String title, @Localized String description, PathStatus status, PathKind kind, BigDecimal price,
+                BigDecimal regularPrice, BigDecimal restPrice, boolean forSale, boolean owned, List<PathCourseView> courses) {
 }
 
 /** {@code instructions} are only for those who have the course. {@code submissions}: the student's own, newest first. */
@@ -42,13 +51,19 @@ record ProjectAnswerRequest(
 
 // ---------------------------------------------------------------- for the admin
 
-record AdminPath(UUID id, String title, String description, PathStatus status, List<UUID> courseIds) {
+/** {@code owners}: how many bought it. {@code forSale} is false for a package that has stopped being cheaper than its courses. */
+record AdminPath(UUID id, String title, String description, PathStatus status, PathKind kind, BigDecimal price, boolean forSale, long owners,
+                 List<UUID> courseIds) {
 }
 
 record PathRequest(
         @NotBlank @Size(max = 255) String title,
         @Size(max = 5000) String description,
         @NotNull PathStatus status,
+        /** Null keeps it as it is; a new one is a path. */
+        PathKind kind,
+        /** Null keeps it as it is; a new one costs nothing. */
+        @DecimalMin("0.0") @Digits(integer = 10, fraction = 2) BigDecimal price,
         @NotNull @Size(max = 100) List<@NotNull UUID> courseIds
 ) {
 }

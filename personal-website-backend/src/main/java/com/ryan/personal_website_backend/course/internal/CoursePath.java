@@ -15,13 +15,14 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.SQLRestriction;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Several courses in an order. */
+/** Several courses in an order: a path with a map, or a package. */
 @Entity
 @Table(name = "paths")
 @SQLRestriction("deleted_at IS NULL")
@@ -43,6 +44,14 @@ class CoursePath {
     @Column(nullable = false)
     private PathStatus status = PathStatus.DRAFT;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PathKind kind = PathKind.PATH;
+
+    /** For all of it together, in EGP. 0: nobody has to buy it. */
+    @Column(nullable = false)
+    private BigDecimal price = BigDecimal.ZERO;
+
     @Column(name = "order_index", nullable = false)
     private int orderIndex;
 
@@ -59,6 +68,10 @@ class CoursePath {
     @OrderColumn(name = "order_index")
     @Column(name = "course_id", nullable = false)
     private List<UUID> courseIds = new ArrayList<>();
+
+    boolean hasPrice() {
+        return price.signum() > 0;
+    }
 
     /** A course that was deleted for good leaves a gap in the numbers, which Hibernate shows as null. */
     List<UUID> courses() {

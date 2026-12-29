@@ -74,6 +74,9 @@ interface EnrollmentRepo extends JpaRepository<Enrollment, UUID> {
 
     boolean existsByStudentIdAndCourseId(UUID studentId, UUID courseId);
 
+    @Query("SELECT e.course.id FROM Enrollment e WHERE e.studentId = :studentId")
+    List<UUID> courseIdsOf(@Param("studentId") UUID studentId);
+
     @Query("SELECT e.studentId, COUNT(e) FROM Enrollment e JOIN e.course c WHERE e.studentId IN :studentIds AND c.deletedAt IS NULL GROUP BY e.studentId")
     List<Object[]> countByStudent(@Param("studentIds") Collection<UUID> studentIds);
 

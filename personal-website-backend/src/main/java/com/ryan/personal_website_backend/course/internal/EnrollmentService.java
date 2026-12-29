@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -27,6 +28,7 @@ class EnrollmentService implements CourseAccess {
     private final ProgressRepo progressRepo;
     private final CourseProgressRepo courseProgressRepo;
     private final CatalogService catalog;
+    private final CoursePrices prices;
     private final StudentDirectory studentDirectory;
 
     // ------------------------------------------------------------ CourseAccess API
@@ -84,8 +86,9 @@ class EnrollmentService implements CourseAccess {
         Course course = catalog.require(courseId, false);
         ActivityNote.about(course.getTitle());
         if (!course.getStatus().joinable()) throw new BadRequestException("This course is not open for enrollment.");
-        if (!course.isFree()) {
-            throw new BadRequestException("This is a paid course. Please submit a payment to get access.");
+        if (!prices.isFree(course)) {
+            throw new BadRequestException(course.hasPrice() ? "This is a paid course. Please submit a payment to get access."
+                    : "This course comes with a paid path. Buy the path to open it.");
         }
         if (enrollmentRepo.existsByStudentIdAndCourseId(studentId, courseId)) {
             throw new ConflictException("You are already enrolled in this course.");
@@ -100,13 +103,14 @@ class EnrollmentService implements CourseAccess {
 
     List<MyCourseResponse> myCourses(UUID studentId) {
         List<Enrollment> enrollments = enrollmentRepo.findByStudentIdOrderByEnrolledAtDesc(studentId);
-        Map<UUID, long[]> stats = catalog.lessonStats(enrollments.stream().map(e -> e.getCourse().getId()).toList());
+        Map<UUID, CourseResponse> courses = catalog.toResponses(enrollments.stream().map(Enrollment::getCourse).toList()).stream()
+                .collect(Collectors.toMap(CourseResponse::id, Function.identity()));
         Map<UUID, Long> completed = completedByCourse(studentId);
         return enrollments.stream().map(e -> {
             UUID courseId = e.getCourse().getId();
             UUID lastLessonId = courseProgressRepo.lastLessonId(studentId, courseId).orElse(null);
             return new MyCourseResponse(
-                    CatalogService.toResponse(e.getCourse(), stats.getOrDefault(courseId, new long[2])),
+                    courses.get(courseId),
                     e.getSource(), e.getEnrolledAt() == null ? null : e.getEnrolledAt().toInstant(),
                     completed.getOrDefault(courseId, 0L).intValue(), lastLessonId);
         }).toList();

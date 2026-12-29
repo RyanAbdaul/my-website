@@ -1,8 +1,9 @@
 package com.ryan.personal_website_backend.course.internal;
 
 /**
- * The words of {@link CourseStatus}, as far as they fit a path. Nobody enrolls in a path, so PAUSED, ON_HOLD and COMPLETED
- * only tell visitors how it is going; whether a course can be joined is up to the course.
+ * The words of {@link CourseStatus}, as far as they fit a path. Nobody enrolls in a path that costs nothing, so there PAUSED,
+ * ON_HOLD and COMPLETED only tell visitors how it is going; whether a course can be joined is up to the course. A path with
+ * a price is not sold while it is ON_HOLD.
  */
 public enum PathStatus {
     /** Only the admin sees it. */
@@ -18,6 +19,11 @@ public enum PathStatus {
 
     public boolean listed() {
         return this != DRAFT;
+    }
+
+    /** Whether it can be bought, if it has a price. */
+    public boolean joinable() {
+        return this == ACTIVE || this == PAUSED || this == COMPLETED;
     }
 
     public boolean mapOpen() {

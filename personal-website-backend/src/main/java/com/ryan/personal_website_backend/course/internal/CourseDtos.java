@@ -19,13 +19,15 @@ import java.util.UUID;
 
 // ---------------------------------------------------------------- responses
 
+/** {@code price}: what it costs alone. When that is 0 and it isn't {@code free}, it is sold only with a path. */
 record CourseResponse(UUID id, @Localized String title, @Localized String description, Instant createTime, String thumbnailLink,
-                      BigDecimal price, CourseStatus status, long lessonCount, long totalMinutes, int freeLessons) {
+                      BigDecimal price, boolean free, CourseStatus status, long lessonCount, long totalMinutes, int freeLessons,
+                      boolean alwaysFree) {
 }
 
 record AdminCourseRow(UUID id, String title, String description, Instant createTime, String thumbnailLink,
-                      BigDecimal price, CourseStatus status, long lessonCount, long totalMinutes,
-                      long enrollmentCount) {
+                      BigDecimal price, boolean free, CourseStatus status, long lessonCount, long totalMinutes,
+                      long enrollmentCount, boolean alwaysFree) {
 }
 
 /**
@@ -83,7 +85,9 @@ record CourseRequest(
         String thumbnailLink,
         CourseStatus status,
         /** Null keeps it as it is; new courses without it get the default. */
-        @Min(0) @Max(1000) Integer freeLessons
+        @Min(0) @Max(1000) Integer freeLessons,
+        /** Free even in a paid path; only without a price. Null keeps it as it is. */
+        Boolean alwaysFree
 ) {
 }
 

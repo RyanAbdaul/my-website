@@ -59,7 +59,7 @@ class CoursesForClaude {
     record ClassText(UUID id, String title, String videoLink, Integer minutes, boolean freePreview, String status, long assignments) {
     }
 
-    record PathText(UUID id, String title, String description, PathStatus status, List<PathCourse> courses, String page) {
+    record PathText(UUID id, String title, String description, PathStatus status, PathKind kind, BigDecimal price, List<PathCourse> courses, String page) {
     }
 
     record PathCourse(UUID id, String title) {
@@ -121,7 +121,7 @@ class CoursesForClaude {
             @McpToolParam(description = "How many of its first classes anyone can watch", required = false) @Min(0) @Max(1000) Integer freeLessons,
             @McpToolParam(description = "One of " + STATUSES, required = false) CourseStatus status) {
         if (catalog.listForAdmin().stream().anyMatch(c -> c.title().equalsIgnoreCase(title.trim()))) throw new ConflictException("There is already a course with this title.");
-        return course(catalog.create(new CourseRequest(title, description, price, thumbnailLink, status == null ? CourseStatus.DRAFT : status, freeLessons)).id());
+        return course(catalog.create(new CourseRequest(title, description, price, thumbnailLink, status == null ? CourseStatus.DRAFT : status, freeLessons, null)).id());
     }
 
     @McpTool(name = "update_course", title = "Edit a course", description = "Changes only what is given; the rest stays. The price can only change before the course is on sale. For the status use set_course_status.",
@@ -140,7 +140,7 @@ class CoursesForClaude {
             throw new BadRequestException("This course is already on sale, so only Ryan can change its price, in the admin panel.");
         }
         catalog.update(courseId, new CourseRequest(title == null ? now.getTitle() : title, description == null ? now.getDescription() : description,
-                price == null ? now.getPrice() : price, thumbnailLink == null ? now.getThumbnailLink() : thumbnailLink, now.getStatus(), freeLessons));
+                price == null ? now.getPrice() : price, thumbnailLink == null ? now.getThumbnailLink() : thumbnailLink, now.getStatus(), freeLessons, null));
         return course(courseId);
     }
 
@@ -149,7 +149,7 @@ class CoursesForClaude {
     @Transactional
     public CourseText setCourseStatus(@McpToolParam(description = "Id of the course") UUID courseId, @McpToolParam(description = "The new status") @NotNull CourseStatus status) {
         Course now = catalog.require(courseId, true);
-        catalog.update(courseId, new CourseRequest(now.getTitle(), now.getDescription(), now.getPrice(), now.getThumbnailLink(), status, null));
+        catalog.update(courseId, new CourseRequest(now.getTitle(), now.getDescription(), now.getPrice(), now.getThumbnailLink(), status, null, null));
         CourseText course = course(courseId);
         ActivityNote.about(course.title() + ": " + status);
         return course;
@@ -304,28 +304,34 @@ class CoursesForClaude {
         return paths.listForAdmin().stream().map(this::path).toList();
     }
 
-    @McpTool(name = "create_path", title = "Add a path", description = "Makes a path of courses that exist already. It is a draft unless Ryan asked for another status.",
+    @McpTool(name = "create_path", title = "Add a path", description = "Makes a path, or a package, of courses that exist already. It is a draft unless Ryan asked for another status. While a path with a price is on the site, its courses without a price of their own are sold only with it.",
             annotations = @McpTool.McpAnnotations(destructiveHint = false, openWorldHint = false))
     @Transactional
     public PathText createPath(
             @McpToolParam(description = "Title") @NotBlank @Size(max = 255) String title,
             @McpToolParam(description = "What visitors read about it", required = false) @Size(max = 5000) String description,
             @McpToolParam(description = "Ids of its courses, in order") @NotNull @Size(max = 100) List<@NotNull UUID> courseIds,
-            @McpToolParam(description = "One of " + STATUSES, required = false) PathStatus status) {
+            @McpToolParam(description = "One of " + STATUSES, required = false) PathStatus status,
+            @McpToolParam(description = "PATH (a road with a map; the default) or PACKAGE (courses sold together for less than one by one)", required = false) PathKind kind,
+            @McpToolParam(description = "Price of all of it in Egyptian pounds. A path without one is free; a package needs one. Ask Ryan when it wasn't said", required = false) @DecimalMin("0.0") BigDecimal price) {
         if (paths.listForAdmin().stream().anyMatch(p -> p.title().equalsIgnoreCase(title.trim()))) throw new ConflictException("There is already a path with this title.");
-        return path(paths.create(new PathRequest(title, description, status == null ? PathStatus.DRAFT : status, courseIds)));
+        return path(paths.create(new PathRequest(title, description, status == null ? PathStatus.DRAFT : status, kind, price, courseIds)));
     }
 
-    @McpTool(name = "update_path", title = "Edit a path", description = "Changes only what is given. courseIds is the whole new list in order, so start from the present one.",
+    @McpTool(name = "update_path", title = "Edit a path", description = "Changes only what is given. courseIds is the whole new list in order, so start from the present one. Whoever bought the path also gets a course that is added to it. The price can only change before the path is on sale.",
             annotations = @McpTool.McpAnnotations(idempotentHint = true, openWorldHint = false))
     @Transactional
     public PathText updatePath(
             @McpToolParam(description = "Id of the path") UUID pathId,
             @McpToolParam(description = "New title", required = false) @Size(min = 1, max = 255) String title,
             @McpToolParam(description = "New description", required = false) @Size(max = 5000) String description,
-            @McpToolParam(description = "Ids of all its courses, in order", required = false) @Size(max = 100) List<@NotNull UUID> courseIds) {
+            @McpToolParam(description = "Ids of all its courses, in order", required = false) @Size(max = 100) List<@NotNull UUID> courseIds,
+            @McpToolParam(description = "New price in Egyptian pounds", required = false) @DecimalMin("0.0") BigDecimal price) {
         AdminPath now = paths.getForAdmin(pathId);
-        return path(paths.update(pathId, new PathRequest(title == null ? now.title() : title, description == null ? now.description() : description, now.status(), courseIds == null ? now.courseIds() : courseIds)));
+        if (price != null && now.status().mapOpen() && price.compareTo(now.price()) != 0) {
+            throw new BadRequestException("This is already on the site, so only Ryan can change its price, in the admin panel.");
+        }
+        return path(paths.update(pathId, new PathRequest(title == null ? now.title() : title, description == null ? now.description() : description, now.status(), null, price, courseIds == null ? now.courseIds() : courseIds)));
     }
 
     @McpTool(name = "set_path_status", title = "Change the status of a path", description = "Changes only the status of the path, not of its courses. One of " + STATUSES + ".",
@@ -333,7 +339,7 @@ class CoursesForClaude {
     @Transactional
     public PathText setPathStatus(@McpToolParam(description = "Id of the path") UUID pathId, @McpToolParam(description = "The new status") @NotNull PathStatus status) {
         AdminPath now = paths.getForAdmin(pathId);
-        PathText path = path(paths.update(pathId, new PathRequest(now.title(), now.description(), status, now.courseIds())));
+        PathText path = path(paths.update(pathId, new PathRequest(now.title(), now.description(), status, null, null, now.courseIds())));
         ActivityNote.about(path.title() + ": " + status);
         return path;
     }
@@ -363,8 +369,8 @@ class CoursesForClaude {
 
     private PathText path(AdminPath p) {
         var known = catalog.findAll(p.courseIds());
-        return new PathText(p.id(), p.title(), p.description(), p.status(),
-                p.courseIds().stream().filter(known::containsKey).map(id -> new PathCourse(id, known.get(id).title())).toList(), "/paths/" + p.id());
+        return new PathText(p.id(), p.title(), p.description(), p.status(), p.kind(), p.price(),
+                p.courseIds().stream().filter(known::containsKey).map(id -> new PathCourse(id, known.get(id).title())).toList(), "/paths/" + p.id() + (p.kind() == PathKind.PACKAGE ? "/offer" : ""));
     }
 
     private static ClassAssignments assignmentsOf(AdminLessonExtras extras) {
