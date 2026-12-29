@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Collection;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 class CatalogService implements CourseCatalog {
 
-    private static final EnumSet<CourseStatus> LISTED = EnumSet.of(CourseStatus.ACTIVE, CourseStatus.COMPLETED);
+    private static final List<CourseStatus> LISTED = Arrays.stream(CourseStatus.values()).filter(CourseStatus::listed).toList();
 
     private final CourseRepo courseRepo;
     private final LessonRepo lessonRepo;
@@ -152,6 +152,6 @@ class CatalogService implements CourseCatalog {
 
     private static CourseSummary summary(Course course) {
         return new CourseSummary(course.getId(), course.getTitle(), course.getPrice(), course.getThumbnailLink(),
-                course.getStatus() == CourseStatus.ACTIVE || course.getStatus() == CourseStatus.COMPLETED);
+                course.getStatus().listed(), course.getStatus().joinable());
     }
 }

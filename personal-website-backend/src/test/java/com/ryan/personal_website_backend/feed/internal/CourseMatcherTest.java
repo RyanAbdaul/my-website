@@ -46,7 +46,7 @@ class CourseMatcherTest {
 
     @Test
     void coursesThatAreNotOpenAreIgnored() {
-        var draft = new CourseSummary(UUID.randomUUID(), "Docker", BigDecimal.ZERO, null, false);
+        var draft = new CourseSummary(UUID.randomUUID(), "Docker", BigDecimal.ZERO, null, false, false);
         assertThat(CourseMatcher.bestMatch(Set.of("docker"), List.of(draft))).isEmpty();
     }
 
@@ -55,6 +55,6 @@ class CourseMatcherTest {
     }
 
     private static List<CourseSummary> courses(String... titles) {
-        return Arrays.stream(titles).map(t -> new CourseSummary(UUID.randomUUID(), t, BigDecimal.ZERO, null, true)).toList();
+        return Arrays.stream(titles).map(t -> new CourseSummary(UUID.randomUUID(), t, BigDecimal.ZERO, null, true, true)).toList();
     }
 }

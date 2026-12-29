@@ -149,7 +149,7 @@ class ArticleService implements ArticleLookup {
                 .draft(article.isDraft())
                 .youtubeId(article.getYoutubeId())
                 .courseId(article.getCourseId())
-                .courseTitle(course == null || !course.purchasable() ? null : course.title())
+                .courseTitle(course == null || !course.listed() ? null : course.title())
                 .build();
     }
 

@@ -84,6 +84,22 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
     }
 
     @Test
+    void aPausedCourseStaysOpenAndACourseOnHoldTakesNobodyNew() throws Exception {
+        join(databases);
+        for (String status : List.of("PAUSED", "ON_HOLD", "COMPLETED")) {
+            jdbc.update("UPDATE courses SET status = ?, price = 0 WHERE id IN (?::uuid, ?::uuid)", status, python, databases);
+            // Visitors still find both, and who has the course goes on learning.
+            assertThat((List<String>) read(mvc.perform(get("/courses")), "$[*].status")).containsExactly(status, status);
+            as(student, get("/enrollments/courses/" + databases + "/me")).andExpect(jsonPath("$").value(true));
+            as(student, get("/courses/" + databases + "/curriculum")).andExpect(status().isOk());
+
+            String newcomer = register("New", status.toLowerCase().replace('_', '-') + "@tools.test");
+            as(newcomer, post("/enrollments/courses/" + python + "/me"))
+                    .andExpect(status.equals("ON_HOLD") ? status().isBadRequest() : status().is2xxSuccessful());
+        }
+    }
+
+    @Test
     void pathsCanBeOrderedDeletedAndRestored() throws Exception {
         String first = read(savePath(post("/admin/paths"), false, python), "$.id");
         String second = read(savePath(post("/admin/paths"), false, python, databases), "$.id");

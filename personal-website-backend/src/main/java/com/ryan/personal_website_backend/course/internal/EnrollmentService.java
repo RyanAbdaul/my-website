@@ -83,7 +83,7 @@ class EnrollmentService implements CourseAccess {
     void enrollInFreeCourse(UUID studentId, UUID courseId) {
         Course course = catalog.require(courseId, false);
         ActivityNote.about(course.getTitle());
-        if (!course.getStatus().listed()) throw new BadRequestException("This course is not open for enrollment.");
+        if (!course.getStatus().joinable()) throw new BadRequestException("This course is not open for enrollment.");
         if (!course.isFree()) {
             throw new BadRequestException("This is a paid course. Please submit a payment to get access.");
         }
