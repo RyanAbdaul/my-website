@@ -62,7 +62,7 @@ class PathService {
     }
 
     private static PathView view(CoursePath path, List<PathCourseView> itsCourses) {
-        return new PathView(path.getId(), path.getTitle(), path.getDescription(), path.getScene(), itsCourses);
+        return new PathView(path.getId(), path.getTitle(), path.getDescription(), itsCourses);
     }
 
     // ------------------------------------------------------------ for the admin
@@ -110,7 +110,6 @@ class PathService {
         requireCourses(chosen);
         path.setTitle(request.title().trim());
         path.setDescription(request.description() == null ? "" : request.description().trim());
-        path.setScene(request.scene());
         path.setDraft(request.draft());
         // The same list object: Hibernate then only changes the rows that are different.
         path.getCourseIds().clear();
@@ -127,6 +126,6 @@ class PathService {
     }
 
     private static AdminPath adminView(CoursePath path) {
-        return new AdminPath(path.getId(), path.getTitle(), path.getDescription(), path.getScene(), path.isDraft(), path.courses());
+        return new AdminPath(path.getId(), path.getTitle(), path.getDescription(), path.isDraft(), path.courses());
     }
 }

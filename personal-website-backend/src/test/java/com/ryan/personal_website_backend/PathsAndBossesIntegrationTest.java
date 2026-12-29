@@ -142,7 +142,7 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
     }
 
     private ResultActions savePath(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, boolean draft, String... courses) throws Exception {
-        return as(admin, request, "{\"title\":\"Backend\",\"description\":\"From zero\",\"scene\":\"violet\",\"draft\":" + draft + ",\"courseIds\":[\"" + String.join("\",\"", courses) + "\"]}");
+        return as(admin, request, "{\"title\":\"Backend\",\"description\":\"From zero\",\"draft\":" + draft + ",\"courseIds\":[\"" + String.join("\",\"", courses) + "\"]}");
     }
 
     private void end(String course, String boss) throws Exception {

@@ -3,8 +3,6 @@ CREATE TABLE paths (
     id          UUID PRIMARY KEY,
     title       VARCHAR(255) NOT NULL,
     description TEXT         NOT NULL DEFAULT '',
-    -- The colour of its card. Null: the site picks one.
-    scene       VARCHAR(20),
     -- Only the admin sees it until it is published.
     draft       BOOLEAN      NOT NULL DEFAULT TRUE,
     order_index INTEGER      NOT NULL,

@@ -37,8 +37,6 @@ class CoursePath {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description = "";
 
-    private String scene;
-
     /** Only the admin sees it. */
     @Column(nullable = false)
     private boolean draft = true;
