@@ -36,13 +36,14 @@ const kinds: Record<string, { label: string; tone: string }> = {
 }
 const late = (item: TodayItem) => !!item.dueBy && new Date(item.dueBy).getTime() < Date.now()
 
-const BACKUP_HOURS = 36
+/** The server makes one every Friday night; a day more, before it counts as missed. */
+const BACKUP_HOURS = 8 * 24
 const backup = computed(() => {
   const last = today.value?.lastBackup
-  if (!last) return { ok: false, text: 'No tested backup yet. Set up the daily backup on the server (deploy/README.md).' }
+  if (!last) return { ok: false, text: 'No tested backup yet. Set up the weekly backup on the server (deploy/README.md).' }
   if (!last.ok) return { ok: false, text: `The backup failed ${timeAgo(last.finishedAt)}: ${last.detail}` }
   const old = Date.now() - new Date(last.finishedAt).getTime() > BACKUP_HOURS * 3_600_000
-  return old ? { ok: false, text: `The last tested backup is from ${formatDateTime(last.finishedAt)}. It should run every day.` } : { ok: true, text: `Backup tested ${timeAgo(last.finishedAt)}.` }
+  return old ? { ok: false, text: `The last tested backup is from ${formatDateTime(last.finishedAt)}. It should run every week.` } : { ok: true, text: `Backup tested ${timeAgo(last.finishedAt)}.` }
 })
 </script>
 

@@ -47,11 +47,11 @@ docker stop bashmobarmeg-code-runner               # turn it off; answers then s
 ## Backups
 ```bash
 ~/bashmobarmeg/deploy/backup.sh          # manual
-crontab -e                               # daily at 03:30:
-30 3 * * * /root/bashmobarmeg/deploy/backup.sh >> /root/bashmobarmeg-backup.log 2>&1
+crontab -e                               # every Friday at 03:30, the server's time:
+30 3 * * 5 /root/bashmobarmeg/deploy/backup.sh >> /root/bashmobarmeg-backup.log 2>&1
 ```
 Every run restores the new backup into a temporary database to prove that it works. The admin's Today page shows the
-result and warns when no backup was tested for 36 hours. Backups stay on this server, so copy one somewhere else from time to time.
+result and warns when no backup was tested for 8 days. Backups stay on this server, so copy one somewhere else from time to time.
 
 Restore: `docker exec -i bashmobarmeg-postgres pg_restore -U bm -d bashmobarmeg --clean --if-exists --no-owner < backups/<ts>/db.dump`
 
