@@ -43,15 +43,21 @@ jobs:
           rm ~/.ssh/release
 
       - name: Hand the site to Cloudflare
+        id: site
         run: |
           date -u +%Y-%m-%dT%H:%M:%SZ > started
-          if gh api "repos/$REPO/git/ref/heads/live" >/dev/null 2>&1; then
+          live="$(gh api "repos/$REPO/git/ref/heads/live" --jq .object.sha 2>/dev/null)" || live=""
+          if [ "$live" = "$SHA" ]; then
+            echo "The site has this version already"
+            echo "same=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$live" ]; then
             gh api -X PATCH "repos/$REPO/git/refs/heads/live" -f sha="$SHA" -F force=false >/dev/null
           else
             gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/live -f sha="$SHA" >/dev/null
           fi
 
       - name: Wait for Cloudflare
+        if: steps.site.outputs.same != 'true' # Nothing new to build
         run: |
           started="$(cat started)"
           for _ in $(seq 1 60); do
