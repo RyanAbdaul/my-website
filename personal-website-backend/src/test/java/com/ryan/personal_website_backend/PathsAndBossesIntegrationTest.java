@@ -112,6 +112,21 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
     }
 
     @Test
+    void aBossTheSitePickedStaysBeatenToo() throws Exception {
+        String title = "x".repeat(250); // with the words around it, longer than the title of a notification may be
+        ok(as(admin, put("/admin/courses/" + python + "/boss"), "{\"boss\":null,\"project\":{\"title\":\"" + title + "\",\"instructions\":\"Build it.\"}}"));
+        join(python);
+        String project = read(as(student, get("/courses/" + python + "/project")), "$.id");
+        ok(review(read(send(project, "https://github.com/mona/library"), "$.id"), "APPROVED"));
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> as(admin, get("/admin/notifications")).andExpect(jsonPath("$[0].type").value("PROJECT_SUBMITTED")));
+
+        ok(as(admin, put("/admin/courses/" + python + "/boss"), "{\"boss\":\"kernel-panic\",\"project\":{\"title\":\"Library\",\"instructions\":\"Build it.\"}}"));
+        as(student, get("/bosses/me")).andExpect(jsonPath("$[0].boss").isEmpty()).andExpect(jsonPath("$[0].beatenAt").isNotEmpty());
+        as(student, get("/courses/" + python + "/project")).andExpect(jsonPath("$.boss").isEmpty());
+        as(admin, get("/admin/log?kind=LEARNING")).andExpect(jsonPath("$.items[0].action").value("Sent a project for review"));
+    }
+
+    @Test
     void onlyThoseWithTheCourseSeeAndSendTheProject() throws Exception {
         mvc.perform(get("/courses/" + python + "/project")).andExpect(status().isNoContent());
         end(python, null);

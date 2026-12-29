@@ -46,6 +46,7 @@ class LogFilter extends OncePerRequestFilter {
             Map.entry("PUT /progress/course/{courseId}/last-lesson", new Known(LogKind.LEARNING, "Opened a video")),
             Map.entry("PUT /progress/lesson/{lessonId}/me", new Known(LogKind.LEARNING, "Marked a video")),
             Map.entry("POST /assignments/{assignmentId}/submissions", new Known(LogKind.LEARNING, "Sent code for review")),
+            Map.entry("POST /course-projects/{projectId}/submissions", new Known(LogKind.LEARNING, "Sent a project for review")),
             Map.entry("GET /lessons/{lessonId}/resources/{resourceId}/file", new Known(LogKind.LEARNING, "Downloaded a file")),
             Map.entry("POST /progress/course/{courseId}/certificate", new Known(LogKind.LEARNING, "Finished a course and made the certificate")),
             Map.entry("PUT /learning/week", new Known(LogKind.LEARNING, "Chose a weekly goal")),

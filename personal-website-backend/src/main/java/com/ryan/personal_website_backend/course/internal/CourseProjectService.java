@@ -53,7 +53,9 @@ class CourseProjectService {
         return projects.findByCourseId(courseId).map(project -> {
             List<ProjectSubmission> mine = studentId == null ? List.of()
                     : submissions.findByStudentIdAndProjectIdOrderBySubmittedAtDesc(studentId, project.getId());
-            String boss = mine.stream().filter(s -> s.getStatus() == APPROVED).findFirst().map(ProjectSubmission::getBeatenBoss).orElse(course.getBoss());
+            // A win may have no boss of its own: the site picked one then, and it stays that one when the admin chooses another later.
+            Optional<ProjectSubmission> win = mine.stream().filter(s -> s.getStatus() == APPROVED).findFirst();
+            String boss = win.isPresent() ? win.get().getBeatenBoss() : course.getBoss();
             return new CourseProjectView(project.getId(), courseId, course.getTitle(), project.getTitle(),
                     enrolled || admin ? project.getInstructions() : null, boss, course.getMapScene(), enrolled,
                     mine.stream().map(CourseProjectService::view).toList());

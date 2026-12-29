@@ -111,7 +111,7 @@ class NotificationService {
 
     @Transactional
     void create(String type, String title, String body, String link) {
-        AdminNotification notification = repo.save(new AdminNotification(type, title, body, link));
+        AdminNotification notification = repo.save(new AdminNotification(type, title.length() <= 255 ? title : title.substring(0, 254) + "…", body, link));
         broadcast("notification", response(notification));
         alerts.publishEvent(new AdminAlert(title, body, link));
     }
