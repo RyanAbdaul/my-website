@@ -1,8 +1,11 @@
 package com.ryan.personal_website_backend;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -37,11 +40,12 @@ class SafetyIntegrationTest extends AdminTestSupport {
     }
 
     @Test
-    void aFloodFromBrowsersCannotHideWrongPasswords() throws Exception {
+    void aFloodFromBrowsersCannotHideWrongPasswords(@Autowired ApplicationContext app) throws Exception {
         String clicks = "{\"events\":[" + String.join(",", java.util.Collections.nCopies(40, "{\"type\":\"SIGN_OUT\"}")) + "]}";
         for (int i = 0; i < 80; i++) ok(mvc.perform(post("/site/events").contentType("application/json").content(clicks)));
         mvc.perform(post("/auth/login").contentType("application/json").content("{\"email\":\"admin@tools.test\",\"password\":\"guess\"}")).andExpect(status().isUnauthorized());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM site_log WHERE action = 'Wrong password'", Integer.class)).isEqualTo(1);
+        ReflectionTestUtils.invokeMethod(app.getBean("siteLog"), "nextMinute"); // or the next test's clicks would still be over the limit
     }
 
     @Test
