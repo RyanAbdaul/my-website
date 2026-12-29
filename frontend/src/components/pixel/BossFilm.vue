@@ -139,10 +139,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .film { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #000; outline: none; }
 canvas { position: absolute; top: 0; left: 0; display: block; max-width: none; image-rendering: pixelated; pointer-events: none; }
-.card { --px: clamp(3px, .5vw, 6px); position: absolute; top: clamp(4rem, 15vh, 9rem); inset-inline: 0; display: grid; justify-items: center; gap: .9rem; padding: 0 1rem; text-align: center; pointer-events: none; }
+.card { --px: clamp(3px, .5vw, 6px); position: absolute; top: clamp(4rem, 15vh, 9rem); left: 0; right: 0; display: grid; justify-items: center; gap: .9rem; padding: 0 1rem; text-align: center; pointer-events: none; }
 .card strong { padding: .2em .7em .3em; background: #e5484d; color: #fff; box-shadow: var(--outline); font-family: var(--font-pixel); font-weight: 600; font-size: clamp(2.2rem, 7vw, 6rem); line-height: 1.05; text-wrap: balance; }
 .card span { padding: .3em .8em .4em; background: #0d0620; color: #f2ecff; font-family: var(--font-pixel); font-weight: 450; font-size: clamp(1.25rem, 2.6vw, 2.2rem); line-height: 1.2; }
 .card.gold strong { background: var(--color-gold); color: #2b1759; }
+/* On a wide screen the sky is free on his side, not over its face. */
+@media (orientation: landscape) { .card { right: 50%; left: 0; padding: 0 0 0 3vw; } .card strong { font-size: clamp(1.8rem, 5vw, 5.2rem); } }
 .slam-enter-active { animation: slam .3s steps(5); }
 .slam-leave-active { animation: slam .15s steps(3) reverse; }
 @keyframes slam { from { transform: scale(2.6); opacity: 0; } }
@@ -152,5 +154,7 @@ canvas { position: absolute; top: 0; left: 0; display: block; max-width: none; i
 .panel p { margin: 0; }
 .small { color: var(--color-gold); font-family: var(--font-pixel); font-weight: 500; font-size: 1.35rem; line-height: 1.2; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1rem; }
+@media (min-aspect-ratio: 5/4) { .panel { top: 50%; left: 4vw; width: min(34rem, 44vw); transform: translateY(-50%); animation-name: slide; } }
+@keyframes slide { from { transform: translate(-120%, -50%); } }
 @media (max-height: 520px) { .panel { padding: .6rem 1rem .8rem; } .panel .s-muted { display: none; } .row { margin-top: .5rem; } }
 </style>

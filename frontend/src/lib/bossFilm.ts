@@ -196,7 +196,8 @@ function after({ s, f, boss }: Part, at: number) {
   // ------------------------------------------------------------ the morning
   const jumps = f > CUES.panel ? Math.max(0, Math.sin((at - CUES.panel) * (Math.PI * 2) / 24)) * 5 : 0
   const raised = f >= CUES.prize
-  const middle = Math.round(mix(s.home, s.W / 2 - 2, along(f, CUES.dawn + 8, CUES.prize - 6)))
+  // On a wide screen the left half is for the page's words.
+  const middle = Math.round(mix(s.home, s.W > s.H * 1.25 ? s.W * 0.7 : s.W / 2 - 2, along(f, CUES.dawn + 8, CUES.prize - 6)))
   const walking = f > CUES.dawn + 8 && f < CUES.prize - 6
   s.boy({ x: middle, y: jumps, ...(walking ? { ...running(f), lean: 0 } : {}), legs: jumps > 1 ? 'jump' : walking ? running(f).legs : 'stand', pose: raised ? UP : f < CUES.dawn ? { hx: 9, hy: -5, angle: 90 } : { hx: 1, hy: 2, angle: 168, behind: true }, sword: !raised })
   if (f > CUES.dawn)

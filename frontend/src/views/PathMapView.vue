@@ -186,6 +186,7 @@ h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: e
 .shut:hover { color: var(--color-gold); }
 .rise-enter-active { animation: rise .16s steps(4); }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+@media (min-width: 701px) { .pick { flex-wrap: nowrap; } .pick .s-btn { flex: none; } }
 @media (max-width: 700px) {
   .hud { gap: .7rem; padding: .55rem .7rem; }
   .title { display: grid; }

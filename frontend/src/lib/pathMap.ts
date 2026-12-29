@@ -13,7 +13,7 @@ export type Land = { stops: Stop[]; camps: Camp[]; /** Every place the road goes
 /** Room for the name of the course, and for the boss. */
 const HEAD = 176
 const ROW = 124
-export const ARENA = 400
+export const ARENA = 440
 
 export function layOutLand(sections: Section[], width: number): Land {
   const columns = Math.min(9, Math.max(3, Math.floor((width - 32) / 116)))

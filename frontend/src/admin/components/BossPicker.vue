@@ -7,7 +7,7 @@ import AModal from './AModal.vue'
 
 /** The gallery of every boss in bossCatalog.ts. null: the site picks one, always the same for a course. */
 const chosen = defineModel<string | null>({ required: true })
-const props = defineProps<{ courseId: string; /** Bosses that stand in other courses, by id, with the course's name. */ taken?: Map<string, string> }>()
+const props = defineProps<{ courseId: string }>()
 const open = ref(false)
 const query = ref('')
 const film = ref<Boss | null>(null)
@@ -43,7 +43,6 @@ function pick(id: string | null) {
         <button type="button" :class="{ on: chosen === boss.id }" :aria-pressed="chosen === boss.id" @click="pick(boss.id)">
           <BossSprite :boss="boss.id" :scale="1.5" still />
           <b>{{ boss.name }}</b>
-          <small v-if="taken?.has(boss.id)" class="a-muted">In {{ taken.get(boss.id) }}</small>
         </button>
       </li>
     </ul>
@@ -61,7 +60,7 @@ function pick(id: string | null) {
 .den { display: grid; place-items: end center; width: 172px; height: 140px; padding: 8px; border: 2px solid #000; background: #33206b; cursor: var(--cursor-pointer); }
 .den:hover { background: #46307a; }
 .gallery { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
-.gallery button { display: grid; grid-template-rows: 96px auto auto; justify-items: center; align-items: end; gap: 6px; width: 100%; height: 100%; padding: 10px 8px; border: 2px solid #000; background: #24154a; color: inherit; text-align: center; cursor: var(--cursor-pointer); }
+.gallery button { display: grid; grid-template-rows: 96px auto; justify-items: center; align-items: end; gap: 6px; width: 100%; height: 100%; padding: 10px 8px; border: 2px solid #000; background: #24154a; color: inherit; text-align: center; cursor: var(--cursor-pointer); }
 .gallery button:hover { background: #33206b; }
 .gallery button.on { border-color: var(--color-gold); background: #46307a; }
 .gallery b { align-self: start; font-size: 13px; line-height: 1.25; }

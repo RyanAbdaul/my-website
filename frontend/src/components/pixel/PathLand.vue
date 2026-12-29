@@ -55,7 +55,7 @@ const decor = computed(() => {
       const spot = { x: column * step + chance * 60, y: 44 + row * 58 + ((chance * 100) % 1) * 30 }
       const inHead = spot.y < 128 && Math.abs(spot.x - props.width / 2) < 230
       const inArena = spot.y > land.value.height - ARENA + 30 && Math.abs(spot.x - props.width / 2) < Math.min(290, props.width * 0.42)
-      if (inHead || inArena || taken.some((other) => Math.abs(other.x - spot.x) < 54 && other.y - spot.y > -46 && other.y - spot.y < 72)) continue
+      if (inHead || inArena || land.value.camps.some((camp) => Math.abs(camp.x - spot.x) < 88 && spot.y > camp.y && spot.y - camp.y < 96) || taken.some((other) => Math.abs(other.x - spot.x) < 54 && other.y - spot.y > -46 && other.y - spot.y < 72)) continue
       things.push({ ...spot, art: art[Math.floor(chance * 997) % art.length]!, scale: chance > 0.82 ? 3 : 2 })
     }
   return things
@@ -143,7 +143,7 @@ onBeforeUnmount(() => request !== undefined && cancelAnimationFrame(request))
 
     <div v-for="(camp, n) in land.camps" :key="camp.id" class="camp" :style="at(camp)">
       <span class="fire"><PixelSprite v-for="(frame, k) in CAMPFIRE" :key="k" :sprite="frame" :scale="3" :class="`flame${k}`" :style="{ animationDelay: `${n * -0.13}s` }" /></span>
-      <span class="sign" dir="auto">{{ camp.title }}</span>
+      <span class="sign"><bdi>{{ camp.title }}</bdi></span>
     </div>
 
     <ol :aria-label="t('Map of the course')">
