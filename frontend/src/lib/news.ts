@@ -15,11 +15,13 @@ export const fresh = ref<NewsItem | null>(null)
 const TEXT: Record<NewsKind, string> = {
   ANSWER_APPROVED: key('Your answer to “{subject}” was approved. Go and see the hit!'),
   ANSWER_NEEDS_WORK: key('Your answer to “{subject}” needs a little more work.'),
+  PROJECT_APPROVED: key('Your project “{subject}” was approved. Come and see its boss fall!'),
+  PROJECT_NEEDS_WORK: key('Your project “{subject}” needs a little more work.'),
   PAYMENT_APPROVED: key('Your payment arrived. “{subject}” is open!'),
   PAYMENT_REJECTED: key('Your payment for “{subject}” wasn\'t accepted.'),
   PAYMENT_REFUNDED: key('Your money for “{subject}” was sent back.'),
 }
-export const isGood = (item: NewsItem) => item.kind === 'ANSWER_APPROVED' || item.kind === 'PAYMENT_APPROVED'
+export const isGood = (item: NewsItem) => item.kind === 'ANSWER_APPROVED' || item.kind === 'PROJECT_APPROVED' || item.kind === 'PAYMENT_APPROVED'
 export const newsText = (item: NewsItem) => t(TEXT[item.kind], { subject: plainTitle(item.subject) })
 
 let known: Set<string> | null = null

@@ -4,7 +4,6 @@ import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
-import { fakePaths } from './dev/fakePaths'
 
 /**
  * The Arabic texts are a file of their own (see src/lib/i18n.ts). Most visitors need it, so the page asks for it at once
@@ -33,7 +32,6 @@ export default defineConfig({
     tailwindcss(),
     vueDevTools(),
     arabicEarly(),
-    ...(process.env.FAKE_PATHS ? [fakePaths()] : []),
   ],
   build: {
     // Small files are put inside the CSS, but a font is only needed for its own letters.
@@ -46,7 +44,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': process.env.API_URL ?? 'http://localhost:8080',
     },
   },
 })

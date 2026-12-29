@@ -4,7 +4,7 @@ import type { Course, SubmissionStatus } from './types'
 
 /**
  * Paths, course projects and bosses, as the server sends them. The server knows a boss only by its id; everything else
- * about it is in bossCatalog.ts. docs/superpowers/specs/2026-12-29-paths-and-bosses-backend.md describes every endpoint.
+ * about it is in bossCatalog.ts. docs/superpowers/specs/2026-12-29-paths-and-bosses.md describes every endpoint.
  */
 /** `boss` and `scene` are null when the admin hasn't chosen one. `beatenAt`: when this student's project was approved. */
 export type PathCourse = { course: Course; boss: string | null; scene: string | null; hasProject: boolean; beatenAt: string | null }
@@ -19,8 +19,8 @@ export type ProjectSubmission = {
   submittedAt: string
   reviewedAt: string | null
 }
-/** `submissions`: of this student, the newest first. */
-export type CourseProject = { id: string; courseId: string; courseTitle: string; title: string; instructions: string; boss: string | null; scene: string | null; canSubmit: boolean; submissions: ProjectSubmission[] }
+/** `instructions` are only there for those who have the course. `submissions`: of this student, the newest first. */
+export type CourseProject = { id: string; courseId: string; courseTitle: string; title: string; instructions: string | null; boss: string | null; scene: string | null; canSubmit: boolean; submissions: ProjectSubmission[] }
 /** Every boss that stands in a published course. */
 export type MetBoss = { boss: string | null; courseId: string; courseTitle: string; beatenAt: string | null }
 
