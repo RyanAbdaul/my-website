@@ -1,0 +1,71 @@
+# Runs every test, on every push. The release (release.yml) runs the same tests first.
+name: Tests
+on:
+  push:
+    branches-ignore: [live] # Already tested on main
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+# Actions are pinned to a commit: a tag can be moved to other code, a commit can't.
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: personal-website-backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21 # As in the Dockerfile
+          cache: maven
+      # Testcontainers starts a real PostgreSQL, and Flyway runs every migration on it.
+      - run: ./mvnw -B -ntp verify
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build # Also checks the types
+
+  code-runner:
+    name: Code runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: code-runner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start it
+        run: |
+          sh run-local.sh
+          timeout 60 sh -c 'until docker exec bashmobarmeg-code-runner test -S /run/code-runner/runner.sock; do sleep 1; done'
+      - run: python3 -m unittest discover -s tests -v
+      - name: Its log
+        if: failure()
+        run: docker compose logs --tail 100

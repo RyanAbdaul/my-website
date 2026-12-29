@@ -1,0 +1,72 @@
+# Puts main live. Start it by hand: GitHub → Actions → Release → Run workflow (also in the GitHub app on a phone).
+# Order: tests, backup, server, and only then the site, which Cloudflare builds from the branch "live".
+# Setup and what to do when it fails: deploy/README.md
+name: Release
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # To move the branch "live"
+      checks: read # To see Cloudflare's result
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      SITE: https://my-website.ryanabdaul.workers.dev
+    steps:
+      - name: Back up and update the server
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: |
+          [ -n "$RELEASE_KEY" ] || { echo "::error::The secret RELEASE_KEY is missing. See deploy/README.md"; exit 1; }
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$RELEASE_KEY" > ~/.ssh/release
+          echo '77.216.215.217 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjdvHwg9p3dNJ3XXcemAGs1qU4wAGorwDwXihIuxXSj' > ~/.ssh/known_hosts
+          # The server runs deploy/release.sh for this key, whatever is asked. It only reads the commit.
+          ssh -i ~/.ssh/release -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 root@77.216.215.217 "$SHA"
+          rm ~/.ssh/release
+
+      - name: Hand the site to Cloudflare
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > started
+          if gh api "repos/$REPO/git/ref/heads/live" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/live" -f sha="$SHA" -F force=false >/dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/live -f sha="$SHA" >/dev/null
+          fi
+
+      - name: Wait for Cloudflare
+        run: |
+          started="$(cat started)"
+          for _ in $(seq 1 60); do
+            result="$(gh api "repos/$REPO/commits/$SHA/check-runs?filter=all" | jq -r --arg t "$started" \
+              '[.check_runs[] | select(.name == "Workers Builds: my-website" and .started_at >= $t)] | sort_by(.started_at) | last | .conclusion // "waiting"')" || result=waiting
+            case "$result" in
+              success) echo "Cloudflare built the site"; exit 0 ;;
+              waiting) sleep 10 ;;
+              *) echo "::error::Cloudflare's build ended with: $result. The server is already updated."; exit 1 ;;
+            esac
+          done
+          echo "::error::No result from Cloudflare after 10 minutes. The server is already updated. Check the build on dash.cloudflare.com."
+          exit 1
+
+      - name: The live site answers
+        run: |
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 20 "$SITE/" | grep -q 'id="app"'
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 20 "$SITE/api/actuator/health" | grep -q '"status":"UP"'
