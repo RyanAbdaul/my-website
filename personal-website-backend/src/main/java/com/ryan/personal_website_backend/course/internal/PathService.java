@@ -48,7 +48,7 @@ class PathService {
     private List<PathView> views(List<CoursePath> shown, UUID studentId) {
         Set<UUID> ids = shown.stream().flatMap(path -> path.courses().stream()).collect(Collectors.toSet());
         if (ids.isEmpty()) return shown.stream().map(path -> view(path, List.of())).toList();
-        List<Course> found = courses.findAllById(ids).stream().filter(course -> course.getStatus().listed()).toList();
+        List<Course> found = courses.findAllById(ids).stream().filter(course -> course.getStatus().onPaths()).toList();
         Map<UUID, Course> byId = found.stream().collect(Collectors.toMap(Course::getId, Function.identity()));
         Map<UUID, CourseResponse> cards = catalog.toResponses(found).stream().collect(Collectors.toMap(CourseResponse::id, Function.identity()));
         Set<UUID> withProject = new HashSet<>(projects.coursesWithProject(ids));
@@ -57,7 +57,8 @@ class PathService {
         return shown.stream().map(path -> view(path, path.courses().stream().map(byId::get).filter(Objects::nonNull).map(course -> {
             ProjectSubmission win = wins.get(course.getId());
             return new PathCourseView(cards.get(course.getId()), win == null ? course.getBoss() : win.getBeatenBoss(), course.getMapScene(),
-                    withProject.contains(course.getId()), win == null ? null : win.getReviewedAt());
+                    // The boss of a course that comes soon is still asleep.
+                    course.getStatus().listed() && withProject.contains(course.getId()), win == null ? null : win.getReviewedAt());
         }).toList())).toList();
     }
 

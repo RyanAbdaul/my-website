@@ -62,6 +62,28 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
     }
 
     @Test
+    void aCourseThatComesSoonIsOnThePathButClosed() throws Exception {
+        String soon = course("Spring AI", "COMING_SOON");
+        end(soon, "kernel-panic");
+        String id = read(savePath(post("/admin/paths"), false, python, soon), "$.id");
+        mvc.perform(get("/paths/" + id)).andExpect(jsonPath("$.courses.length()").value(2))
+                .andExpect(jsonPath("$.courses[1].course.title").value("Spring AI"))
+                .andExpect(jsonPath("$.courses[1].course.status").value("COMING_SOON"))
+                .andExpect(jsonPath("$.courses[1].hasProject").value(false));
+
+        // Nowhere else: not in the list of courses, and it has no page to open or to join.
+        assertThat((List<String>) read(mvc.perform(get("/courses")), "$[*].title")).containsExactlyInAnyOrder("Python", "Databases");
+        for (String page : List.of("", "/curriculum", "/project")) as(student, get("/courses/" + soon + page)).andExpect(status().isNotFound());
+        as(student, post("/enrollments/courses/" + soon + "/me")).andExpect(status().isNotFound());
+        as(admin, get("/courses/" + soon)).andExpect(status().isOk());
+
+        // The day it opens, only its status changes.
+        jdbc.update("UPDATE courses SET status = 'ACTIVE' WHERE id = ?::uuid", soon);
+        mvc.perform(get("/paths/" + id)).andExpect(jsonPath("$.courses[1].hasProject").value(true));
+        join(soon);
+    }
+
+    @Test
     void pathsCanBeOrderedDeletedAndRestored() throws Exception {
         String first = read(savePath(post("/admin/paths"), false, python), "$.id");
         String second = read(savePath(post("/admin/paths"), false, python, databases), "$.id");

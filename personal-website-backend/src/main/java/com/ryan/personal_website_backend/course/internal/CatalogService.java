@@ -41,7 +41,7 @@ class CatalogService implements CourseCatalog {
         return listPublic(null, null, null).stream().limit(6).toList();
     }
 
-    /** Drafts are only visible to the admin; archived courses stay reachable for their students. */
+    /** Drafts and courses that come soon only open for the admin; archived courses stay reachable for their students. */
     CourseResponse get(UUID courseId, boolean viewerIsAdmin) {
         Course course = require(courseId, viewerIsAdmin);
         return toResponses(List.of(course)).getFirst();
@@ -49,7 +49,7 @@ class CatalogService implements CourseCatalog {
 
     Course require(UUID courseId, boolean viewerIsAdmin) {
         return courseRepo.findById(courseId)
-                .filter(course -> viewerIsAdmin || course.getStatus() != CourseStatus.DRAFT)
+                .filter(course -> viewerIsAdmin || course.getStatus().hasPage())
                 .orElseThrow(() -> new NotFoundException("Course not found."));
     }
 
