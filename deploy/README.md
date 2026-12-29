@@ -17,10 +17,29 @@ chmod +x deploy.sh backup.sh
 ```
 Add `Caddyfile.snippet` to `/opt/velox/deploy/Caddyfile` and reload Caddy (commands inside the file).
 
-## Update
-```bash
-~/bashmobarmeg/deploy/deploy.sh
-```
+## Tests and releases
+Every push runs all tests (`.github/workflows/test.yml`). Merging into `main` puts nothing live.
+
+**To release:** GitHub → Actions → Release → Run workflow, on `main`. It runs the tests, backs up, updates the server, waits
+for `UP`, then moves the branch `live`, from which Cloudflare builds the site. It stops at the first step that fails, and
+GitHub emails you.
+
+| It stopped at | What is live | What to do |
+|---|---|---|
+| Tests, or the backup | Nothing changed | Fix it and release again |
+| Update to ... | Maybe a server that doesn't start | `docker compose logs backend`, fix it and release again |
+| Cloudflare | New server, old site | Look at the build on dash.cloudflare.com and retry it there |
+
+There is no automatic way back, because the database may already have changed: a fix goes forward as a new release.
+
+Setup, once:
+1. `release.sh` has to be on the server (`git pull` there).
+2. On your Mac, run `deploy/allow-github.sh`. GitHub's key can only run `release.sh`, and that accepts only commits of `main`.
+3. Cloudflare → Workers → my-website → Settings → Build → Branch control: production branch `live`.
+
+To take GitHub's access away, delete the line that ends in `github-release` from `/root/.ssh/authorized_keys`.
+
+By hand, without GitHub: `~/bashmobarmeg/deploy/release.sh <commit of main>`, and after `UP` push that commit to `live`.
 
 ## Email ("Forgot password")
 Set `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM` in `.env` (any SMTP provider), then run `deploy.sh`.
