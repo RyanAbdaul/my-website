@@ -29,7 +29,7 @@ const greatBlade: Blow = {
     if (f < 6) return void s.boy({ x: s.home, pose: LOW, kneel: f > 2, ...glowing })
     const rise = fast(along(f, 6, 18))
     const x = mix(s.home, s.itsHome - 8, rise)
-    const y = rise * (s.h + 6)
+    const y = rise * Math.min(s.h + 6, s.ground - 33)
     const angle = f < 30 ? mix(-70, -128, along(f, 6, 26)) : mix(-128, 40, slow(along(f, 30, BLOW)))
     const [hx, hy] = [x + 9, s.ground - y - 12]
     if (f >= 30)
