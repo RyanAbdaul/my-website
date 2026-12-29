@@ -18,6 +18,7 @@ jobs:
     defaults:
       run:
         working-directory: personal-website-backend
+        shell: bash # Stops when a command before a | fails
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,7 +29,12 @@ jobs:
           java-version: 21 # As in the Dockerfile
           cache: maven
       # Testcontainers starts a real PostgreSQL, and Flyway runs every migration on it.
-      - run: ./mvnw -B -ntp verify
+      - run: ./mvnw -B -ntp verify | tee "$RUNNER_TEMP/log"
+      - name: Which tests failed
+        if: failure()
+        run: |
+          failed="$(grep -E '^\[ERROR\]' "$RUNNER_TEMP/log" | head -c 3500)"
+          echo "::error title=Backend::${failed//$'\n'/%0A}"
 
   frontend:
     name: Frontend
@@ -57,6 +63,7 @@ jobs:
     defaults:
       run:
         working-directory: code-runner
+        shell: bash # Stops when a command before a | fails
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +72,10 @@ jobs:
         run: |
           sh run-local.sh
           timeout 60 sh -c 'until docker exec bashmobarmeg-code-runner test -S /run/code-runner/runner.sock; do sleep 1; done'
-      - run: python3 -m unittest discover -s tests -v
-      - name: Its log
+      - run: python3 -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Which tests failed
         if: failure()
-        run: docker compose logs --tail 100
+        run: |
+          docker compose logs --tail 100
+          failed="$(tail -c 3500 "$RUNNER_TEMP/log")"
+          echo "::error title=Code runner::${failed//$'\n'/%0A}"
