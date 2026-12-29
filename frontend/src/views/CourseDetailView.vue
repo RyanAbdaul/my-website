@@ -12,6 +12,7 @@ import { api } from '@/lib/api'
 import { currentUser, isAdmin, isSignedIn } from '@/lib/auth'
 import { duration, formatDate, price } from '@/lib/format'
 import { plural, t } from '@/lib/i18n'
+import { STATUS_NEWS } from '@/lib/courseStatus'
 import { bossOf } from '@/lib/bosses'
 import { isBeaten, loadProject, sceneOf, type CourseProject } from '@/lib/paths'
 import type { Course, CourseProgress, Lesson, MyPayment, Review, Section } from '@/lib/types'
@@ -35,6 +36,7 @@ const review = ref({ rating: 5, comment: '' })
 const reviewDone = ref(false)
 
 const free = computed(() => Number(course.value?.price) === 0)
+const news = computed(() => course.value && STATUS_NEWS[course.value.status])
 const pending = computed(() => payments.value.find((p) => p.courseId === courseId && p.status === 'PENDING'))
 const rejected = computed(() => {
   const latest = payments.value.find((p) => p.courseId === courseId)
@@ -171,6 +173,7 @@ async function submitReview() {
             <p v-if="enrolled" class="amount owned"><PixelIcon name="check" :scale="3" />{{ t('You\'re enrolled') }}</p>
             <p v-else class="amount" :class="{ free }">{{ price(course.price) }}</p>
 
+            <div v-if="news" class="s-notice notice" :class="course.status === 'COMPLETED' ? 's-notice-ok' : 's-notice-warn'"><b>{{ t(news.label) }}</b>{{ t(news.text) }}</div>
             <template v-if="enrolled || isAdmin">
               <RouterLink :to="{ name: 'course-content', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ enrolled ? t('Continue learning') : t('Open course (admin)') }}</RouterLink>
             </template>
@@ -178,6 +181,7 @@ async function submitReview() {
               <div class="s-notice s-notice-warn notice"><b>{{ t('Payment under review') }}</b>{{ t('We received your {method} payment on {date}. You\'ll get access within 24–48 hours.', { method: pending.method === 'INSTAPAY' ? t('InstaPay') : t('Vodafone Cash'), date: formatDate(pending.createdAt) }) }}</div>
               <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-block">{{ t('Check the status') }}</RouterLink>
             </template>
+            <template v-else-if="course.status === 'ON_HOLD'" />
             <template v-else-if="!isSignedIn">
               <RouterLink :to="signInLink" class="s-btn s-btn-primary s-btn-block">{{ free ? t('Sign up to start free') : t('Sign up to buy') }}</RouterLink>
               <p class="s-hint" style="text-align: center">{{ t('Already have an account?') }} <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: route.fullPath } }" class="s-accent">{{ t('Log in') }}</RouterLink></p>

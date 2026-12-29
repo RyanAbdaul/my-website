@@ -1204,6 +1204,11 @@ export const ar: Record<string, string> = {
   'Get the course': 'هات الكورس',
   'This boss is still asleep': 'الزعيم ده لسه نايم',
   'Open the map': 'افتح الخريطة',
+  'New videos are taking a break. Everything that is here stays open.': 'الفيديوهات الجديدة واخدة استراحة. كل اللي موجود هنا مفتوح زي ما هو.',
+  'On hold': 'مقفول مؤقتا',
+  'Nobody new can join for now. If you have the course, carry on as usual.': 'مفيش اشتراك جديد دلوقتي. لو الكورس معاك، كمل عادي.',
+  'Complete': 'كامل',
+  'All the videos are here.': 'كل الفيديوهات موجودة.',
   'Coming soon': 'قريب',
   '{count} coming soon': '{count} جايين قريب',
 }

@@ -50,7 +50,9 @@ export const courseStatusLabel: Record<CourseStatus, string> = {
   DRAFT: 'Draft',
   COMING_SOON: 'Coming soon',
   ACTIVE: 'On sale',
-  COMPLETED: 'Complete',
+  PAUSED: 'Paused',
+  ON_HOLD: 'On hold',
+  COMPLETED: 'Completed',
   ARCHIVED: 'Archived',
 }
 

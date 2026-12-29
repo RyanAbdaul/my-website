@@ -10,6 +10,7 @@ import { plural, t } from '@/lib/i18n'
 import { MONSTERS } from '@/lib/monsters'
 import { CAMPFIRE, LAND_DECOR } from '@/lib/pathArt'
 import { ARENA, layOutLand, lengthOf, spotOn, stones, wayTo, type Spot, type Stop } from '@/lib/pathMap'
+import { STATUS_NEWS } from '@/lib/courseStatus'
 import { isSoon, type PathCourse } from '@/lib/paths'
 import { SCENES, type SceneName } from '@/lib/sprites'
 import type { BoardTask, Lesson, Section } from '@/lib/types'
@@ -38,6 +39,7 @@ const count = computed(() => land.value.stops.length)
 const soon = computed(() => isSoon(props.item))
 /** The closed gate of a course that isn't open yet stands in the middle of its road. */
 const gate = computed<Spot>(() => ({ x: land.value.road[1]!.x, y: (land.value.road[1]!.y + land.value.road[2]!.y) / 2 }))
+const news = computed(() => STATUS_NEWS[props.item.course.status])
 const watched = computed(() => land.value.stops.filter((stop) => props.done.has(stop.lesson.id)).length)
 const at = (spot: Spot) => ({ insetInlineStart: `${Math.round(spot.x)}px`, top: `${Math.round(spot.y)}px` })
 
@@ -140,9 +142,9 @@ onBeforeUnmount(() => request !== undefined && cancelAnimationFrame(request))
       <div>
         <h2 dir="auto">{{ item.course.title }}</h2>
         <p v-if="soon" class="when"><PixelIcon name="lock" />{{ t('Coming soon') }}</p>
-        <p v-else>{{ mine ? t('{done} of {videos} watched', { done: watched, videos: plural(count, 'video') }) : plural(count, 'video') }}</p>
+        <p v-else>{{ mine ? t('{done} of {videos} watched', { done: watched, videos: plural(count, 'video') }) : plural(count, 'video') }}<template v-if="news">{{ t(', ') }}{{ t(news.label) }}</template></p>
       </div>
-      <RouterLink v-if="!soon" :to="`/courses/${item.course.id}`" class="s-btn s-btn-sm" :class="{ 's-btn-primary': !mine }">{{ mine ? t('The course') : t('Get the course') }}</RouterLink>
+      <RouterLink v-if="!soon" :to="`/courses/${item.course.id}`" class="s-btn s-btn-sm" :class="{ 's-btn-primary': !mine }">{{ mine || item.course.status === 'ON_HOLD' ? t('The course') : t('Get the course') }}</RouterLink>
     </header>
 
     <div v-for="(camp, n) in land.camps" :key="camp.id" class="camp" :style="at(camp)">

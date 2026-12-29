@@ -226,7 +226,7 @@ async function deleteCourse() {
       </div>
       <div class="a-row">
         <a :href="`/courses/${courseId}`" target="_blank" rel="noopener" class="a-btn">View on site ↗</a>
-        <PinButton v-if="course && (course.status === 'ACTIVE' || course.status === 'COMPLETED')" kind="COURSE" :target-id="courseId" where="the Courses page" />
+        <PinButton v-if="course && ['ACTIVE', 'PAUSED', 'ON_HOLD', 'COMPLETED'].includes(course.status)" kind="COURSE" :target-id="courseId" where="the Courses page" />
         <button class="a-btn a-btn-primary" :disabled="!curriculum" @click="addVideosFor = {}">+ Add videos</button>
       </div>
     </div>

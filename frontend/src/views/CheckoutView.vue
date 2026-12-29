@@ -53,6 +53,8 @@ onMounted(async () => {
     if (!fresh && (enrolled || Number(details.price) === 0)) return void router.replace(`/courses/${courseId}`)
     // Approved once, but access was removed since: they can buy it again.
     if (!enrolled && payment.value?.status === 'APPROVED') payment.value = null
+    // On hold: nobody new can buy it, and its page says so. A payment that waits is still shown.
+    if (!fresh && details.status === 'ON_HOLD' && payment.value?.status !== 'PENDING') return void router.replace(`/courses/${courseId}`)
     course.value = details
     options.value = paymentOptions
   } catch (reason) {

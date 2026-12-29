@@ -85,11 +85,27 @@ its page, videos and project answer 404 to everybody but the admin. Nobody can j
 be filled in peace, and opens when its status becomes On sale (Admin, Courses, the course, Details & price).
 
 - The rules are two methods of `CourseStatus`: `hasPage()`, used by `CatalogService.require`, and `onPaths()`, used by
-  `PathService`. `listed()` didn't change, so enrolling and paying were closed already.
+  `PathService`. It isn't `listed()`, so it stays out of the catalog, and nobody can enroll or pay.
 - `aCourseThatComesSoonIsOnThePathButClosed` in `PathsAndBossesIntegrationTest` tells the whole story.
 - `V82__ai_spring_boot_path.sql` adds no column. It creates the path AI Spring Boot Backend Developer from the roadmap video:
   the Spring course that exists, renamed to Introduction to Spring (Arabic), and nine courses that come soon.
-- An older backend can't read the word `COMING_SOON`. Before going back to one, set those courses to `DRAFT`.
+- An older backend can't read the words `COMING_SOON`, `PAUSED` and `ON_HOLD`. Before going back to one, set those courses to `DRAFT` or `ACTIVE`.
+
+## Every status of a course
+
+| Status | In the catalog | New students | Students who have it |
+| --- | --- | --- | --- |
+| Draft | no | no | no page |
+| Coming soon | only on its paths, locked | no | no page |
+| On sale (`ACTIVE`) | yes | yes | go on |
+| Paused | yes, with a note that new videos take a break | yes | go on |
+| On hold | yes, with a note that it is closed for now | no | go on |
+| Completed | yes, with a note that all videos are there | yes | go on |
+| Archived | no | no | go on |
+
+`CourseStatus` answers three questions: `listed()`, `joinable()` and `hasPage()`. Other modules get the first two in
+`CourseSummary`, as `listed` and `purchasable`. What students read is in `frontend/src/lib/courseStatus.ts`.
+An access code from the admin, or a payment that was already waiting, still opens a course on hold.
 
 ## Before it goes live
 

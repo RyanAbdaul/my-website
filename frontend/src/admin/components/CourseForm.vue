@@ -19,7 +19,9 @@ const statuses: { id: CourseStatus; hint: string }[] = [
   { id: 'DRAFT', hint: 'Hidden while you build it' },
   { id: 'COMING_SOON', hint: 'Shown locked on its paths, and nowhere else' },
   { id: 'ACTIVE', hint: 'Listed and open for purchase' },
-  { id: 'COMPLETED', hint: 'Listed; all content published' },
+  { id: 'PAUSED', hint: 'Listed and open; new videos take a break' },
+  { id: 'ON_HOLD', hint: 'Listed, but nobody new can join' },
+  { id: 'COMPLETED', hint: 'Listed and open; all content published' },
   { id: 'ARCHIVED', hint: 'Hidden; existing students keep access' },
 ]
 

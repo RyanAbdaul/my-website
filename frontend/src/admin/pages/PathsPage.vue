@@ -22,7 +22,7 @@ const byId = computed(() => new Map(courses.value.map((course) => [course.id, co
 const titleOf = (id: string) => byId.value.get(id)?.title ?? 'A course in the trash'
 const left = computed(() => courses.value.filter((course) => !form.value.courseIds.includes(course.id)))
 const isSoon = (id: string) => byId.value.get(id)?.status === 'COMING_SOON'
-const hidden = (id: string) => !['ACTIVE', 'COMPLETED', 'COMING_SOON'].includes(byId.value.get(id)?.status ?? '')
+const hidden = (id: string) => ['DRAFT', 'ARCHIVED', ''].includes(byId.value.get(id)?.status ?? '')
 
 async function load() {
   const [list, all] = await Promise.all([run(() => api<AdminPath[]>('/admin/paths')), run(() => api<AdminCourse[]>('/admin/courses'))])
