@@ -10,8 +10,8 @@ export type Stop = Spot & { lesson: Lesson; number: number; /** Where the monste
 export type Camp = Spot & { id: string; title: string }
 export type Land = { stops: Stop[]; camps: Camp[]; /** Every place the road goes through; `stop` is the number of the stop there. */ road: (Spot & { stop?: number })[]; boss: Spot; height: number }
 
-/** Room for the name of the course, and for the boss. */
-const HEAD = 176
+/** Room for the name of the course with the boy standing under it, and for the boss. */
+const HEAD = 250
 const ROW = 124
 export const ARENA = 440
 
