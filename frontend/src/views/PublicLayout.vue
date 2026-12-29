@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import SiteFooter from '@/components/SiteFooter.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { lang, t } from '@/lib/i18n'
+
+/**
+ * Content comes from the server in one language, so a page starts again when that changes; pages with a long form keep what
+ * was typed. It also starts again for another course, article or boss. Only these two change their address while they stay.
+ */
+const STAYS = ['feeds', 'assignments']
+const keyOf = (route: RouteLocationNormalizedLoaded) => `${route.meta.bothLanguages ? 'both' : lang.value} ${STAYS.includes(String(route.name)) ? String(route.name) : route.path}`
 </script>
 
 <template>
   <a href="#main" class="skip">{{ t('Skip to content') }}</a>
   <SiteHeader />
-  <!-- Content comes from the server in one language, so a page starts again when that changes. Pages with a long form keep what was typed. -->
-  <main id="main"><RouterView v-slot="{ Component, route }"><component :is="Component" :key="route.meta.bothLanguages ? 'both' : lang" /></RouterView></main>
+  <main id="main"><RouterView v-slot="{ Component, route }"><component :is="Component" :key="keyOf(route)" /></RouterView></main>
   <SiteFooter />
 </template>
 
