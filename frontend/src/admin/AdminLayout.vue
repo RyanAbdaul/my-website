@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HumanCheck from '@/components/site/HumanCheck.vue'
 import { authToken, currentUser, isAdmin, setAuthToken, signOut, verifyAdminAccess } from '@/lib/auth'
@@ -10,7 +10,8 @@ import AdminMenu from './components/AdminMenu.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import ToastHost from './components/ToastHost.vue'
-import { pendingPayments, pendingSubmissions, startNotifications, stopNotifications } from './notifications'
+import { pendingPayments, pendingSubmissions, startNotifications, stopNotifications, waitingOn } from './notifications'
+import { TABS, tabOf } from './menu'
 import { errorMessage } from './ui'
 import './admin.css'
 
@@ -27,11 +28,16 @@ const { siteKey, answer, box, load, send } = useHumanCheck()
 
 /** The bar at the bottom of a phone: what is used every day, within reach of the thumb. */
 const bar = [
-  { to: '/admin', label: 'Today', icon: 'M3 12l9-8 9 8M5 10v10h14V10', exact: true },
+  { to: '/admin', label: 'Overview', icon: 'M3 12l9-8 9 8M5 10v10h14V10', exact: true },
   { to: '/admin/payments', label: 'Payments', icon: 'M3 7h18v10H3zM3 11h18M7 15h3', count: pendingPayments },
   { to: '/admin/submissions', label: 'Review', icon: 'M8 7l-5 5 5 5M16 7l5 5-5 5', count: pendingSubmissions },
   { to: '/admin/add', label: 'Add', icon: 'M12 5v14M5 12h14' },
 ]
+
+/** The header's tab always follows the page. On a phone you can look into another tab in the menu before you go there. */
+const tab = computed(() => tabOf(route.path))
+const shownTab = shallowRef(tab.value)
+watch([tab, menuOpen], () => (shownTab.value = tab.value))
 
 function isActive(item: { to: string; exact?: boolean }) {
   return item.exact ? route.path === item.to : route.path.startsWith(item.to)
@@ -126,7 +132,7 @@ onBeforeUnmount(stopNotifications)
     <div v-else class="shell" :class="{ 'menu-open': menuOpen }">
       <aside class="sidebar">
         <RouterLink to="/admin" class="brand">Ryan Abdaul<span>Admin</span></RouterLink>
-        <AdminMenu />
+        <AdminMenu v-model="shownTab" />
         <div class="sidebar-foot">
           <RouterLink to="/" class="nav-item"><span>View website ↗</span></RouterLink>
           <div class="a-small a-muted who">{{ currentUser?.email }}</div>
@@ -137,10 +143,11 @@ onBeforeUnmount(stopNotifications)
       <div class="main">
         <header class="topbar">
           <RouterLink to="/admin" class="brand phone-brand">Ryan Abdaul<span>Admin</span></RouterLink>
-          <div class="a-spacer" />
-          <RouterLink v-if="pendingPayments" to="/admin/payments" class="a-badge a-badge-warn">
-            {{ pendingPayments }} payment{{ pendingPayments === 1 ? '' : 's' }} to review
-          </RouterLink>
+          <nav class="tabs" aria-label="Sections">
+            <RouterLink v-for="one in TABS" :key="one.name" :to="one.pages[0]!.to" :class="{ active: one === tab }" :aria-current="one === tab ? 'true' : undefined">
+              {{ one.name }}<span v-if="waitingOn(one.pages)" class="a-count" :title="`${waitingOn(one.pages)} waiting for you`">{{ waitingOn(one.pages) }}</span>
+            </RouterLink>
+          </nav>
           <NotificationBell />
         </header>
         <RouterLink v-if="siteClosed" to="/admin/site-status" class="shut">The site is closed for visitors. Open it again here.</RouterLink>
@@ -177,18 +184,24 @@ onBeforeUnmount(stopNotifications)
 .sidebar-foot { margin-top: auto; display: grid; gap: 6px; }
 .who { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
 .main { min-width: 0; }
-.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px clamp(16px, 3vw, 40px); border-bottom: 3px solid var(--color-line); background: var(--a-bg); }
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 0 clamp(16px, 3vw, 40px); border-bottom: 3px solid var(--color-line); background: var(--a-bg); }
 .phone-brand { display: none; }
+.tabs { flex: 1; min-width: 0; align-self: stretch; display: flex; margin-left: -14px; overflow-x: auto; scrollbar-width: none; }
+.tabs a { display: flex; align-items: center; gap: 7px; padding: 0 14px 2px; color: var(--a-muted); font-family: var(--font-pixel); font-weight: 450; font-size: 21px; line-height: 1; white-space: nowrap; }
+.tabs a:hover { color: var(--color-ink); background: var(--a-raised); }
+.tabs a.active { color: var(--color-ink); background: var(--a-raised); box-shadow: inset 0 -4px 0 var(--color-gold); }
+.tabs a:focus-visible { outline-offset: -3px; }
+@media (max-width: 1150px) { .tabs a { gap: 5px; padding: 0 8px 2px; font-size: 19px; } }
 .shut { display: block; padding: 11px clamp(16px, 3vw, 40px) 13px; background: var(--color-gold); color: #000 !important; font-family: var(--font-pixel); font-weight: 500; font-size: 20px; line-height: 1.1; }
-@media (max-width: 900px) { .phone-brand { display: block; } .topbar .a-badge { display: none; } }
+@media (max-width: 900px) { .phone-brand { display: block; margin-right: auto; } .topbar .tabs { display: none; } }
 .scrim { display: none; }
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
-  .sidebar { position: fixed; z-index: 40; width: 250px; transform: translateX(-100%); transition: transform .2s; }
+  .sidebar { position: fixed; z-index: 40; width: min(320px, 88vw); box-sizing: border-box; transform: translateX(-100%); transition: transform .2s; }
   .menu-open .sidebar { transform: none; }
   .menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 55%); }
   .main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-  .topbar { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .topbar { padding-top: env(safe-area-inset-top); }
   .sidebar { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .nav-item { min-height: 44px; }
   .bottom-bar { position: fixed; inset: auto 0 0; z-index: 25; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 3px solid var(--color-line); background: var(--color-well); padding-bottom: env(safe-area-inset-bottom); }
