@@ -159,6 +159,12 @@ class ClaudeConnectionIntegrationTest extends AdminTestSupport {
         assertThat(held.<List<String>>read("$.courses[*].title")).containsExactly("SQL for all");
         assertThat(held.<String>read("$.description")).isEqualTo("All of it");
         assertThat(held.<String>read("$.status")).isEqualTo("ON_HOLD");
+        // Its price is Ryan's business from the moment it is on the site.
+        assertThat(held.<String>read("$.kind")).isEqualTo("PATH");
+        assertThat(call("update_path", Map.of("pathId", path, "price", 900)).text()).contains("already on the site");
+        String paid = call("create_path", Map.of("title", "Data and more", "courseIds", List.of(id), "price", 700)).read("$.id");
+        assertThat(call("update_path", Map.of("pathId", paid, "price", 900)).<Number>read("$.price").intValue()).isEqualTo(900);
+        assertThat(call("set_path_status", Map.of("pathId", paid, "status", "ACTIVE")).<Number>read("$.price").intValue()).isEqualTo(900);
         assertThat(jdbc.queryForList("SELECT item FROM admin_activity WHERE action LIKE 'Change the status%'", String.class)).contains("SQL: PAUSED", "Data: ON_HOLD");
     }
 
