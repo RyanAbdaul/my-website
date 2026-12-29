@@ -23,6 +23,10 @@ export const waitingClients = ref(0)
 /** Bumped when a client asks for a service, writes or agrees. */
 export const requestsVersion = ref(0)
 
+const WAITING: Record<string, { value: number }> = { '/admin/payments': pendingPayments, '/admin/submissions': pendingSubmissions, '/admin/projects-to-review': pendingProjects, '/admin/requests': waitingClients }
+/** How many things wait for the admin on these pages together. */
+export const waitingOn = (pages: { to: string }[]) => pages.reduce((sum, page) => sum + (WAITING[page.to]?.value ?? 0), 0)
+
 let controller: AbortController | null = null
 let retryDelay = 3000
 let pollTimer: ReturnType<typeof setInterval> | undefined
