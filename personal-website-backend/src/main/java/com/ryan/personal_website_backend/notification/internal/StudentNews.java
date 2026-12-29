@@ -102,7 +102,8 @@ class StudentNews {
         if (kind == null) return;
         if (event.serviceRequestId() != null) tellClient(event, kind);
         else if (event.studentId() != null) {
-            add(event.studentId(), kind, event.title(), event.courseId() == null ? "/learn#payments" : "/courses/" + event.courseId() + "/checkout");
+            add(event.studentId(), kind, event.title(), event.pathId() != null ? "/paths/" + event.pathId() + "/checkout"
+                    : event.courseId() == null ? "/learn#payments" : "/courses/" + event.courseId() + "/checkout");
         }
     }
 

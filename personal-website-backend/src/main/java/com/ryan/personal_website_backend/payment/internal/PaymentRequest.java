@@ -42,6 +42,10 @@ class PaymentRequest {
     @Column(name = "course_id")
     private UUID courseId;
 
+    /** Set instead of the course when the student buys a path or a package. */
+    @Column(name = "path_id")
+    private UUID pathId;
+
     /** Set instead of the student and course when a client pays for a service. */
     @Column(name = "service_request_id")
     private UUID serviceRequestId;

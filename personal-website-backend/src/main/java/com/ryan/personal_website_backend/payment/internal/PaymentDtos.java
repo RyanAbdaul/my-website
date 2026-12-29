@@ -45,8 +45,8 @@ record VodafoneSettings(boolean on, @Size(max = 30) String number, @Size(max = 1
     }
 }
 
-/** What a student sees about their own payments. */
-record MyPaymentResponse(UUID id, UUID courseId, @Localized String courseTitle, BigDecimal amount, String currency,
+/** What a student sees about their own payments. {@code courseTitle}: of the course, the path or the package. */
+record MyPaymentResponse(UUID id, UUID courseId, UUID pathId, @Localized String courseTitle, BigDecimal amount, String currency,
                          PaymentMethod method, PaymentStatus status, String adminNote, Instant createdAt,
                          Instant reviewedAt) {
 }
@@ -56,7 +56,7 @@ record ServicePaymentResponse(String service, String packageEn, String packageAr
 }
 
 /** Everything the admin needs to verify a payment and, if needed, send the money back. */
-record AdminPaymentResponse(UUID id, UUID studentId, String studentName, String studentEmail, UUID courseId, UUID serviceRequestId,
+record AdminPaymentResponse(UUID id, UUID studentId, String studentName, String studentEmail, UUID courseId, UUID pathId, UUID serviceRequestId,
                             String courseTitle, BigDecimal amount, String currency, PaymentMethod method,
                             String senderAccount, String contactPhone, String studentNote, String receiptUrl,
                             PaymentStatus status, String adminNote, String refundReference, Instant createdAt,

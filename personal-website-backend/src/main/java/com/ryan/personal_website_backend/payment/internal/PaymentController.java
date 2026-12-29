@@ -48,14 +48,15 @@ class PaymentController {
     @PostMapping(path = "/payments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @RateLimit(RateLimitTier.STRICT)
-    MyPaymentResponse submit(@RequestParam UUID courseId,
+    MyPaymentResponse submit(@RequestParam(required = false) UUID courseId,
+                             @RequestParam(required = false) UUID pathId,
                              @RequestParam PaymentMethod method,
                              @RequestParam String senderAccount,
                              @RequestParam String contactPhone,
                              @RequestParam(required = false) String note,
                              @RequestParam MultipartFile receipt,
                              Authentication authentication) {
-        return payments.submit(studentDirectory.requireByEmail(authentication.getName()), courseId, method,
+        return payments.submit(studentDirectory.requireByEmail(authentication.getName()), courseId, pathId, method,
                 senderAccount, contactPhone, note, receipt);
     }
 

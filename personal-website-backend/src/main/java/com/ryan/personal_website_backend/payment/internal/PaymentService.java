@@ -4,6 +4,8 @@ import com.ryan.personal_website_backend.course.AccessSource;
 import com.ryan.personal_website_backend.course.CourseAccess;
 import com.ryan.personal_website_backend.course.CourseCatalog;
 import com.ryan.personal_website_backend.course.CourseSummary;
+import com.ryan.personal_website_backend.course.PathOffer;
+import com.ryan.personal_website_backend.course.PathSales;
 import com.ryan.personal_website_backend.freelance.ServiceBill;
 import com.ryan.personal_website_backend.freelance.ServiceBilling;
 import com.ryan.personal_website_backend.identity.StudentRef;
@@ -56,6 +58,7 @@ class PaymentService implements PaymentQueries, TodaySource {
     private final PaymentSettingsRepo settingsRepo;
     private final CourseCatalog catalog;
     private final CourseAccess access;
+    private final PathSales paths;
     private final ServiceBilling services;
     private final FileStorage fileStorage;
     private final ApplicationEventPublisher events;
@@ -82,13 +85,25 @@ class PaymentService implements PaymentQueries, TodaySource {
         return new PaymentOptionsResponse(properties.currency(), properties.reviewTime(), methods);
     }
 
+    /** For a course, or for a path or package. */
     @Transactional
-    MyPaymentResponse submit(StudentRef student, UUID courseId, PaymentMethod method, String senderAccount,
+    MyPaymentResponse submit(StudentRef student, UUID courseId, UUID pathId, PaymentMethod method, String senderAccount,
                              String contactPhone, String note, MultipartFile receipt) {
+        if ((courseId == null) == (pathId == null)) throw new BadRequestException("Choose either a course or a path.");
+        PaymentRequest payment = pathId == null ? forCourse(student, courseId) : forPath(student, pathId);
+        requireAvailable(method);
+        payment.setStudentId(student.id());
+        payment.setStudentName(student.name());
+        payment.setStudentEmail(student.email());
+        payment.setContactPhone(normalizePhone(contactPhone, "contact phone"));
+        return send(payment, method, senderAccount, note, receipt);
+    }
+
+    private PaymentRequest forCourse(StudentRef student, UUID courseId) {
         CourseSummary course = catalog.require(courseId);
         if (!course.purchasable()) throw new BadRequestException("This course is not available for purchase.");
         if (course.free()) throw new BadRequestException("This course is free — just enroll.");
-        requireAvailable(method);
+        if (!course.soldAlone()) throw new BadRequestException("This course comes with a paid path. Buy the path to open it.");
         if (access.hasAccess(student.id(), courseId)) {
             throw new ConflictException("You already have access to this course.");
         }
@@ -97,14 +112,22 @@ class PaymentService implements PaymentQueries, TodaySource {
         }
 
         PaymentRequest payment = new PaymentRequest();
-        payment.setStudentId(student.id());
-        payment.setStudentName(student.name());
-        payment.setStudentEmail(student.email());
         payment.setCourseId(course.id());
         payment.setCourseTitle(course.title());
         payment.setAmount(course.price());
-        payment.setContactPhone(normalizePhone(contactPhone, "contact phone"));
-        return send(payment, method, senderAccount, note, receipt);
+        return payment;
+    }
+
+    private PaymentRequest forPath(StudentRef student, UUID pathId) {
+        PathOffer path = paths.requireForSale(student.id(), pathId);
+        if (repo.existsByStudentIdAndPathIdAndStatus(student.id(), pathId, PaymentStatus.PENDING)) {
+            throw new ConflictException("You already sent a payment for this. We'll review it soon.");
+        }
+        PaymentRequest payment = new PaymentRequest();
+        payment.setPathId(path.id());
+        payment.setCourseTitle(path.title());
+        payment.setAmount(path.price());
+        return payment;
     }
 
     /** Clients have no account: whoever has the link of the request can pay for it. */
@@ -182,15 +205,17 @@ class PaymentService implements PaymentQueries, TodaySource {
         return fileStorage.loadPrivate(payment(id).getReceiptKey());
     }
 
-    /** Opens the course for the student, or takes the money off a client's bill. */
+    /** Opens the course, or the courses of the path, for the student, or takes the money off a client's bill. */
     @Transactional
     AdminPaymentResponse approve(UUID id, ApproveRequest request) {
         PaymentRequest payment = decide(id);
         requireStatus(payment, PaymentStatus.PENDING);
         if (payment.getServiceRequestId() != null) {
             services.settle(payment.getServiceRequestId(), payment.getAmount());
-        } else if (payment.getStudentId() == null || payment.getCourseId() == null) {
+        } else if (payment.getStudentId() == null || payment.getCourseId() == null && payment.getPathId() == null) {
             throw new ConflictException("The student account or the course no longer exists.");
+        } else if (payment.getPathId() != null) {
+            paths.give(payment.getStudentId(), payment.getPathId());
         } else {
             access.grant(payment.getStudentId(), payment.getCourseId(), AccessSource.PAYMENT);
         }
@@ -219,8 +244,13 @@ class PaymentService implements PaymentQueries, TodaySource {
     AdminPaymentResponse markRefunded(UUID id, RefundRequest request) {
         PaymentRequest payment = decide(id);
         requireStatus(payment, PaymentStatus.REJECTED, PaymentStatus.APPROVED);
-        if (payment.getStatus() == PaymentStatus.APPROVED && payment.getStudentId() != null && payment.getCourseId() != null) {
-            access.revoke(payment.getStudentId(), payment.getCourseId());
+        if (payment.getStatus() == PaymentStatus.APPROVED && payment.getStudentId() != null) {
+            if (payment.getPathId() != null) {
+                paths.takeBack(payment.getStudentId(), payment.getPathId());
+            } else if (payment.getCourseId() != null) {
+                access.revoke(payment.getStudentId(), payment.getCourseId());
+                paths.giveAgain(payment.getStudentId(), payment.getCourseId());
+            }
         }
         payment.setStatus(PaymentStatus.REFUNDED);
         payment.setRefundReference(request == null ? null : blankToNull(request.reference()));
@@ -234,7 +264,7 @@ class PaymentService implements PaymentQueries, TodaySource {
     }
 
     private void tell(PaymentRequest p) {
-        events.publishEvent(new PaymentReviewed(p.getStudentId(), p.getCourseId(), p.getServiceRequestId(), p.getStudentEmail(), p.getCourseTitle(), p.getStatus()));
+        events.publishEvent(new PaymentReviewed(p.getStudentId(), p.getCourseId(), p.getPathId(), p.getServiceRequestId(), p.getStudentEmail(), p.getCourseTitle(), p.getStatus()));
     }
 
     // ------------------------------------------------------------ settings
@@ -275,7 +305,7 @@ class PaymentService implements PaymentQueries, TodaySource {
     @Override
     public List<PaymentView> forStudent(UUID studentId) {
         return repo.findByStudentIdOrderByCreatedAtDesc(studentId).stream().map(p -> new PaymentView(
-                p.getId(), p.getCourseId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
+                p.getId(), p.getCourseId(), p.getPathId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
                 p.getStatus(), p.getCreatedAt(), p.getReviewedAt())).toList();
     }
 
@@ -345,13 +375,13 @@ class PaymentService implements PaymentQueries, TodaySource {
     }
 
     private static MyPaymentResponse mine(PaymentRequest p) {
-        return new MyPaymentResponse(p.getId(), p.getCourseId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(),
+        return new MyPaymentResponse(p.getId(), p.getCourseId(), p.getPathId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(),
                 p.getMethod(), p.getStatus(), p.getAdminNote(), p.getCreatedAt(), p.getReviewedAt());
     }
 
     private static AdminPaymentResponse admin(PaymentRequest p) {
         return new AdminPaymentResponse(p.getId(), p.getStudentId(), p.getStudentName(), p.getStudentEmail(),
-                p.getCourseId(), p.getServiceRequestId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
+                p.getCourseId(), p.getPathId(), p.getServiceRequestId(), p.getCourseTitle(), p.getAmount(), p.getCurrency(), p.getMethod(),
                 p.getSenderAccount(), p.getContactPhone(), p.getStudentNote(),
                 "/api/admin/payments/" + p.getId() + "/receipt", p.getStatus(), p.getAdminNote(),
                 p.getRefundReference(), p.getCreatedAt(), p.getReviewedAt(), p.getRefundedAt());
