@@ -13,7 +13,7 @@ import { duration } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { MONSTERS } from '@/lib/monsters'
 import { whereNow } from '@/lib/pathMap'
-import { loadPath, sceneOf, type Path, type PathCourse } from '@/lib/paths'
+import { isSoon, loadPath, sceneOf, type Path, type PathCourse } from '@/lib/paths'
 import { SCENES, type SceneName } from '@/lib/sprites'
 import type { BoardCourse, BoardTask, CourseProgress, Lesson, MyCourse, Section } from '@/lib/types'
 
@@ -34,7 +34,7 @@ onMounted(async () => {
     const [mine, board, outlines] = await Promise.all([
       isSignedIn.value ? api<MyCourse[]>('/enrollments/me').catch(() => []) : [],
       isSignedIn.value ? api<BoardCourse[]>('/assignments/board').catch(() => []) : [],
-      Promise.all(path.value.courses.map(({ course }) => api<Section[]>(`/courses/${course.id}/curriculum`).catch(() => []))),
+      Promise.all(path.value.courses.map((item) => (isSoon(item) ? [] : api<Section[]>(`/courses/${item.course.id}/curriculum`).catch(() => [])))),
     ])
     const have = new Set(mine.map((item) => item.course.id))
     const progress = await Promise.all(path.value.courses.map(({ course }) => (have.has(course.id) ? api<CourseProgress>(`/progress/course/${course.id}/me`).catch(() => null) : null)))
@@ -63,6 +63,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 // ------------------------------------------------------------ where he is
 const now = computed(() => whereNow(regions.value.map(({ lessons, done, lastLessonId, mine, item }) => ({ lessons, done, lastLessonId, mine, beaten: !!item.beatenAt, hasBoss: item.hasProject }))))
+const nameOf = ({ item }: Region) => (isSoon(item) ? `${item.course.title}${t(', ')}${t('Coming soon')}` : item.course.title)
 const landOf = (n: number) => map.value?.querySelectorAll<HTMLElement>('.land')[n]
 function toLand(n: number) {
   landOf(n)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -149,8 +150,8 @@ function leave() {
         </div>
       </Transition>
       <nav class="lands" :aria-label="t('Courses of this path')">
-        <button v-for="(region, n) in regions" :key="region.item.course.id" type="button" class="jump" :class="{ now: now.course === n, won: region.item.beatenAt }" :style="{ '--glow': SCENES[region.scene].glow }" :title="region.item.course.title" :aria-label="region.item.course.title" @click="toLand(n)">
-          <BossSprite :boss="region.boss.id" :ink="region.item.beatenAt ? undefined : '#0d061c'" still /><i>{{ n + 1 }}</i>
+        <button v-for="(region, n) in regions" :key="region.item.course.id" type="button" class="jump" :class="{ now: now.course === n, won: region.item.beatenAt, soon: isSoon(region.item) }" :style="{ '--glow': SCENES[region.scene].glow }" :title="nameOf(region)" :aria-label="nameOf(region)" @click="toLand(n)">
+          <BossSprite :boss="region.boss.id" :ink="region.item.beatenAt ? undefined : '#0d061c'" still /><i>{{ n + 1 }}</i><PixelIcon v-if="isSoon(region.item)" name="lock" class="bolt" />
         </button>
         <button type="button" class="s-btn s-btn-sm me" @click="toHim()">{{ t('Where am I?') }}</button>
       </nav>
@@ -175,6 +176,8 @@ h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: e
 .jump { --px: 3px; position: relative; flex: none; display: grid; place-items: center; width: 62px; height: 52px; padding: 5px; border: 0; background: color-mix(in srgb, var(--glow) 65%, #24134c); box-shadow: var(--outline); }
 .jump svg { width: 100%; height: 100%; }
 .jump i { position: absolute; bottom: -2px; inset-inline-end: 2px; color: #fff; font-family: var(--font-pixel); font-style: normal; font-weight: 600; font-size: 1.15rem; line-height: 1; text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000; }
+.jump.soon { background: #33265a; }
+.jump .bolt { position: absolute; top: 4px; inset-inline-start: 4px; width: 16px; height: 16px; color: var(--color-gold); }
 .jump:hover, .jump.now { --line-color: var(--color-gold); }
 .me { flex: none; margin-inline-start: auto; }
 .pick { position: absolute; inset-inline: 0; bottom: calc(100% + 1rem); display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; width: max-content; max-width: min(46rem, 100% - 2rem); box-sizing: border-box; margin-inline: auto; padding: .9rem 3.25rem 1.05rem 1.1rem; }

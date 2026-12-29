@@ -36,6 +36,9 @@ export const loadBosses = () => api<MetBoss[]>('/bosses/me').catch(orNothing<Met
 export const sendProject = (projectId: string, answer: { repoUrl: string; liveUrl: string | null; note: string | null }) =>
   api<ProjectSubmission>(`/course-projects/${projectId}/submissions`, { method: 'POST', body: JSON.stringify(answer) })
 
+/** Announced, but not open yet: it has no videos, no page and no boss to fight. */
+export const isSoon = (item: PathCourse) => item.course.status === 'COMING_SOON'
+
 /** One colour for each course of a path, in turn, unless the admin chose one. */
 const LANDS: SceneName[] = ['forest', 'ocean', 'desert', 'rose', 'lagoon', 'sunset', 'violet', 'steel']
 export const sceneOf = (scene: string | null | undefined, place = 0): SceneName => (scene && Object.hasOwn(SCENES, scene) ? (scene as SceneName) : LANDS[place % LANDS.length]!)

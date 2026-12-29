@@ -1204,6 +1204,8 @@ export const ar: Record<string, string> = {
   'Get the course': 'هات الكورس',
   'This boss is still asleep': 'الزعيم ده لسه نايم',
   'Open the map': 'افتح الخريطة',
+  'Coming soon': 'قريب',
+  '{count} coming soon': '{count} جايين قريب',
 }
 
 /** Texts that come from the server: payment instructions and error messages students can meet. */

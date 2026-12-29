@@ -32,7 +32,7 @@ async function create(input: CourseInput) {
 }
 
 const statusClass = (status: AdminCourse['status']) =>
-  ({ DRAFT: '', ACTIVE: 'a-badge-ok', COMPLETED: 'a-badge-accent', ARCHIVED: 'a-badge-warn' })[status]
+  ({ DRAFT: '', COMING_SOON: 'a-badge-warn', ACTIVE: 'a-badge-ok', COMPLETED: 'a-badge-accent', ARCHIVED: 'a-badge-warn' })[status]
 </script>
 
 <template>

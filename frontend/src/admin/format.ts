@@ -48,6 +48,7 @@ export const sourceLabel: Record<AccessSource, string> = {
 }
 export const courseStatusLabel: Record<CourseStatus, string> = {
   DRAFT: 'Draft',
+  COMING_SOON: 'Coming soon',
   ACTIVE: 'On sale',
   COMPLETED: 'Complete',
   ARCHIVED: 'Archived',

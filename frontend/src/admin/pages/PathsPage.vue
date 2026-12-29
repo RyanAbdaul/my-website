@@ -21,7 +21,8 @@ const editing = computed(() => !!pathId.value || route.query.new === '1')
 const byId = computed(() => new Map(courses.value.map((course) => [course.id, course])))
 const titleOf = (id: string) => byId.value.get(id)?.title ?? 'A course in the trash'
 const left = computed(() => courses.value.filter((course) => !form.value.courseIds.includes(course.id)))
-const hidden = (id: string) => !['ACTIVE', 'COMPLETED'].includes(byId.value.get(id)?.status ?? '')
+const isSoon = (id: string) => byId.value.get(id)?.status === 'COMING_SOON'
+const hidden = (id: string) => !['ACTIVE', 'COMPLETED', 'COMING_SOON'].includes(byId.value.get(id)?.status ?? '')
 
 async function load() {
   const [list, all] = await Promise.all([run(() => api<AdminPath[]>('/admin/paths')), run(() => api<AdminCourse[]>('/admin/courses'))])
@@ -106,7 +107,7 @@ async function remove() {
           <p class="a-label">Courses, in order</p>
           <ol v-if="form.courseIds.length" class="list">
             <li v-for="(id, n) in form.courseIds" :key="id">
-              <span class="name"><b dir="auto">{{ n + 1 }}. {{ titleOf(id) }}</b><span v-if="hidden(id)" class="a-small a-muted">{{ byId.get(id) ? courseStatusLabel[byId.get(id)!.status] : 'Deleted' }}: visitors don't see it</span></span>
+              <span class="name"><b dir="auto">{{ n + 1 }}. {{ titleOf(id) }}</b><span v-if="hidden(id)" class="a-small a-muted">{{ byId.get(id) ? courseStatusLabel[byId.get(id)!.status] : 'Deleted' }}: visitors don't see it</span><span v-else-if="isSoon(id)" class="a-small a-muted">Coming soon: visitors see it locked</span></span>
               <RouterLink v-if="byId.has(id)" :to="`/admin/courses/${id}?tab=boss`" class="a-btn a-btn-ghost a-btn-sm">Boss</RouterLink>
               <button type="button" class="a-btn a-btn-ghost a-btn-sm" :disabled="!n" :aria-label="`Move ${titleOf(id)} up`" @click="move(form.courseIds, n, -1)">↑</button>
               <button type="button" class="a-btn a-btn-ghost a-btn-sm" :disabled="n === form.courseIds.length - 1" :aria-label="`Move ${titleOf(id)} down`" @click="move(form.courseIds, n, 1)">↓</button>

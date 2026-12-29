@@ -17,6 +17,7 @@ const form = ref({
 })
 const statuses: { id: CourseStatus; hint: string }[] = [
   { id: 'DRAFT', hint: 'Hidden while you build it' },
+  { id: 'COMING_SOON', hint: 'Shown locked on its paths, and nowhere else' },
   { id: 'ACTIVE', hint: 'Listed and open for purchase' },
   { id: 'COMPLETED', hint: 'Listed; all content published' },
   { id: 'ARCHIVED', hint: 'Hidden; existing students keep access' },

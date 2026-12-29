@@ -1,7 +1,7 @@
 // Shapes returned by the public / student API.
 import type { Level, Task } from './duel'
 
-export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
+export type CourseStatus = 'DRAFT' | 'COMING_SOON' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
 export type Course = {
   id: string
   title: string

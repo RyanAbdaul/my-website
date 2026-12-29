@@ -2,7 +2,7 @@ import type { Project as PublicProject } from '@/lib/types'
 // Shapes returned by the backend's admin endpoints.
 import type { AssignmentExample, ExtraOffer, PriceLine, ProjectFile, RequestStatus, ServiceKind } from '@/lib/types'
 
-export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
+export type CourseStatus = 'DRAFT' | 'COMING_SOON' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
 export type AccessSource = 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
 export type PaymentMethod = 'INSTAPAY' | 'VODAFONE_CASH'
 export type PaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'

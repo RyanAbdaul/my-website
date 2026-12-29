@@ -3,13 +3,14 @@ import { computed } from 'vue'
 import BossSprite from '@/components/pixel/BossSprite.vue'
 import { bossOf } from '@/lib/bosses'
 import { plural, t } from '@/lib/i18n'
-import { sceneOf, type Path } from '@/lib/paths'
+import { isSoon, sceneOf, type Path } from '@/lib/paths'
 import { SCENES } from '@/lib/sprites'
 
 /** A path as a strip of its lands, each with its boss: a shadow until it is beaten. */
 const props = defineProps<{ path: Path }>()
 const lands = computed(() => props.path.courses.map((item, n) => ({ id: item.course.id, glow: SCENES[sceneOf(item.scene, n)].glow, boss: bossOf(item.boss, item.course.id), beaten: !!item.beatenAt, awake: item.hasProject })))
 const videos = computed(() => props.path.courses.reduce((sum, { course }) => sum + course.lessonCount, 0))
+const soon = computed(() => props.path.courses.filter(isSoon).length)
 const bosses = computed(() => lands.value.filter((land) => land.awake).length)
 const beaten = computed(() => lands.value.filter((land) => land.beaten).length)
 </script>
@@ -23,7 +24,7 @@ const beaten = computed(() => lands.value.filter((land) => land.beaten).length)
     <div class="body">
       <h3 class="s-h2" dir="auto">{{ path.title }}</h3>
       <p v-if="path.description" class="s-muted" dir="auto">{{ path.description }}</p>
-      <p class="facts"><span>{{ plural(path.courses.length, 'course') }}</span><span v-if="videos">{{ plural(videos, 'video') }}</span><span v-if="beaten" class="won">{{ t('{beaten} of {total} bosses', { beaten, total: bosses }) }}</span><b>{{ t('Open the map') }}</b></p>
+      <p class="facts"><span>{{ plural(path.courses.length, 'course') }}</span><span v-if="videos">{{ plural(videos, 'video') }}</span><span v-if="soon">{{ t('{count} coming soon', { count: soon }) }}</span><span v-if="beaten" class="won">{{ t('{beaten} of {total} bosses', { beaten, total: bosses }) }}</span><b>{{ t('Open the map') }}</b></p>
     </div>
   </RouterLink>
 </template>

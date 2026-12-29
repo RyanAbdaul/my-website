@@ -10,7 +10,7 @@ import { plural, t } from '@/lib/i18n'
 import { MONSTERS } from '@/lib/monsters'
 import { CAMPFIRE, LAND_DECOR } from '@/lib/pathArt'
 import { ARENA, layOutLand, lengthOf, spotOn, stones, wayTo, type Spot, type Stop } from '@/lib/pathMap'
-import type { PathCourse } from '@/lib/paths'
+import { isSoon, type PathCourse } from '@/lib/paths'
 import { SCENES, type SceneName } from '@/lib/sprites'
 import type { BoardTask, Lesson, Section } from '@/lib/types'
 import { FLAG, WALKER } from '@/lib/worldArt'
@@ -35,6 +35,9 @@ const emit = defineEmits<{ choose: [Lesson | 'boss'] }>()
 
 const land = computed(() => layOutLand(props.sections, props.width))
 const count = computed(() => land.value.stops.length)
+const soon = computed(() => isSoon(props.item))
+/** The closed gate of a course that isn't open yet stands in the middle of its road. */
+const gate = computed<Spot>(() => ({ x: land.value.road[1]!.x, y: (land.value.road[1]!.y + land.value.road[2]!.y) / 2 }))
 const watched = computed(() => land.value.stops.filter((stop) => props.done.has(stop.lesson.id)).length)
 const at = (spot: Spot) => ({ insetInlineStart: `${Math.round(spot.x)}px`, top: `${Math.round(spot.y)}px` })
 
@@ -127,7 +130,7 @@ onBeforeUnmount(() => request !== undefined && cancelAnimationFrame(request))
 </script>
 
 <template>
-  <section class="land" :style="{ '--glow': SCENES[scene].glow, height: `${land.height}px`, containIntrinsicHeight: `${land.height}px` }" :aria-label="item.course.title">
+  <section class="land" :class="{ soon }" :style="{ '--glow': SCENES[scene].glow, height: `${land.height}px`, containIntrinsicHeight: `${land.height}px` }" :aria-label="item.course.title">
     <PixelSprite v-for="(thing, n) in decor" :key="n" class="feet" :sprite="thing.art" :scale="thing.scale" :style="at(thing)" />
     <div class="arena" :class="{ won: item.beatenAt, quiet: !item.hasProject }" :style="{ height: `${ARENA - 60}px` }" />
     <svg class="road" :width="width" :height="land.height" shape-rendering="crispEdges" aria-hidden="true"><path :d="roadPath(false)" class="ahead" /><path :d="roadPath(true)" class="walked" /></svg>
@@ -136,9 +139,10 @@ onBeforeUnmount(() => request !== undefined && cancelAnimationFrame(request))
       <span class="number">{{ number }}</span>
       <div>
         <h2 dir="auto">{{ item.course.title }}</h2>
-        <p>{{ mine ? t('{done} of {videos} watched', { done: watched, videos: plural(count, 'video') }) : plural(count, 'video') }}</p>
+        <p v-if="soon" class="when"><PixelIcon name="lock" />{{ t('Coming soon') }}</p>
+        <p v-else>{{ mine ? t('{done} of {videos} watched', { done: watched, videos: plural(count, 'video') }) : plural(count, 'video') }}</p>
       </div>
-      <RouterLink :to="`/courses/${item.course.id}`" class="s-btn s-btn-sm" :class="{ 's-btn-primary': !mine }">{{ mine ? t('The course') : t('Get the course') }}</RouterLink>
+      <RouterLink v-if="!soon" :to="`/courses/${item.course.id}`" class="s-btn s-btn-sm" :class="{ 's-btn-primary': !mine }">{{ mine ? t('The course') : t('Get the course') }}</RouterLink>
     </header>
 
     <div v-for="(camp, n) in land.camps" :key="camp.id" class="camp" :style="at(camp)">
@@ -146,7 +150,8 @@ onBeforeUnmount(() => request !== undefined && cancelAnimationFrame(request))
       <span class="sign"><bdi>{{ camp.title }}</bdi></span>
     </div>
 
-    <ol :aria-label="t('Map of the course')">
+    <span v-if="soon" class="node locked gate" :style="at(gate)" aria-hidden="true"><PixelIcon name="lock" :scale="3" /></span>
+    <ol v-else :aria-label="t('Map of the course')">
       <li v-for="(stop, index) in land.stops" :key="stop.lesson.id">
         <button type="button" class="node" :class="{ done: done.has(stop.lesson.id), locked: stop.lesson.locked, here: index === here, chosen: chosen === stop.lesson.id }" :style="at(stop)" :aria-label="label(stop)" :aria-pressed="chosen === stop.lesson.id" @click="emit('choose', stop.lesson)">
           <PixelIcon v-if="stop.lesson.locked || done.has(stop.lesson.id)" :name="stop.lesson.locked ? 'lock' : 'check'" :scale="2" /><template v-else>{{ stop.number }}</template>
@@ -170,6 +175,11 @@ onBeforeUnmount(() => request !== undefined && cancelAnimationFrame(request))
 
 <style scoped>
 .land { --ground: color-mix(in srgb, var(--glow) 48%, #1c0f3a); position: relative; overflow: hidden; content-visibility: auto; background: conic-gradient(color-mix(in srgb, var(--ground) 91%, #000) 25%, var(--ground) 0 50%, color-mix(in srgb, var(--ground) 91%, #000) 0 75%, var(--ground) 0) 0 0 / 64px 64px; }
+/* Not open yet: night lies over it. */
+.land.soon { --ground: color-mix(in srgb, var(--glow) 20%, #150a2e); }
+.soon > .feet:not(.boss, .boy) { opacity: .45; }
+.when { display: flex; align-items: center; gap: .45rem; }
+.node.gate { width: 60px; height: 60px; margin: -30px; margin-inline-end: 0; }
 /* The lands meet in a ragged edge. */
 .land::before { content: ''; position: absolute; inset: 0 0 auto; height: 16px; background: conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0) 0 0 / 32px 16px; opacity: .55; }
 .road { position: absolute; top: 0; inset-inline-start: 0; }

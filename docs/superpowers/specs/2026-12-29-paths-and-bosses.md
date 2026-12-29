@@ -78,6 +78,19 @@ attack, its land, and what it wears. Add the name and the words to `ar.ts`. `npm
 change or delete an id that a course uses or a student has beaten. The 16 bodies are in `bossGiants.ts`, `bossFiends.ts`,
 `bossUndead.ts`, `bossWarriors.ts`, `bossWatchers.ts` and `bossWilds.ts`.
 
+## Courses that come soon
+
+A course with the status `COMING_SOON` stands on its paths with a lock, and is nowhere else: not in the list of courses, and
+its page, videos and project answer 404 to everybody but the admin. Nobody can join or buy it, and its boss sleeps. So it can
+be filled in peace, and opens when its status becomes On sale (Admin, Courses, the course, Details & price).
+
+- The rules are two methods of `CourseStatus`: `hasPage()`, used by `CatalogService.require`, and `onPaths()`, used by
+  `PathService`. `listed()` didn't change, so enrolling and paying were closed already.
+- `aCourseThatComesSoonIsOnThePathButClosed` in `PathsAndBossesIntegrationTest` tells the whole story.
+- `V82__ai_spring_boot_path.sql` adds no column. It creates the path AI Spring Boot Backend Developer from the roadmap video:
+  the Spring course that exists, renamed to Introduction to Spring (Arabic), and nine courses that come soon.
+- An older backend can't read the word `COMING_SOON`. Before going back to one, set those courses to `DRAFT`.
+
 ## Before it goes live
 
 - V81 runs by itself when the backend starts. It only adds tables and two empty columns.
