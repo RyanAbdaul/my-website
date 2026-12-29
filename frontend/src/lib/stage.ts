@@ -1,5 +1,5 @@
 import { GUARD, HEAD, LEGS, TORSO, type Key } from './bugFight'
-import { MONSTERS } from './monsters'
+import { MONSTERS, type Monster } from './monsters'
 import { PALETTE } from './sprites'
 
 /** The stage of the class fights: the night behind them, the ground, the two fighters and the camera tricks. */
@@ -105,20 +105,26 @@ export type FoeLook = {
   /** Which of its pixels to draw: in the sprite, then on the stage. */
   only?: (px: number, py: number, x: number, y: number) => boolean
   shadow?: boolean
+  /** Another picture of it, as large as its own. */
+  art?: string[]
 }
 
-export function createStage(data: Uint8ClampedArray, monster: number, frame: number) {
-  const W = data.length / 4 / STAGE_H
-  const H = STAGE_H
+/** Another place than the night of the class fights: `picture` is as large as the stage, `ground` its first row to stand on. */
+export type Place = { height: number; ground: number; picture: Uint8ClampedArray }
+/** `monster`: its number in MONSTERS, or one that isn't in there, such as the boss of a course. */
+export function createStage(data: Uint8ClampedArray, monster: number | Monster, frame: number, place?: Place) {
+  const H = place?.height ?? STAGE_H
+  const floorAt = place?.ground ?? GROUND
+  const W = data.length / 4 / H
   const side = Math.round((W - STAGE_W) / 4)
-  const { frames, hover, swap, crumbs } = MONSTERS[monster]!
+  const { frames, hover, swap, crumbs } = typeof monster === 'number' ? MONSTERS[monster]! : monster
   const art = frames[Math.floor(frame / (hover ? 2 : 5)) % 2]!
   const w = frames[0][0]!.length
   const h = frames[0].length
   /** Where the boy stands and where the monster does. */
   const home = 16 + side
   const itsHome = W - 4 - side - w
-  data.set(night(W))
+  data.set(place?.picture ?? night(W))
 
   const put = (x: number, y: number, key: string) => {
     x = Math.round(x)
@@ -149,13 +155,13 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
   }
   const shade = (x: number, half: number) => {
     if (half < 1) return
-    rect(x - half, GROUND, half * 2, 1, 'P')
-    rect(x - half + 1, GROUND + 1, half * 2 - 2, 1, '#3a1580')
+    rect(x - half, floorAt, half * 2, 1, 'P')
+    rect(x - half + 1, floorAt + 1, half * 2 - 2, 1, '#3a1580')
   }
 
   // ------------------------------------------------------------ the fighters
   function boy(look: BoyLook) {
-    const { x, y = 0, pose = GUARD as Pose, kneel, lean = 0, bob = 0, sword = true, blade = ['I', 'C'], reach = 15, size = 1, floor = GROUND, ink, flip } = look
+    const { x, y = 0, pose = GUARD as Pose, kneel, lean = 0, bob = 0, sword = true, blade = ['I', 'C'], reach = 15, size = 1, floor = floorAt, ink, flip } = look
     if (look.shadow ?? size === 1) shade(x, 8 - y / 4)
     const behind = look.behind ?? pose.behind
     const plot = (px: number, py: number, key: string) => {
@@ -218,14 +224,14 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
     })
   const float = hover ? hover + Math.round(Math.sin(frame / 5)) : 0
   /** Its top row when it stands (or floats) where it belongs. */
-  const itsTop = GROUND - h - float
+  const itsTop = floorAt - h - float
 
   function foe(look: FoeLook = {}) {
-    const { x = itsHome, y = 0, turn = 0, sx = 1, sy = 1, ink, only } = look
+    const { x = itsHome, y = 0, turn = 0, sx = 1, sy = 1, ink, only, art: shown = art } = look
     const middle = x + w / 2
     if (look.shadow ?? true) shade(middle, (w / 2) * Math.min(1, sx) - 1 - (y + float) / 5)
     const paint = (px: number, py: number, X: number, Y: number) => {
-      const key = art[py]?.[px]
+      const key = shown[py]?.[px]
       if (!key || key === '.' || (only && !only(px, py, X, Y))) return
       const own = swap[key] ?? key
       put(X, Y, ink && !look.keep?.includes(key) ? ink : look.cold ? frozen(own) : own)
@@ -235,7 +241,7 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
       return
     }
     if (sx <= 0.02 || sy <= 0.02) return
-    const cy = look.feet ? GROUND - float - y - (h * sy) / 2 : itsTop - y + h / 2
+    const cy = look.feet ? floorAt - float - y - (h * sy) / 2 : itsTop - y + h / 2
     const far = Math.ceil(Math.hypot(w * sx, h * sy) / 2) + 1
     const [cos, sin] = [Math.cos(radians(turn)), Math.sin(radians(turn))]
     for (let Y = Math.floor(cy) - far; Y <= cy + far; Y++)
@@ -251,7 +257,7 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
       if (own > 11) return
       const [X, Y] = [x + px, itsTop - y + py]
       if (own <= 0) return [X, Y, ink]
-      return [X + (chance - 0.3) * own * 2, Math.min(GROUND - 1, Y - chance * own * 1.6 + 0.16 * own * own), own < 2 ? 'W' : ink ?? key]
+      return [X + (chance - 0.3) * own * 2, Math.min(floorAt - 1, Y - chance * own * 1.6 + 0.16 * own * own), own < 2 ? 'W' : ink ?? key]
     })
 
   // ------------------------------------------------------------ effects
@@ -267,7 +273,7 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
       const angle = -Math.PI * random(n, 3) * 1.1 + 0.15
       const power = speed * (0.4 + random(n, 7) * 0.8)
       const Y = y + Math.sin(angle) * power * t + 0.18 * t * t
-      if (t < 8 + random(n, 5) * 6) block(x + Math.cos(angle) * power * t, Math.min(GROUND - 1, Y), t < 6 && n % 2 ? 2 : 1, keys[n % keys.length]!)
+      if (t < 8 + random(n, 5) * 6) block(x + Math.cos(angle) * power * t, Math.min(floorAt - 1, Y), t < 6 && n % 2 ? 2 : 1, keys[n % keys.length]!)
     }
   }
   /** An explosion of about `r` pixels, over in 14 frames. */
@@ -292,7 +298,7 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
   /** Dust that rolls away over the ground to both sides. */
   const dust = (x: number, t: number, size = 1) => {
     if (t < 0 || t > 9) return
-    for (const way of [-1, 1]) for (let n = 0; n < 4; n++) disc(x + way * (4 + t * (1.6 + n * 0.8) * size), GROUND - 1 - (n % 2) * 2 - t * 0.2, Math.max(0, (2.6 - t * 0.27) * size), n % 2 ? '3' : '1')
+    for (const way of [-1, 1]) for (let n = 0; n < 4; n++) disc(x + way * (4 + t * (1.6 + n * 0.8) * size), floorAt - 1 - (n % 2) * 2 - t * 0.2, Math.max(0, (2.6 - t * 0.27) * size), n % 2 ? '3' : '1')
   }
   /** One stroke of a blade, over in 6 frames: it is thrown across, then thins out. */
   const stroke = (x1: number, y1: number, x2: number, y2: number, t: number, key = 'I') => {
@@ -322,7 +328,7 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
   /** Lines rushing by, when somebody is very fast. */
   const rush = (t: number, key = '#5a3d94', way = -1) => {
     for (let n = 0; n < 16; n++) {
-      const y = Math.floor(random(n, 1) * (GROUND - 4)) + 2
+      const y = Math.floor(random(n, 1) * (floorAt - 4)) + 2
       const x = (((random(n, 2) * W * 2 + way * t * (9 + n % 5)) % (W + 40)) + W + 40) % (W + 40) - 30
       rect(x, y, 10 + (n % 4) * 6, 1, key)
     }
@@ -375,7 +381,7 @@ export function createStage(data: Uint8ClampedArray, monster: number, frame: num
   }
 
   return {
-    W, H, home, itsHome, w, h, itsTop, float, crumbs, art, monster,
+    W, H, ground: floorAt, home, itsHome, w, h, itsTop, float, crumbs, art, monster,
     cx: itsHome + w / 2, cy: itsTop + h / 2,
     /** Where he stands to reach it with the sword. */
     near: itsHome - 13,
