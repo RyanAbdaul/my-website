@@ -1,6 +1,7 @@
 package com.ryan.personal_website_backend.notification.internal;
 
 import com.ryan.personal_website_backend.course.AssignmentReviewed;
+import com.ryan.personal_website_backend.course.ProjectReviewed;
 import com.ryan.personal_website_backend.identity.StudentDirectory;
 import com.ryan.personal_website_backend.identity.StudentRef;
 import com.ryan.personal_website_backend.payment.PaymentReviewed;
@@ -32,6 +33,8 @@ import java.util.stream.Collectors;
 enum NewsKind {
     ANSWER_APPROVED("Your answer to \"%s\" was approved.", "إجابتك على \"%s\" اتقبلت."),
     ANSWER_NEEDS_WORK("Your answer to \"%s\" needs a little more work. The feedback is waiting for you.", "إجابتك على \"%s\" محتاجة شوية شغل كمان. هتلاقي التعليق مستنيك."),
+    PROJECT_APPROVED("Your project \"%s\" was approved. Come and see its boss fall!", "مشروعك \"%s\" اتقبل. تعالى شوف الوحش بتاعه وهو بيقع!"),
+    PROJECT_NEEDS_WORK("Your project \"%s\" needs a little more work. The feedback is waiting for you.", "مشروعك \"%s\" محتاج شوية شغل كمان. هتلاقي التعليق مستنيك."),
     PAYMENT_APPROVED("Your payment arrived, and \"%s\" is open for you.", "الفلوس وصلت، و\"%s\" اتفتح لك."),
     PAYMENT_REJECTED("Your payment for \"%s\" wasn't accepted. The page says why.", "الدفعة بتاعة \"%s\" ماتقبلتش. هتلاقي السبب في الصفحة."),
     PAYMENT_REFUNDED("Your money for \"%s\" was sent back to you.", "فلوس \"%s\" رجعت لك.");
@@ -81,6 +84,11 @@ class StudentNews {
     void on(AssignmentReviewed event) {
         add(event.studentId(), event.approved() ? NewsKind.ANSWER_APPROVED : NewsKind.ANSWER_NEEDS_WORK, event.assignmentTitle(),
                 "/assignments/class/" + event.lessonId() + "/" + event.assignmentId());
+    }
+
+    @ApplicationModuleListener
+    void on(ProjectReviewed event) {
+        add(event.studentId(), event.approved() ? NewsKind.PROJECT_APPROVED : NewsKind.PROJECT_NEEDS_WORK, event.projectTitle(), "/courses/" + event.courseId() + "/boss");
     }
 
     @ApplicationModuleListener

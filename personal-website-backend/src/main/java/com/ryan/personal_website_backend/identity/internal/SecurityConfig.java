@@ -42,7 +42,7 @@ import java.util.List;
 class SecurityConfig {
 
     private static final String[] PUBLIC_GET = {
-            "/courses", "/courses/**",
+            "/courses", "/courses/**", "/paths", "/paths/*",
             "/sections/course/*/content",
             "/reviews/course/*",
             "/course-certificates/*",
