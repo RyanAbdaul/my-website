@@ -474,7 +474,8 @@ export const ar: Record<string, string> = {
   'Current password': 'كلمة السر الحالية',
   'New password': 'كلمة السر الجديدة',
   'Change password': 'غير كلمة السر',
-  'Password changed.': 'كلمة السر اتغيرت.',
+  'Password changed. Your other devices are signed out.': 'كلمة السر اتغيرت، وحسابك خرج من الأجهزة التانية.',
+  'Your sign-in has ended. Log in again in this tab, then try once more.': 'مدة دخولك خلصت. ادخل على حسابك تاني من هنا، وبعدين جرّب مرة كمان.',
   'Could not change the password.': 'كلمة السر ماتغيرتش. جرّب تاني.',
 
   // ---------------------------------------------------------- sign in

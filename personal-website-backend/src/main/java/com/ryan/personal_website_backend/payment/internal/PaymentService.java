@@ -185,7 +185,7 @@ class PaymentService implements PaymentQueries, TodaySource {
     /** Opens the course for the student, or takes the money off a client's bill. */
     @Transactional
     AdminPaymentResponse approve(UUID id, ApproveRequest request) {
-        PaymentRequest payment = payment(id);
+        PaymentRequest payment = decide(id);
         requireStatus(payment, PaymentStatus.PENDING);
         if (payment.getServiceRequestId() != null) {
             services.settle(payment.getServiceRequestId(), payment.getAmount());
@@ -203,7 +203,7 @@ class PaymentService implements PaymentQueries, TodaySource {
 
     @Transactional
     AdminPaymentResponse reject(UUID id, RejectRequest request) {
-        PaymentRequest payment = payment(id);
+        PaymentRequest payment = decide(id);
         requireStatus(payment, PaymentStatus.PENDING);
         payment.setStatus(PaymentStatus.REJECTED);
         payment.setAdminNote(request.reason().trim());
@@ -217,7 +217,7 @@ class PaymentService implements PaymentQueries, TodaySource {
      */
     @Transactional
     AdminPaymentResponse markRefunded(UUID id, RefundRequest request) {
-        PaymentRequest payment = payment(id);
+        PaymentRequest payment = decide(id);
         requireStatus(payment, PaymentStatus.REJECTED, PaymentStatus.APPROVED);
         if (payment.getStatus() == PaymentStatus.APPROVED && payment.getStudentId() != null && payment.getCourseId() != null) {
             access.revoke(payment.getStudentId(), payment.getCourseId());
@@ -308,7 +308,16 @@ class PaymentService implements PaymentQueries, TodaySource {
     // ------------------------------------------------------------ helpers
 
     private PaymentRequest payment(UUID id) {
-        PaymentRequest payment = repo.findById(id).orElseThrow(() -> new NotFoundException("Payment not found."));
+        return found(repo.findById(id));
+    }
+
+    /** The same, and nobody else can decide about it until this transaction ends. */
+    private PaymentRequest decide(UUID id) {
+        return found(repo.lock(id));
+    }
+
+    private static PaymentRequest found(java.util.Optional<PaymentRequest> known) {
+        PaymentRequest payment = known.orElseThrow(() -> new NotFoundException("Payment not found."));
         ActivityNote.about(payment.getStudentName() + ", " + payment.getCourseTitle());
         return payment;
     }

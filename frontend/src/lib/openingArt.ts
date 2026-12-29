@@ -1,7 +1,7 @@
 import { rows } from './sprites'
 
 /**
- * The drawings of the opening film: the hero in full, his sword, the machine he fights and the burning city. He is
+ * The drawings of the opening film: the hero in full, his sword, the giant Claude he fights and the burning city. He is
  * much bigger than the boy of the class fights (about 185 pixels high), and his body is jointed: every pose is a list
  * of numbers, so any two can be blended.
  */
@@ -489,24 +489,12 @@ export function drawHero(film: Film, look: HeroLook) {
 /** Only the sword, for the close-up. */
 export const drawBlade = (film: Film, x: number, y: number, degrees: number, shine: number, scale = 1) => film.stamp(x, y, degrees, [-25, -24, BLADE_END + 2, 24], sword(shine), scale)
 
-// ------------------------------------------------------------ the machine
-const STEEL = ['#0c0f1f', '#1a1f38', '#2b3252', '#434c72', '#6b76a0', '#a9b3d6'].map(ink) as [Color, Color, Color, Color, Color, Color]
+// ------------------------------------------------------------ the giant Claude
+const CLAY = ['#2a0d0c', '#7d3524', '#b4553a', '#d97757', '#f29b78', '#ffd0ae'].map(ink) as [Color, Color, Color, Color, Color, Color]
 const EYE = ['#3a0610', '#8c1f2b', '#e5484d', '#ff8a4d', '#ffe9a8', '#ffffff'].map(ink) as [Color, Color, Color, Color, Color, Color]
-/** A plate of steel with round corners, lit from above, with its own black line. */
-function plate(film: Film, x: number, y: number, halfW: number, halfH: number, corner: number, turn = 0, tone = 0) {
-  film.stamp(x, y, turn, [-halfW - 2, -halfH - 2, halfW + 2, halfH + 2], (u, v) => {
-    const [qx, qy] = [Math.max(0, Math.abs(u) - halfW + corner), Math.max(0, Math.abs(v) - halfH + corner)]
-    const away = Math.hypot(qx, qy) - corner
-    if (away > 1.8) return 0
-    if (away > 0) return BLACK
-    if (away > -2.4) return v < 0 ? STEEL[4 - tone]! : STEEL[1]
-    const light = -v / halfH + ((Math.floor(u) + Math.floor(v)) % 2 ? 0.08 : -0.08)
-    return light > 0.45 ? STEEL[3 - Math.min(1, tone)]! : light > -0.35 ? STEEL[2 - Math.min(1, tone)]! : STEEL[1]
-  })
-}
-const bolt = (film: Film, x: number, y: number) => film.stamp(x, y, 0, [-4, -4, 4, 4], (u, v) => (Math.hypot(u, v) > 3.4 ? 0 : Math.hypot(u, v) > 2.3 ? BLACK : u + v < 0 ? STEEL[5] : STEEL[3]))
+const TOOTH = [ink('#fff3dc'), ink('#d9b18c')] as const
 
-/** The eye of the machine is Claude's burst: rays from one point, by angle and length, none quite like the next. */
+/** Claude's burst burns in its mouth: rays from one point, by angle and length, none quite like the next. */
 const RAYS = ([[-92, 1], [-62, 0.92], [-33, 1.02], [-5, 0.98], [22, 0.9], [50, 1.01], [79, 0.91], [108, 1], [138, 0.93], [168, 1.02], [198, 0.92], [232, 0.99]] as const)
   .map(([angle, long]) => [Math.cos(rad(angle)), Math.sin(rad(angle)), long] as const)
 /** How far a place is outside the burst, in pixels; below 0 inside. `size`: the length of its rays. */
@@ -520,69 +508,157 @@ function burstAt(u: number, v: number, size: number) {
   return nearest
 }
 
-/** Its body, as wide as a building. `cut`: the neck ends in a stump. The place is that of its head, when it has one. */
-export function drawMachineBody(film: Film, x: number, y: number, cut = false) {
-  for (const side of [-1, 1]) {
-    plate(film, x + side * 122, y + 118, 62, 52, 22, side * 9, 1)
-    plate(film, x + side * 128, y + 88, 54, 18, 9, side * 13)
-    bolt(film, x + side * 96, y + 82)
-    bolt(film, x + side * 160, y + 97)
-    // The cables of its neck.
-    for (let n = 0; n < 3; n++) {
-      const top = [x + side * (20 + n * 13), y + 48, 5] as const
-      const middle = [x + side * (30 + n * 17), y + 74, 5] as const
-      film.limb([...(cut ? [] : [top]), middle, [x + side * (26 + n * 20), y + 104, 5]], [STEEL[4], STEEL[2], STEEL[1]])
+/** Its measures, from the middle of its body: the block, the stubs of its arms and its four legs. */
+const BODY = { side: 84, top: -60, bottom: 48, arm: 118, feet: 88 } as const
+const LEGS = [[-76, -54], [-40, -18], [18, 40], [54, 76]] as const
+export const CLAUDE = {
+  feet: BODY.feet,
+  /** The middle of its mouth. */
+  mouth: 23,
+  /** The sword goes through between its eyes and its mouth, a little higher on the right. */
+  cut: -5, slope: -0.1,
+  /** From arm to arm. */
+  width: BODY.arm * 2,
+} as const
+/** Cracks that run over its body, as lines from point to point. */
+const CRACKS = [
+  [[-54, 20], [-66, 12], [-62, 2], [-76, -10], [-72, -24], [-84, -32]], [[54, 26], [64, 34], [60, 42], [70, 48]], [[-20, -60], [-14, -52], [-22, -44], [-12, -34], [-16, -26]],
+  [[84, -8], [72, -12], [74, -24], [64, -30]], [[30, -60], [36, -54], [28, -46]], [[-54, 28], [-62, 36], [-56, 42], [-64, 48]],
+] as const
+let cracks: Float32Array | undefined
+const [CRACKS_W, CRACKS_H] = [BODY.side + 1, (BODY.bottom - BODY.top) / 2 + 1]
+/** How far a place on its body is from a crack. Measured once, for every second pixel: they are asked for in every frame. */
+function crackAt(u: number, v: number) {
+  cracks ??= Float32Array.from({ length: CRACKS_W * CRACKS_H }, (_, n) => measureCrack((n % CRACKS_W) * 2 - BODY.side + 1, Math.floor(n / CRACKS_W) * 2 + BODY.top + 1))
+  return cracks[Math.floor((v - BODY.top) / 2) * CRACKS_W + Math.floor((u + BODY.side) / 2)]!
+}
+function measureCrack(u: number, v: number) {
+  let nearest = Infinity
+  for (const line of CRACKS)
+    for (let n = 0; n < line.length - 1; n++) {
+      const [[ax, ay], [bx, by]] = [line[n]!, line[n + 1]!]
+      const [ex, ey] = [bx - ax, by - ay]
+      const t = Math.min(1, Math.max(0, ((u - ax) * ex + (v - ay) * ey) / (ex * ex + ey * ey)))
+      nearest = Math.min(nearest, Math.hypot(u - ax - ex * t, v - ay - ey * t))
     }
-  }
-  // It goes on below: on a high screen more of it shows.
-  for (const side of [-1, 1]) plate(film, x + side * 132, y + 250, 34, 110, 14, 0, 1)
-  plate(film, x, y + 210, 74, 140, 14, 0, 1)
-  plate(film, x, y + 160, 40, 26, 10)
-  if (!cut) return plate(film, x, y + 82, 24, 26, 6, 0, 1)
-  plate(film, x, y + 92, 24, 18, 3, 0, 1)
-  // The cut still glows.
-  film.stamp(x, y + 74, 4, [-24, -3, 24, 3], (_u, v) => EYE[Math.abs(v) < 1.2 ? 4 : 3])
+  return nearest
 }
-/** `turn`: degrees it leans to the right, around its middle. */
-export function drawMachineHead(film: Film, x: number, y: number, charge: number, turn = 0) {
-  const [cos, sin] = [Math.cos(rad(turn)), Math.sin(rad(turn))]
-  const at = (dx: number, dy: number): Point => [x + dx * cos - dy * sin, y + dx * sin + dy * cos]
-  for (const side of [-1, 1]) {
-    film.limb([[...at(side * 82, -20), 4], [...at(side * 100, -66), 3], [...at(side * 97, -92), 1.5]], [STEEL[5], STEEL[3], STEEL[2]])
-    plate(film, ...at(side * 84, -2), 13, 27, 7, turn)
-    plate(film, ...at(side * 88, -2), 6, 14, 5, turn, 1)
-  }
-  plate(film, x, y, 78, 58, 24, turn)
-  plate(film, ...at(0, -48), 46, 9, 5, turn)
-  plate(film, ...at(0, 46), 40, 15, 7, turn, 1)
-  for (let n = -3; n <= 3; n++) film.stamp(...at(n * 10, 47), turn, [-3, -9, 3, 9], (u, v) => (Math.abs(u) > 2 || Math.abs(v) > 8 ? 0 : charge > 0.25 ? EYE[charge > 0.7 ? 3 : 2] : STEEL[0]))
-  for (const side of [-1, 1]) for (const up of [-1, 1]) bolt(film, ...at(side * 64, up * 40))
 
-  // The visor, and the eye in it.
-  const glow = 0.55 + charge * 0.75
-  // It grows, turns and gets white-hot from the middle while it fills up.
-  const size = 18 + charge * 5
-  const [spinCos, spinSin] = [Math.cos(charge * 1.1), Math.sin(charge * 1.1)]
-  const ray = charge > 0.75 ? EYE[3] : ink('#e8825c')
-  film.stamp(...at(0, -6), turn, [-64, -28, 64, 28], (u, v) => {
-    const away = Math.hypot(Math.max(0, Math.abs(u) - 38), Math.max(0, Math.abs(v) - 2)) - 24
-    if (away > 0) return 0
-    if (away > -2) return BLACK
-    const own = Math.hypot(u, v)
-    const far = own / glow
-    const edge = own < size + 4 ? burstAt(u * spinCos + v * spinSin, v * spinCos - u * spinSin, size) : Infinity
-    if (edge < 0) return own < 1 + charge * 5 ? EYE[5] : own < 2 + charge * 8 ? EYE[4] : ray
-    // Dark between the rays, so its shape is clear in the red light.
-    if (own < size + 2.5) return STEEL[0]
-    if (Math.floor(v + 100) % 4 === 0) return STEEL[0]
-    return far < 44 && (Math.floor(u) + Math.floor(v)) % 2 ? EYE[1] : far < 62 ? EYE[0] : STEEL[0]
-  })
+export type ClaudeLook = {
+  /** 0 the friendly little face everybody knows, 1 the monster: slanted burning eyes and an open mouth. */
+  anger: number
+  /** 0 its mouth glows, 1 it is about to fire. */
+  charge: number
+  /** Which way it looks: -1 left, 1 right. */
+  gaze?: number
+  /** Which legs are off the ground: above 0 the first and the third, below 0 the others. */
+  stride?: number
+  /** How high its arms are raised, 0 to 1. */
+  arms?: number
+  /** 0 to 1: its eyes are closed for a blink, or go out. */
+  lids?: number
+  /** After the cut: only what is above it, or below it. */
+  part?: 'top' | 'bottom'
+  /** Degrees it leans to the right. */
+  turn?: number
 }
-/** The AI from the shoulders up. `charge`: 0 its eye glows, 1 it is about to fire. */
-export function drawMachine(film: Film, x: number, y: number, charge: number, time: number) {
-  x += charge > 0.4 ? Math.round(Math.sin(time * 90)) : 0
-  drawMachineBody(film, x, y)
-  drawMachineHead(film, x, y, charge)
+/** The small Claude, as high as a tower: one block of clay with two eyes, two stubs and four legs. */
+export function drawClaude(film: Film, x: number, y: number, { anger, charge, gaze = 0, stride = 0, arms = 0, lids = 0, part, turn = 0 }: ClaudeLook) {
+  const lift = LEGS.map((_, n) => Math.max(0, n % 2 ? -stride : stride) * 16)
+  const armTop = -6 - arms * 24
+  /** 1 the body, 2 an arm, 3 a leg. */
+  const shape = (u: number, v: number) => {
+    const side = Math.abs(u)
+    if (part) {
+      const below = v - CLAUDE.cut - u * CLAUDE.slope
+      if (part === 'top' ? below > 0 : below < 0) return 0
+    }
+    if (side <= BODY.side && v >= BODY.top && v <= BODY.bottom) return 1
+    // Its stubs have grown claws: the end of each is split in three.
+    if (side > BODY.side && side <= BODY.arm && v >= armTop && v <= armTop + 34) {
+      const claw = (v - armTop) % 12
+      return side > BODY.arm - 12 * anger && claw > 10 - ((side - BODY.arm + 12) / 12) * 5 ? 0 : 2
+    }
+    if (v > BODY.bottom && v <= BODY.feet) for (let n = 0; n < 4; n++) if (u >= LEGS[n]![0] && u <= LEGS[n]![1] && v <= BODY.feet - lift[n]!) return 3
+    return 0
+  }
+  const open = anger * (0.72 + charge * 0.28)
+  const jaw = 17 * open
+  const size = 8 + charge * 9
+  const [spinCos, spinSin] = [Math.cos(charge * 1.6), Math.sin(charge * 1.6)]
+  const heat = anger * (0.35 + charge * 0.65)
+
+  const line = 1.9
+  const at: Drawing = (u, v) => {
+    const kind = shape(u, v)
+    if (!kind) return shape(u + line, v) || shape(u - line, v) || shape(u, v + line) || shape(u, v - line) ? BLACK : 0
+    // It is built from blocks, so light and dirt change from block to block.
+    const [bu, bv] = [Math.floor(u / 6) * 6 + 3, Math.floor(v / 6) * 6 + 3]
+    if (part) {
+      // The cut still glows.
+      const deep = Math.abs(v - CLAUDE.cut - u * CLAUDE.slope)
+      if (deep < 5) return EYE[deep < 1.5 ? 5 : deep < 3 ? 4 : 3]!
+    }
+    if (kind === 1) {
+      // The eyes: two dark slots. When it is angry they burn, and their upper edge comes down towards the middle.
+      const own = Math.abs(u) - 42
+      const wide = 8 + anger * 5
+      if (Math.abs(own) <= wide) {
+        const brow = -42 + anger * Math.floor(((wide - own) / (wide * 2)) * 6) * 3.4
+        const [top, bottom] = [mix(brow, -12, lids), -12]
+        if (v > top && v < bottom) {
+          if (anger < 0.15) return BLACK
+          const [px, py] = [u - Math.sign(u) * 42 - gaze * 5, v + 20]
+          const glow = Math.max(Math.abs(px) / 6, Math.abs(py) / 7)
+          return v < top + 2 || Math.abs(own) > wide - 2 ? BLACK : glow < 0.5 + charge * 0.3 ? EYE[5] : glow < 1.05 ? EYE[4] : (Math.floor(u) + Math.floor(v)) % 2 || charge > 0.5 ? EYE[2] : EYE[1]
+        }
+        // The brow over it, one block thick.
+        if (anger > 0.5 && lids < 0.5 && v <= top && v > top - 6) return CLAY[1]
+      }
+      // The mouth tears open, with teeth like broken blocks.
+      const [mu, mv] = [Math.abs(u), v - CLAUDE.mouth]
+      if (open > 0.02 && mu < 60 && Math.abs(mv) < jaw + 2) {
+        const corner = mu > 48 ? (mu - 48) * 0.7 * open : 0
+        const edge = jaw - corner
+        if (Math.abs(mv) < edge + 2 && Math.abs(mv) >= edge) return BLACK
+        if (Math.abs(mv) < edge) {
+          const step = Math.abs((((u + (mv > 0 ? 8 : 0)) % 16) + 16) % 16 - 8)
+          const long = Math.floor(step / 2) * 2.4 * open + 1
+          const deep = edge - Math.abs(mv)
+          if (deep < long) return step > 4 && mv < 0 ? TOOTH[0] : TOOTH[step > 5 ? 0 : 1]
+          if (deep < long + 1.6) return BLACK
+          const far = Math.hypot(u, mv)
+          if (far < size + 3) {
+            const ray = burstAt(u * spinCos + mv * spinSin, mv * spinCos - u * spinSin, size)
+            if (ray < 0) return far < 2 + charge * 5 ? EYE[5] : far < 4 + charge * 8 ? EYE[4] : EYE[3]
+          }
+          const glow = far / (0.45 + charge)
+          return glow < 26 ? EYE[2] : glow < 44 ? ((Math.floor(u) + Math.floor(v)) % 2 ? EYE[2] : EYE[1]) : glow < 70 ? EYE[1] : EYE[0]
+        }
+      }
+      const crack = anger > 0.1 ? crackAt(u, v) : 99
+      if (crack < 2.4 * anger) return crack < 1.4 && heat > 0.3 ? EYE[heat > 0.8 ? 4 : 3]! : heat > 0.6 ? EYE[2] : CLAY[0]
+    }
+    let [left, right, top] = [-BODY.side as number, BODY.side as number, BODY.top as number]
+    if (kind === 2) {
+      left = u < 0 ? -BODY.arm : BODY.side
+      right = left + BODY.arm - BODY.side
+      top = armTop
+    } else if (kind === 3) for (const leg of LEGS) if (u >= leg[0] && u <= leg[1]) [left, right] = leg
+    // The legs, in the shadow of the body.
+    let tone = kind === 3 ? (v < BODY.bottom + 9 ? 1 : 2) : bv > 34 ? 2 : 3
+    if (v - top < 5 && kind !== 3) tone = 5
+    else if (u - left < 5) tone++
+    else if (right - u < (kind === 1 ? 11 : 6)) tone--
+    const rough = noise(bu, bv)
+    if (rough > 0.955) tone--
+    else if (rough < 0.04) tone++
+    // The fire in its mouth shines on it.
+    const lit = Math.hypot(bu * 0.8, bv - CLAUDE.mouth) < 34 + heat * 34
+    if (kind === 1 && heat > 0.25 && lit && (heat > 0.7 || (Math.floor(u) + Math.floor(v)) % 2)) tone++
+    return CLAY[Math.min(5, Math.max(1, tone))]!
+  }
+  film.stamp(x, y, turn, [-BODY.arm - 3, BODY.top - 3, BODY.arm + 3, BODY.feet + 3], at)
 }
 
 // ------------------------------------------------------------ his eyes, close by
@@ -592,13 +668,13 @@ export const GLARE = ['#ffffff', '#fff0b8', '#ffc540', '#ff7a3d', '#c22f3f', '#5
 const SHADOW = ink('#07020f')
 
 /**
- * The end of the machine, as it mirrors in his eyes: all of it black against the fire. `flies`: 0 its head is on the
- * neck, 1 it is far away. `burst`: 0 not yet, 1 the explosion fills everything.
+ * The end of the giant, as it mirrors in his eyes: all of it black against the fire. `flies`: 0 its upper half still
+ * lies on the lower one, 1 it is far away. `burst`: 0 not yet, 1 the explosion fills everything.
  */
-export function machineSight(flies: number, burst: number, time: number): Sight {
+export function claudeSight(flies: number, burst: number, time: number): Sight {
   // Up and to the side, turning, smaller and smaller.
-  const [hx, hy] = [0.02 + flies * 0.4, 0.02 - Math.sin(Math.min(1, flies * 1.15) * (Math.PI / 2)) * 0.5]
-  const size = 0.36 - flies * 0.1
+  const [hx, hy] = [0.02 + flies * 0.4, 0.06 - Math.sin(Math.min(1, flies * 1.15) * (Math.PI / 2)) * 0.52]
+  const size = 0.56 - flies * 0.2
   const turn = rad(flies * 205)
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
   return (u, v) => {
@@ -607,21 +683,21 @@ export function machineSight(flies: number, burst: number, time: number): Sight 
       const r = burst * 2.4
       if (bang < r) return GLARE[Math.min(5, Math.floor((bang / r) ** 1.6 * 5.4))]!
     }
-    // Its head: a box with round corners, two aerials and one dying eye.
+    // The upper half: a flat block with two dying eyes.
     const [dx, dy] = [((u - hx) * cos + (v - hy) * sin) / size, ((v - hy) * cos - (u - hx) * sin) / size]
-    if (burst < 0.3) {
-      if (Math.hypot(dx, dy + 0.08) < 0.2 && Math.sin(time * 38) > -0.3) return GLARE[3]!
-      if (Math.hypot(Math.max(0, Math.abs(dx) - 0.62), Math.max(0, Math.abs(dy) - 0.4)) < 0.3) return SHADOW
-      if (Math.abs(Math.abs(dx) - 0.95 - Math.max(0, -dy - 0.5) * 0.1) < 0.09 && dy > -1.35 && dy < 0.3) return SHADOW
-      if (Math.abs(dx) < 0.4 && dy > 0 && dy < 0.88) return SHADOW
+    if (burst < 0.3 && Math.abs(dx) < 0.92 && Math.abs(dy) < 0.42) {
+      if (Math.abs(Math.abs(dx) - 0.45) < 0.13 && Math.abs(dy) < 0.22 && Math.sin(time * 38) > -0.3) return GLARE[2]!
+      return SHADOW
     }
-    // Its body, with the stump of the neck.
+    // The lower half, with its stubs and four legs.
     const across = Math.abs(u - 0.02)
-    if (across < 0.13 && v > 0.42) return SHADOW
-    if (v > 0.6 + across * 0.22 + Math.max(0, across - 0.62) * 1.6) return SHADOW
+    if (across < 0.52 && v > 0.32 && v < 0.62) return v < 0.38 && flies > 0.02 ? GLARE[1]! : SHADOW
+    if (across < 0.72 && v > 0.36 && v < 0.52) return SHADOW
+    if (v >= 0.62 && v < 0.86 && ((across > 0.12 && across < 0.24) || (across > 0.36 && across < 0.48))) return SHADOW
+    if (v > 0.84 + 0.05 * Math.sin(u * 23)) return SHADOW
     // Sparks between the two.
-    if (flies > 0.02 && flies < 0.75 && v < 0.42 && v > hy + size * 0.7) {
-      const line = 0.02 + (0.42 - v) * flies * 0.5 + Math.sin(v * 31 + Math.floor(time * 24) * 2.1) * 0.06
+    if (flies > 0.02 && flies < 0.75 && v < 0.34 && v > hy + size * 0.5) {
+      const line = 0.02 + (0.34 - v) * flies * 0.5 + Math.sin(v * 31 + Math.floor(time * 24) * 2.1) * 0.06
       if (Math.abs(u - line) < 0.035) return GLARE[1]!
     }
     // The burning sky behind it.
@@ -724,14 +800,15 @@ function sky(W: number, H: number, floor: number) {
 }
 
 const tiles = new Map<string, Tile>()
-/** Broken towers, some windows still burning. The tile repeats. */
-function ruins(name: string, width: number, height: number, body: string, edge: string, seed: number, window?: string): Tile {
+/** Broken towers, some windows still burning. The tile repeats. `size`: how wide they are, and how close their windows. */
+function ruins(name: string, width: number, height: number, body: string, edge: string, seed: number, window?: string, size = 1): Tile {
   let tile = tiles.get(name)
   if (tile) return tile
   const pixels = new Uint32Array(width * height)
+  const [across, down] = [Math.round(6 * size), Math.round(9 * size)]
   const [fill, rim, lit] = [ink(body), ink(edge), window ? ink(window) : 0]
   for (let x = 0, n = 0; x < width; n++) {
-    const wide = Math.min(width - x, 18 + Math.floor(noise(n, seed) * 34))
+    const wide = Math.min(width - x, Math.floor((18 + noise(n, seed) * 34) * size))
     const tall = Math.floor(height * (0.25 + 0.7 * noise(n, seed + 1)))
     const bite = noise(n, seed + 2)
     const gap = noise(n, seed + 3) > 0.7
@@ -739,7 +816,7 @@ function ruins(name: string, width: number, height: number, body: string, edge: 
       // The roof is broken off at an angle, with teeth.
       const top = Math.max(0, Math.round(height - tall + (bite - 0.5) * dx * 1.3 + noise(Math.floor(dx / 3), n) * 7) + (gap ? Math.floor(tall * 0.55) : 0))
       for (let y = top; y < height; y++) {
-        const windows = lit && dx > 3 && dx < wide - 4 && dx % 6 < 3 && (y - top) % 9 > 4 && y - top > 8 && noise(Math.floor(dx / 6) + n * 9, Math.floor((y - top) / 9)) > 0.8
+        const windows = lit && dx > 3 * size && dx < wide - 4 * size && dx % across < across / 2 && (y - top) % down > down / 2 && y - top >= down && noise(Math.floor(dx / across) + n * 9, Math.floor((y - top) / down)) > 0.8
         pixels[y * width + x + dx] = windows ? lit : y < top + 1 || dx === 0 ? rim : fill
       }
     }
@@ -762,8 +839,11 @@ function layer(film: Film, tile: Tile, bottom: number, scroll: number) {
 }
 const EARTH = ['#8328e6', '#4a1f8f', '#34167a', '#2a1260', '#1b0b42', '#100628'].map(ink) as [Color, Color, Color, Color, Color, Color]
 
-/** Everything behind the fighters. `camera`: how far the camera has moved to the right. */
-export function drawCity(film: Film, floor: number, camera: number, time: number) {
+/**
+ * Everything behind the fighters. `camera`: how far the camera has moved to the right. `giant` draws what stands in the
+ * middle of the city: behind the ground and a last row of ruins, before the towers.
+ */
+export function drawCity(film: Film, floor: number, camera: number, time: number, giant?: () => void) {
   const { W, H, pixels } = film
   pixels.set(sky(W, H, floor))
   // Pillars of smoke over the city, bent by the wind.
@@ -774,8 +854,16 @@ export function drawCity(film: Film, floor: number, camera: number, time: number
       film.disc(x + s * s * 0.055 + (noise(s, n + 4) - 0.5) * 12 + Math.sin(time * 1.2 + s * 0.4) * 1.5, floor - 40 - s * 3.4, wide, s < 9 ? SKY[4]! : SKY[s < 22 ? 3 : 2]!)
     }
   }
-  layer(film, ruins('far', 620, 104, '#2b1250', '#4a1f6b', 3, '#ff8a4d'), floor + 2, camera * 0.12)
-  layer(film, ruins('near', 760, 80, '#170a33', '#33185e', 11, '#ffc540'), floor + 2, camera * 0.32)
+  if (giant) {
+    // Seen from further away: the towers only reach up to its belly.
+    layer(film, ruins('low', 620, 62, '#2b1250', '#4a1f6b', 5, '#ff8a4d', 0.6), floor + 2, camera * 0.12)
+    layer(film, ruins('lower', 700, 40, '#170a33', '#4a1f6b', 11, '#ffc540', 0.5), floor + 2, camera * 0.32)
+    giant()
+    layer(film, ruins('front', 540, 24, '#0d0522', '#5a2a86', 23, '#ffc540', 0.45), floor + 2, camera * 0.6)
+  } else {
+    layer(film, ruins('far', 620, 104, '#2b1250', '#4a1f6b', 3, '#ff8a4d'), floor + 2, camera * 0.12)
+    layer(film, ruins('near', 760, 80, '#170a33', '#33185e', 11, '#ffc540'), floor + 2, camera * 0.32)
+  }
   for (let y = Math.max(0, floor); y < H; y++) {
     const deep = y - floor
     // Rows nearer to the viewer pass by faster.

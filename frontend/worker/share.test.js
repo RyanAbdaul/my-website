@@ -94,6 +94,15 @@ test('people get the page untouched, without waiting for the API', async () => {
   assert.deepEqual(calls, [])
 })
 
+test('no other site can show a page in a frame', async () => {
+  const page = await worker.fetch(new Request(`${SITE}/admin/payments`, { headers: { 'user-agent': 'Mozilla/5.0 Safari/604.1' } }), env)
+  assert.equal(page.status, 200)
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+  const same = await worker.fetch(new Request(`${SITE}/about`, { headers: { 'user-agent': 'Safari' } }), { ...env, ASSETS: { fetch: async () => new Response(null, { status: 304 }) } })
+  assert.equal(same.status, 304)
+})
+
 test('every picture the worker can point to exists', async () => {
   for (const item of Object.keys(ITEMS)) for (const scene of Object.keys(SCENES)) assert.ok(existsSync(new URL(`../public/share/${item}-${scene}.png`, import.meta.url)), `${item}-${scene}`)
   assert.equal(Object.keys(ITEM_SCENE).length, Object.keys(ITEMS).length)

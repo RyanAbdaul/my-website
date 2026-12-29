@@ -1,6 +1,7 @@
 package com.ryan.personal_website_backend.course.internal;
 
 import com.ryan.personal_website_backend.identity.StudentDirectory;
+import com.ryan.personal_website_backend.identity.StudentRef;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -19,9 +20,9 @@ class Viewer {
         return studentDirectory.requireByEmail(authentication.getName()).id();
     }
 
-    /** Null for anonymous visitors. */
+    /** Null for visitors who aren't signed in, and for an admin account without a student profile. */
     UUID studentIdOrNull(Authentication authentication) {
-        return isSignedIn(authentication) ? studentId(authentication) : null;
+        return isSignedIn(authentication) ? studentDirectory.findByEmail(authentication.getName()).map(StudentRef::id).orElse(null) : null;
     }
 
     static boolean isSignedIn(Authentication authentication) {

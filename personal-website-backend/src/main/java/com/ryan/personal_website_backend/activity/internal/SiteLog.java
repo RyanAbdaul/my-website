@@ -55,18 +55,23 @@ class SiteLog {
     /** The same warning isn't repeated within this time. */
     private static final Duration QUIET = Duration.ofHours(1);
     private static final Duration TEN_MINUTES = Duration.ofMinutes(10);
-    /** More than this in a minute from everyone together isn't written, so a flood can't fill the disk. */
-    private static final int MOST_PER_MINUTE = 3000;
+    /**
+     * More than this in a minute from everyone together isn't written, so a flood can't fill the disk. What browsers
+     * report, which anyone can make up, has a limit of its own: a flood of it must not hide the lines that raise alerts.
+     */
+    private static final int MOST_PER_MINUTE = 3000, MOST_REPORTED_PER_MINUTE = 2000;
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final ApplicationEventPublisher events;
     private final Map<String, Instant> warned = new ConcurrentHashMap<>();
     private final AtomicInteger thisMinute = new AtomicInteger();
+    private final AtomicInteger reportedThisMinute = new AtomicInteger();
 
     /** Never fails: what is being logged has already happened. */
     void write(LogEntry e) {
-        if (thisMinute.incrementAndGet() > MOST_PER_MINUTE) return;
+        boolean reported = e.status() == null; // by a browser; everything else has the server's answer
+        if (reported ? reportedThisMinute.incrementAndGet() > MOST_REPORTED_PER_MINUTE : thisMinute.incrementAndGet() > MOST_PER_MINUTE) return;
         try {
             jdbc.update("INSERT INTO site_log (id, happened_at, kind, action, item, actor, visitor, address, device, path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     UUID.randomUUID(), Timestamp.from(e.at()), e.kind().name(), cut(e.action(), 255), cut(e.item(), 255), cut(e.actor(), 255), cut(e.visitor(), 36), cut(e.address(), 45),
@@ -158,7 +163,9 @@ class SiteLog {
     @Scheduled(fixedRate = 60_000)
     void nextMinute() {
         int lines = thisMinute.getAndSet(0);
+        int reported = reportedThisMinute.getAndSet(0);
         if (lines > MOST_PER_MINUTE) log.warn("{} log lines in a minute, only {} were written", lines, MOST_PER_MINUTE);
+        if (reported > MOST_REPORTED_PER_MINUTE) log.warn("{} lines from browsers in a minute, only {} were written", reported, MOST_REPORTED_PER_MINUTE);
     }
 
     /** Clicks and page views stay for two weeks, everything else for 90 days. */

@@ -1,8 +1,9 @@
-import { blend, BLACK, createFilm, drawBlade, drawCity, drawEmbers, drawEyes, drawHead, drawHero, drawMachine, drawMachineBody, drawMachineHead, GLARE, ink, machineSight, noise, WHITE, type Color, type Film, type HeroPose, type Point } from './openingArt'
+import { blend, BLACK, CLAUDE, claudeSight, createFilm, drawBlade, drawCity, drawClaude, drawEmbers, drawEyes, drawHead, drawHero, GLARE, ink, noise, WHITE, type Color, type Film, type HeroPose, type Point } from './openingArt'
 
 /**
- * The film that opens the home page. A giant AI fires at the hero; the blast throws him from the left to the right, he
- * digs his feet into the ground behind his sword until he stops, runs back to the left, and cuts off its head. His eyes
+ * The film that opens the home page. The small Claude everybody knows is as high as a tower: it stamps into the city,
+ * its friendly face turns into a monster's, and it fires at the hero. The blast throws him from the left to the right, he
+ * digs his feet into the ground behind his sword until he stops, runs back to the left, and cuts it in two. His eyes
  * show how it ends.
  * Everything is worked out from the time alone, so any moment can be drawn on its own.
  */
@@ -13,35 +14,39 @@ const NARROW = 196
 
 /** The moments of the film, in seconds. */
 export const CUES = {
-  /** The eye of the machine is full and it fires. */
-  fire: 1.15,
+  /** Its friendly face is over: the eyes burn, and the mouth tears open. */
+  angry: 0.95,
+  /** Its mouth is full and it fires. */
+  fire: 2,
   /** He flies in from the left. */
-  thrown: 1.35,
+  thrown: 2.2,
   /** His feet find the ground. */
-  land: 1.85,
+  land: 2.7,
   /** The blast is over. */
-  over: 3.45,
+  over: 4.3,
   /** He has stopped. */
-  stop: 3.85,
+  stop: 4.7,
   /** His face, close by. */
-  face: 4.15,
+  face: 5,
   /** He opens his eyes. */
-  wake: 4.45,
+  wake: 5.3,
   /** The whole of him again, about to leap. */
-  back: 5.05,
-  go: 5.35,
-  /** He has left the picture, and is in front of the machine. */
-  meet: 6.15,
-  /** His sword goes through its neck. */
-  cut: 6.6,
-  /** Its head comes off. */
-  off: 6.95,
-  /** His eyes, and in them the head that flies away. */
-  eyes: 7.35,
+  back: 5.9,
+  go: 6.2,
+  /** He has left the picture, and is in front of the giant. */
+  meet: 7,
+  /** His sword goes through it, under its eyes. */
+  cut: 7.45,
+  /** Its upper half comes off. */
+  off: 7.8,
+  /** His eyes, and in them the half that flies away. */
+  eyes: 8.2,
   /** It explodes. */
-  burst: 8.65,
-  end: 9.4,
+  burst: 9.5,
+  end: 10.25,
 } as const
+/** Its feet come down. */
+export const STOMPS = [0.3, 0.6, 0.9] as const
 export const OPENING_LASTS = CUES.end
 
 /** The size of the drawing for a screen, and how many screen pixels one of its pixels is. */
@@ -132,6 +137,7 @@ const blastAt = (time: number) => {
 const FIRE = ['#ffffff', '#fff0b8', '#ffc540', '#ff7a3d', '#c22f3f', '#5e1436'].map(ink) as Color[]
 const DUST = ['#a98bd6', '#7a5cb0', '#51378a', '#32205f'].map(ink) as Color[]
 const SHIELD = ['#ffffff', '#c4e8ff', '#4db5ff', '#1c6be8'].map(ink) as Color[]
+const CLAY_BITS = ['#f29b78', '#d97757', '#b4553a'].map(ink) as Color[]
 const [HOT_EDGE, DARK_EDGE] = [ink('#ff7a3d'), ink('#0a0318')]
 
 function fireball(film: Film, x: number, y: number, t: number, size: number, seed = 0) {
@@ -257,19 +263,48 @@ function rush(film: Film, time: number, way: number, count: number, tones: reado
 }
 
 // ------------------------------------------------------------ the shots
-/** The machine looks at us, its eye fills up, and it fires. */
-function machineShot(film: Film, floor: number, time: number) {
+/** How big the giant is, and where its middle is when it stands on the ground. On a phone its arms reach out of the picture. */
+const giantAt = (film: Film, floor: number, size = 1) => {
+  const k = Math.min(1, film.W / (CLAUDE.width * 0.83)) * size
+  return { k, x: film.W / 2, y: floor - (CLAUDE.feet - 8) * k }
+}
+/** Dust and stones that a foot of the giant throws up. */
+function stomp(film: Film, x: number, floor: number, t: number, seed: number) {
+  if (t < 0 || t > 1) return
+  for (let n = 0; n < 14; n++) {
+    const way = n % 2 ? 1 : -1
+    film.disc(x + way * out(t) * (18 + noise(n, seed) * 46), floor - 2 - out(t) * noise(n, seed + 1) * 20, (1 - t) * (5 + noise(n, seed + 2) * 8), DUST[1 + (n % 3)]!)
+    film.rect(x + way * t * (20 + noise(n, seed + 3) * 70), floor - t * (50 + noise(n, seed + 4) * 90) + t * t * 130, 2 + (n % 2), 2 + (n % 2), n % 3 ? DUST[3]! : FIRE[3]!)
+  }
+}
+
+/** It stamps nearer, looks at us with its small friendly eyes, turns into a monster, and fires. */
+function giantShot(film: Film, floor: number, time: number) {
   const { W, H, view } = film
-  const charge = soft(along(time, 0.25, CUES.fire))
-  drawCity(film, floor, 40 + time * 14, time)
-  const near = Math.min(1.15, W / 250) * (1 + 0.16 * soft(along(time, 0, CUES.fire)))
-  view.k = near
-  view.x = W / 2
-  view.y = H * 0.45 + (1 - out(along(time, 0, 0.5))) * 26
-  drawMachine(film, 0, 0, charge, time)
-  Object.assign(view, { k: 1, x: 0, y: 0 })
-  const [ex, ey] = [W / 2, H * 0.45 - 6 * near]
-  // Ones and zeros are drawn into the eye.
+  const anger = out(along(time, CUES.angry, CUES.angry + 0.22))
+  const charge = soft(along(time, CUES.angry + 0.25, CUES.fire))
+  const steps = STOMPS.filter((at) => time >= at).length
+  const last = STOMPS[steps - 1] ?? 0
+  const next = STOMPS[steps]
+  // Every step brings it nearer; between two of them a pair of legs is in the air.
+  const walk = next === undefined ? 0 : along(time, last, next)
+  const near = 0.76 + 0.08 * (steps + soft(walk))
+  const place = giantAt(film, floor, near * (1 + 0.13 * charge))
+  const stride = Math.sin(walk * Math.PI) * (steps % 2 ? 1 : -1)
+  const trembles = charge > 0.3 ? Math.round(Math.sin(time * 90) * (1 + charge)) : 0
+  drawCity(film, floor, 40 + time * 14, time, () => {
+    Object.assign(view, { ...place, x: place.x + trembles + stride * 3, y: place.y - Math.abs(stride) * 4 })
+    drawClaude(film, 0, 0, {
+      anger, charge, stride, arms: 0.15 * Math.abs(stride) + anger * 0.65 + charge * 0.35,
+      lids: 1 - Math.min(1, Math.abs(time - 0.74) / 0.07),
+    })
+    Object.assign(view, { k: 1, x: 0, y: 0 })
+  })
+  STOMPS.forEach((at, n) => {
+    for (const leg of n % 2 ? [-29, 65] : [-65, 29]) stomp(film, place.x + leg * place.k, floor, (time - at) / 0.55, n * 5 + (leg > 0 ? 2 : 0))
+  })
+  const [ex, ey] = [place.x, place.y + CLAUDE.mouth * place.k]
+  // Ones and zeros are drawn into the mouth.
   if (charge > 0)
     for (let n = 0; n < 46; n++) {
       const t = (time * 1.9 + noise(n, 1)) % 1
@@ -285,9 +320,17 @@ function machineShot(film: Film, floor: number, time: number) {
       }
     }
   // The light flares sideways just before the shot.
-  const flare = along(time, 0.7, CUES.fire) ** 2
+  const flare = along(time, CUES.fire - 0.45, CUES.fire) ** 2
   if (flare > 0) for (let y = -3; y <= 3; y++) film.rect(ex - flare * W * 0.6 * (1 - Math.abs(y) / 4), ey + y, flare * W * 1.2 * (1 - Math.abs(y) / 4), 1, FIRE[Math.abs(y) < 1 ? 0 : Math.abs(y)]!)
-  drawEmbers(film, time * 30, time)
+  drawEmbers(film, time * 30, time, 26 + Math.round(charge * 30))
+  // The ground jumps under its steps, and the air under its roar.
+  const hit = steps ? 1 - along(time, last, last + 0.2) : 0
+  if (hit > 0) film.shake(0, Math.round(hit * 6 * (Math.floor((time - last) * 30) % 2 ? 1 : -1)))
+  const roar = along(time, CUES.angry, CUES.angry + 0.04) * (1 - along(time, CUES.angry + 0.1, CUES.angry + 0.45))
+  if (roar > 0) {
+    film.shake(Math.round(Math.sin(time * 130) * 5 * roar), Math.round(Math.cos(time * 101) * 3 * roar))
+    film.wash('#e5484d', roar * 0.28)
+  }
   // It fires: the light fills the picture.
   const shot = along(time, CUES.fire, CUES.thrown)
   if (shot > 0) for (let shell = 5; shell >= 0; shell--) film.disc(ex, ey, Math.max(0, Math.hypot(W, H) * shot ** 1.4 * (0.62 + shell * 0.12)), FIRE[shell]!)
@@ -406,43 +449,55 @@ function faceShot(film: Film, time: number) {
 const LEAPING = pose([0, -62], 28, 6, [-34, -40, 18], [44, -34, -40], [46, 6], -8, [-24, 4])
 const SWUNG = pose([0, -60], 44, 2, [-46, -30, 14], [58, -40, -44], [-46, 6], -188, [-10, 26])
 
-/** He flies past the machine, from the right to the left. For a moment nothing happens. Then its head comes off. */
+/** He flies past the giant, from the right to the left. For a moment nothing happens. Then its upper half comes off. */
 function cutShot(film: Film, floor: number, time: number) {
-  const { W, H, view } = film
-  drawCity(film, floor, 40 + time * 14, time)
-  const near = Math.min(0.92, W / 235)
-  const [mx, my] = [W * 0.54, H * 0.45]
-  const machine = { k: near, x: mx, y: my }
+  const { W, view } = film
+  const giant = giantAt(film, floor, Math.min(0.98, W / 215))
+  giant.x = W * 0.54
+  const [mx, near] = [giant.x, giant.k]
   const plain = { k: 1, x: 0, y: 0 }
-  const neck = my + 68 * near
+  /** Where the cut runs, in the picture. */
+  const neck = giant.y + CLAUDE.cut * near
   const after = time - CUES.cut
   const off = along(time, CUES.off, CUES.eyes + 0.1)
 
-  Object.assign(view, machine)
-  // It sees him coming: its eye burns, and then goes out.
-  const charge = after < 0 ? 0.45 + 0.4 * along(time, CUES.meet, CUES.cut) : 0.5 * (1 - along(after, 0.05, 0.4)) * (Math.floor(time * 24) % 2 ? 1 : 0.4)
-  drawMachineBody(film, 0, 0, after > 0)
-  const slip = after > 0 ? along(after, 0.12, CUES.off - CUES.cut) : 0
-  drawMachineHead(film, slip * 5 + off * off * 120, slip * 2 - out(off) * 78, charge, slip * 3 + off * 62)
-  Object.assign(view, plain)
+  drawCity(film, floor, 40 + time * 14, time, () => {
+    Object.assign(view, giant)
+    // It sees him coming: it burns, and then goes out.
+    const charge = after < 0 ? 0.45 + 0.4 * along(time, CUES.meet, CUES.cut) : 0.5 * (1 - along(after, 0.05, 0.4)) * (Math.floor(time * 24) % 2 ? 1 : 0.4)
+    if (after < 0) drawClaude(film, 0, 0, { anger: 1, charge, gaze: 1, arms: 1 })
+    else {
+      const slip = along(after, 0.12, CUES.off - CUES.cut)
+      drawClaude(film, 0, 0, { anger: 1, charge, arms: 1 - 1.3 * soft(along(after, 0.1, 0.6)), part: 'bottom' })
+      // It slides down along the cut, and then the fire inside throws it into the air.
+      const way = off > 0 ? off * 130 : 0
+      drawClaude(film, -slip * 9 + way, slip * 1.5 - out(off) * 84, { anger: 1, charge, gaze: -1, lids: 0.45 * slip, arms: 1, part: 'top', turn: -slip * 3 + off * 66 })
+    }
+    Object.assign(view, plain)
+  })
 
-  // Sparks and oil out of the neck.
+  // Sparks and blocks of clay out of the cut.
   if (after > 0.1)
-    for (let n = 0; n < 70; n++) {
+    for (let n = 0; n < 90; n++) {
       const born = 0.1 + noise(n, 1) * 0.55
       const t = (after - born) / 0.5
       if (t < 0 || t > 1) continue
       const angle = -Math.PI * (0.12 + noise(n, 2) * 0.76)
       const speed = 40 + noise(n, 3) * 120
-      const X = mx + (noise(n, 4) - 0.5) * 44 * near + Math.cos(angle) * speed * t
-      const Y = neck + Math.sin(angle) * speed * t + t * t * 110
-      film.rect(X, Y, n % 3 ? 2 : 4, n % 3 ? 2 : 3, n % 5 ? FIRE[Math.min(4, Math.floor(t * 4) + (n % 2))]! : DARK_EDGE)
+      const from = (noise(n, 4) - 0.5) * 150 * near
+      const [X, Y] = [mx + from + Math.cos(angle) * speed * t, neck + from * CLAUDE.slope + Math.sin(angle) * speed * t + t * t * 110]
+      if (n % 4) film.rect(X, Y, n % 3 ? 2 : 4, n % 3 ? 2 : 3, FIRE[Math.min(4, Math.floor(t * 4) + (n % 2))]!)
+      else {
+        const wide = 4 + (n % 5)
+        film.rect(X - 1, Y - 1, wide + 2, wide + 2, BLACK)
+        film.rect(X, Y, wide, wide, CLAY_BITS[n % 3]!)
+      }
     }
 
-  // The hero, smaller than the machine but quick as light.
+  // The hero, small in front of the giant but quick as light.
   const size = Math.min(0.68, W / 330)
   const arrives = along(time, CUES.meet + 0.12, CUES.cut)
-  const past = mx - 78 * near - 52 * size
+  const past = Math.max(60 * size, mx - 96 * near - 40 * size)
   const x = after < 0 ? mix(W + 110, mx + 26, arrives ** 1.5) : mix(mx - 10, past, out(along(after, 0, 0.14))) - along(after, 0.14, 0.75) * 14
   if (after < 0) rush(film, time, -1, 22, [SHIELD[2]!, DUST[1]!, SHIELD[1]!], neck - 60, neck + 50)
   Object.assign(view, { k: size, x, y: neck + 74 * size + (after > 0 ? after * after * 60 : -Math.sin(arrives * Math.PI) * 16) })
@@ -457,13 +512,13 @@ function cutShot(film: Film, floor: number, time: number) {
       for (let X = 0; X < W; X++) {
         const s = X / W
         const thick = Math.sin(Math.PI * Math.min(1, s * 0.92 + 0.04)) ** 0.7 * (1 - line) ** 1.6 * (5 + ring * 5)
-        if (thick > 0.4) film.rect(X, neck + (s - 0.54) * -24 - thick / 2, 1, thick, SHIELD[ring]!)
+        if (thick > 0.4) film.rect(X, neck + (X - mx) * CLAUDE.slope - thick / 2, 1, thick, SHIELD[ring]!)
       }
   if (after >= 0 && after < 0.07) film.stark(ink('#12062b'), WHITE)
   if (after >= 0 && after < 0.3) film.shake(Math.round((1 - after / 0.3) * 6 * (Math.floor(after * 30) % 2 ? 1 : -1)), 0)
 }
 
-/** Only his eyes. What he did mirrors in them: a black head flies off a black body, and explodes. */
+/** Only his eyes. What he did mirrors in them: half of a black giant flies off the other half, and explodes. */
 function eyesShot(film: Film, bars: number, time: number) {
   const { W, H, view } = film
   const flies = out(along(time, CUES.eyes + 0.12, CUES.burst + 0.05)) * 0.96
@@ -475,7 +530,7 @@ function eyesShot(film: Film, bars: number, time: number) {
   const k = (both ? Math.min(W / 318, (H - bars * 2) / 158) : W / 172) * slow
   Object.assign(view, { k, x: both ? W / 2 : W / 2 - 66 * k, y: H / 2 + 10 * k })
   const narrow = 0.8 + 0.2 * along(time, CUES.eyes + 0.1, CUES.eyes + 0.4) - 0.24 * Math.min(1, bang * 5) * (1 - bang * 0.5)
-  drawEyes(film, { open: narrow, lookX: -3 + flies * 6, lookY: -1 - flies * 5, sight: machineSight(flies, out(bang), time), light, time })
+  drawEyes(film, { open: narrow, lookX: -3 + flies * 6, lookY: -1 - flies * 5, sight: claudeSight(flies, out(bang), time), light, time })
   Object.assign(view, { k: 1, x: 0, y: 0 })
   drawEmbers(film, time * 40, time, bang ? 60 : 24)
   if (bang > 0) {
@@ -493,7 +548,7 @@ export function drawOpening(image: { data: Uint8ClampedArray; width: number; hei
   // On a phone held upright the film gets high black bars, like a wide film on an old television.
   const bars = Math.max(Math.round(H * 0.07), Math.round((H - 300) / 2))
   const floor = H - bars - 24
-  if (time < CUES.thrown) machineShot(film, floor, time)
+  if (time < CUES.thrown) giantShot(film, floor, time)
   else if (time >= CUES.face && time < CUES.back) faceShot(film, time)
   else if (time < CUES.meet) heroShot(film, floor, time)
   else if (time < CUES.eyes) cutShot(film, floor, time)

@@ -11,13 +11,16 @@ export class ApiError extends Error {
 
 const apiBaseUrl = '/api'
 
-async function errorMessage(response: Response) {
+async function errorMessage(response: Response, signedIn: boolean) {
+  // A sign-in ends after a day, or with a new password. Whatever is typed on the page stays.
+  if (response.status === 401 && signedIn) return t('Your sign-in has ended. Log in again in this tab, then try once more.')
   try {
     const body: unknown = await response.json()
     if (body && typeof body === 'object') {
-      const values = Object.values(body as Record<string, unknown>)
-      const message = values.find((value): value is string => typeof value === 'string' && value.trim().length > 0)
-      if (message) return t(message)
+      // The server's own words. An answer with a `path` is the framework's, where `error` is only the name of the status.
+      const { error, message, path } = body as Record<string, unknown>
+      const words = path ? null : error ?? message
+      if (typeof words === 'string' && words.trim()) return t(words)
     }
     return t('The request could not be completed.')
   } catch {
@@ -36,7 +39,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (!response.ok) {
     // Closed by the admin, or the server is being updated: the page for that comes by itself.
     if (isGatewayError(response.status)) void suspectDown()
-    throw new ApiError(response.status, await errorMessage(response))
+    throw new ApiError(response.status, await errorMessage(response, headers.has('Authorization')))
   }
   if (response.status === 204) return undefined as T
 
