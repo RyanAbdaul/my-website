@@ -71,7 +71,8 @@ jobs:
       - name: Start it
         run: |
           sh run-local.sh
-          timeout 60 sh -c 'until docker exec bashmobarmeg-code-runner test -S /run/code-runner/runner.sock; do sleep 1; done'
+          # Until an answer comes back all the way: the port opens a moment before anything listens behind it.
+          timeout 60 sh -c 'until python3 -c "from tests.test_runner import *; check(\"python\", ADD, ADD, CALL)" 2>/dev/null; do sleep 1; done'
       - run: python3 -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/log"
       - name: Which tests failed
         if: failure()
