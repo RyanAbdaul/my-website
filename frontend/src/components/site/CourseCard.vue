@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { duration, price } from '@/lib/format'
+import { coursePrice, duration, isFree } from '@/lib/format'
 import { plural, t } from '@/lib/i18n'
 import type { Course } from '@/lib/types'
 import { STATUS_NEWS } from '@/lib/courseStatus'
@@ -24,7 +24,7 @@ defineProps<{ course: Course; enrolled?: boolean; progress?: number | null; pinn
       <div class="meta">
         <span v-if="course.lessonCount"><PixelIcon name="play" :scale="1.5" />{{ plural(course.lessonCount, 'video') }}</span>
         <span v-if="course.totalMinutes"><PixelIcon name="clock" :scale="1.5" />{{ duration(course.totalMinutes) }}</span>
-        <b class="price" :class="{ free: Number(course.price) === 0 }">{{ enrolled ? t('Continue') : price(course.price) }}</b>
+        <b class="price" :class="{ free: isFree(course) }">{{ enrolled ? t('Continue') : coursePrice(course) }}</b>
       </div>
     </div>
   </RouterLink>

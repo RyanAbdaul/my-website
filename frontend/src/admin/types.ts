@@ -3,7 +3,7 @@ import type { Project as PublicProject } from '@/lib/types'
 import type { AssignmentExample, ExtraOffer, PriceLine, ProjectFile, RequestStatus, ServiceKind } from '@/lib/types'
 
 export type CourseStatus = 'DRAFT' | 'COMING_SOON' | 'ACTIVE' | 'PAUSED' | 'ON_HOLD' | 'COMPLETED' | 'ARCHIVED'
-export type AccessSource = 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
+export type AccessSource = 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE' | 'PATH'
 export type PaymentMethod = 'INSTAPAY' | 'VODAFONE_CASH'
 export type PaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'
 
@@ -15,7 +15,10 @@ export type AdminCourse = {
   description: string
   createTime: string | null
   thumbnailLink: string | null
+  /** Alone. 0 and not `free`: sold only with a paid path. */
   price: number
+  free: boolean
+  alwaysFree: boolean
   status: CourseStatus
   lessonCount: number
   totalMinutes: number
@@ -30,6 +33,8 @@ export type CourseInput = {
   status: CourseStatus
   /** This many videos from the start are free to watch. */
   freeLessons: number
+  /** Stays free in a paid path. */
+  alwaysFree: boolean
 }
 
 export type Lesson = {
@@ -102,6 +107,8 @@ export type AdminPayment = {
   studentName: string
   studentEmail: string
   courseId: string | null
+  /** Set when a student bought a path or a package. */
+  pathId: string | null
   /** Set when a client paid for a service instead of a course. */
   serviceRequestId: string | null
   courseTitle: string
@@ -314,7 +321,7 @@ export type ContentText = { kind: string; text: string; to: 'ar' | 'en'; transla
 
 /** A path as the admin edits it. */
 export type PathStatus = Exclude<CourseStatus, 'ARCHIVED'>
-export type AdminPath = { id: string; title: string; description: string; status: PathStatus; courseIds: string[] }
+export type AdminPath = { id: string; title: string; description: string; status: PathStatus; kind: 'PATH' | 'PACKAGE'; price: number; forSale: boolean; owners: number; courseIds: string[] }
 /** The end of a course. `boss` is an id of lib/bossCatalog.ts, `scene` a colour of the map; null: the site picks one. */
 export type CourseEnd = { boss: string | null; scene: string | null; project: { title: string; instructions: string } | null }
 export type ProjectRow = { id: string; status: SubmissionStatus; submittedAt: string; reviewedAt: string | null; feedbackDueBy: string; studentId: string; studentName: string; studentEmail: string | null; courseId: string; courseTitle: string; projectTitle: string; boss: string | null; attempt: number }

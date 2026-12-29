@@ -5,7 +5,7 @@ import CourseCover from '@/components/pixel/CourseCover.vue'
 import { api } from '@/lib/api'
 import AModal from '../components/AModal.vue'
 import CourseForm from '../components/CourseForm.vue'
-import { courseStatusLabel, minutes, price } from '../format'
+import { courseStatusLabel, coursePrice, minutes } from '../format'
 import type { AdminCourse, CourseInput } from '../types'
 import { run } from '../ui'
 
@@ -59,7 +59,7 @@ const statusClass = (status: AdminCourse['status']) =>
         <div class="a-card-pad">
           <h2>{{ course.title }}</h2>
           <div class="meta">
-            <span><b>{{ price(course.price) }}</b></span>
+            <span><b>{{ coursePrice(course) }}</b></span>
             <span>{{ course.lessonCount }} videos</span>
             <span>{{ minutes(course.totalMinutes) }}</span>
             <span>{{ course.enrollmentCount }} students</span>

@@ -14,6 +14,7 @@ const form = ref({
   thumbnailLink: props.initial?.thumbnailLink ?? '',
   status: (props.initial?.status ?? 'DRAFT') as CourseStatus,
   freeLessons: String(props.initial?.freeLessons ?? 3),
+  alwaysFree: props.initial?.alwaysFree ?? false,
 })
 const statuses: { id: CourseStatus; hint: string }[] = [
   { id: 'DRAFT', hint: 'Hidden while you build it' },
@@ -33,6 +34,7 @@ function submit() {
     thumbnailLink: form.value.thumbnailLink.trim() || null,
     status: form.value.status,
     freeLessons: Number(form.value.freeLessons) || 0,
+    alwaysFree: form.value.alwaysFree && !Number(form.value.price),
   })
 }
 </script>
@@ -45,7 +47,8 @@ function submit() {
       <div>
         <label class="a-label" for="courseform-f3">Price (EGP)</label>
         <input id="courseform-f3" v-model="form.price" class="a-input" type="number" min="0" step="1" required />
-        <p class="a-hint">0 makes the course free.</p>
+        <p class="a-hint">What it costs alone, outside a path. With 0 it is free, but in a paid path it is sold only with the path.</p>
+        <label v-if="!Number(form.price)" class="keep"><input v-model="form.alwaysFree" type="checkbox" /> Keep it free, even in a paid path</label>
       </div>
       <div>
         <label class="a-label" for="courseform-f4">Visibility</label>
@@ -70,4 +73,6 @@ function submit() {
 </template>
 
 <style scoped>
+.keep { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; line-height: 1.4; }
+.keep input { margin-top: 3px; }
 </style>

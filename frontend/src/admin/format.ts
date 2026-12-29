@@ -1,4 +1,4 @@
-import type { AccessSource, CourseStatus, PaymentMethod, PaymentStatus } from './types'
+import type { AccessSource, AdminCourse, CourseStatus, PaymentMethod, PaymentStatus } from './types'
 
 const dateTime = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -26,6 +26,9 @@ export function money(amount: number | null | undefined, currency = 'EGP') {
 /** A course price: 0 reads as "Free". */
 export const price = (amount: number | null | undefined) => (Number(amount) === 0 ? 'Free' : money(amount))
 
+/** A course without a price of its own isn't free when it is in a paid path. */
+export const coursePrice = (course: Pick<AdminCourse, 'price' | 'free'>) => (Number(course.price) === 0 && course.free === false ? 'With its path' : price(course.price))
+
 export function minutes(total: number | null | undefined) {
   if (!total) return '—'
   const h = Math.floor(total / 60)
@@ -45,6 +48,7 @@ export const sourceLabel: Record<AccessSource, string> = {
   PAYMENT: 'Paid',
   ADMIN_GRANT: 'Granted by you',
   ACCESS_CODE: 'Access code',
+  PATH: 'With a path or package',
 }
 export const courseStatusLabel: Record<CourseStatus, string> = {
   DRAFT: 'Draft',

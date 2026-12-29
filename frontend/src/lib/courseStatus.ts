@@ -7,7 +7,7 @@ export const STATUS_NEWS: Partial<Record<CourseStatus, { label: string; text: st
   ON_HOLD: { label: key('On hold'), text: key('Nobody new can join for now. If you have the course, carry on as usual.'), chip: 's-chip-danger' },
   COMPLETED: { label: key('Complete'), text: key('All the videos are here.'), chip: 's-chip-ok' },
 }
-/** The same for a path. Nobody enrolls in one, so the courses that are open stay open. */
+/** The same for a path. */
 export const PATH_NEWS: typeof STATUS_NEWS = {
   COMING_SOON: { label: key('Coming soon'), text: key('We are still drawing this map.'), chip: 's-chip-warn' },
   PAUSED: { label: key('Paused'), text: key('New courses are taking a break. The open ones stay open.'), chip: 's-chip-warn' },

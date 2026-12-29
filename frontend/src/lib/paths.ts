@@ -8,7 +8,23 @@ import type { Course, CourseStatus, SubmissionStatus } from './types'
  */
 /** `boss` and `scene` are null when the admin hasn't chosen one. `beatenAt`: when this student's project was approved. */
 export type PathCourse = { course: Course; boss: string | null; scene: string | null; hasProject: boolean; beatenAt: string | null }
-export type Path = { id: string; title: string; description: string; status: Exclude<CourseStatus, 'ARCHIVED'>; courses: PathCourse[] }
+/**
+ * A PACKAGE is courses sold together, without a map. `price`: for all of it, 0 when nobody has to buy it. `regularPrice`: what
+ * its courses cost one by one, only when that is more. `restPrice`: the same without those this student has.
+ */
+export type Path = {
+  id: string
+  title: string
+  description: string
+  status: Exclude<CourseStatus, 'ARCHIVED'>
+  kind: 'PATH' | 'PACKAGE'
+  price: number
+  regularPrice: number | null
+  restPrice: number | null
+  forSale: boolean
+  owned: boolean
+  courses: PathCourse[]
+}
 export type ProjectSubmission = {
   id: string
   repoUrl: string
@@ -29,8 +45,13 @@ const orNothing = <T>(nothing: T) => (reason: unknown) => {
   if (reason instanceof ApiError && (reason.status === 404 || reason.status === 401)) return nothing
   throw reason
 }
-export const loadPaths = () => api<Path[]>('/paths').catch(orNothing<Path[]>([]))
-export const loadPath = (id: string) => api<Path>(`/paths/${id}`)
+/** An older server knows no prices. */
+const withPrice = (path: Path): Path => ({ ...path, kind: path.kind ?? 'PATH', price: Number(path.price ?? 0), forSale: path.forSale ?? false })
+export const loadPaths = () => api<Path[]>('/paths').then((list) => list.map(withPrice)).catch(orNothing<Path[]>([]))
+export const loadPath = (id: string) => api<Path>(`/paths/${id}`).then(withPrice)
+export const isPackage = (path: Path) => path.kind === 'PACKAGE'
+/** Where a card of it leads: to the map, or to what is in the package. */
+export const pageOf = (path: Path) => ({ name: isPackage(path) ? 'path-offer' : 'path', params: { pathId: path.id } })
 export const loadProject = (courseId: string) => api<CourseProject | undefined>(`/courses/${courseId}/project`).then((found) => found ?? null).catch(orNothing<CourseProject | null>(null))
 export const loadBosses = () => api<MetBoss[]>('/bosses/me').catch(orNothing<MetBoss[]>([]))
 export const sendProject = (projectId: string, answer: { repoUrl: string; liveUrl: string | null; note: string | null }) =>

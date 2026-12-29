@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import ChestOpening from '@/components/pixel/ChestOpening.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
@@ -12,14 +13,14 @@ import BillDownload from './BillDownload.vue'
 import Phrase from './Phrase.vue'
 
 /** Where a sent payment is: sent, being checked, course open. With `service`, it paid for one instead, and `bill` is the whole project's. */
-const props = defineProps<{ payment: MyPayment; reviewTime: string; service?: boolean; /** The picture of the course that was paid for. */ cover?: string | null; bill?: Bill | null }>()
+const props = defineProps<{ payment: MyPayment; reviewTime: string; service?: boolean; /** The picture of the course that was paid for. */ cover?: string | null; /** For a payment for a path or a package: where its courses are. */ to?: RouteLocationRaw; bill?: Bill | null }>()
 const emit = defineEmits<{ billed: [] }>()
 const approved = computed(() => props.payment.status === 'APPROVED')
 const theBill = computed<Bill | null | undefined>(() => (props.service ? props.bill : { title: props.payment.courseTitle, lines: [], payments: [props.payment], name: currentUser.value?.name }))
 const stages = computed(() => [
   { label: t('Sent'), done: true },
   { label: t('Being checked'), done: approved.value },
-  { label: props.service ? t('Paid') : t('Course open'), done: approved.value },
+  { label: props.service ? t('Paid') : props.to ? t('Courses open') : t('Course open'), done: approved.value },
 ])
 const currentStage = computed(() => (approved.value ? 2 : 1))
 </script>
@@ -29,7 +30,7 @@ const currentStage = computed(() => (approved.value ? 2 : 1))
     <ChestOpening v-if="approved && !service" class="treasure" :title="payment.courseTitle" :image="cover" />
     <div v-else class="s-perch"><PixelMascot :key="payment.status" :pose="approved ? 'cheer' : 'read'" :scale="5" /></div>
     <div aria-live="polite">
-      <h1 class="s-h2">{{ approved ? (service ? t('Your payment arrived. Thank you!') : t('Approved! Your course is open')) : t('Waiting for approval') }}</h1>
+      <h1 class="s-h2">{{ approved ? (service ? t('Your payment arrived. Thank you!') : to ? t('Approved! Your courses are open') : t('Approved! Your course is open')) : t('Waiting for approval') }}</h1>
       <p v-if="service" class="s-lead"><Phrase :text="approved ? key('We received your {method} transfer of {price}, sent on {date}.') : key('We\'re checking your {method} transfer of {price}, sent on {date}. It takes up to {time}.')">
           <template #method>{{ payment.method === 'INSTAPAY' ? t('InstaPay') : t('Vodafone Cash') }}</template>
           <template #price><b>{{ price(payment.amount, payment.currency) }}</b></template>
@@ -52,6 +53,7 @@ const currentStage = computed(() => (approved.value ? 2 : 1))
     </ol>
     <div class="row">
       <a v-if="service" :href="WHATSAPP.url" target="_blank" rel="noopener" class="s-btn">{{ t('Message me on WhatsApp') }}</a>
+      <RouterLink v-else-if="approved && to" :to="to" class="s-btn s-btn-primary">{{ t('Start learning') }}</RouterLink>
       <RouterLink v-else-if="approved && payment.courseId" :to="{ name: 'course-content', params: { courseId: payment.courseId } }" class="s-btn s-btn-primary">{{ t('Start learning') }}</RouterLink>
       <template v-else>
         <RouterLink to="/learn#payments" class="s-btn">{{ t('All my payments') }}</RouterLink>

@@ -1,7 +1,12 @@
 import { locale, t } from './i18n'
+import type { Course } from './types'
 
 export const price = (amount: number | null | undefined, currency = 'EGP') =>
   amount == null ? '' : Number(amount) === 0 ? t('Free') : `${Number(amount).toLocaleString('en-US')} ${t(currency)}`
+
+/** A course without a price of its own isn't free when it is in a paid path. */
+export const isFree = (course: Course) => course.free ?? Number(course.price) === 0
+export const coursePrice = (course: Course) => (Number(course.price) === 0 && !isFree(course) ? t('With its path') : price(course.price))
 
 /** On the bill and in the admin panel, so a client's bill can be found. */
 export const billNumber = (paymentId: string) => `RA-${paymentId.slice(0, 8).toUpperCase()}`

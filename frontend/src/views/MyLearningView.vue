@@ -164,7 +164,7 @@ async function changePassword() {
           <div>
             <b dir="auto">{{ payment.courseTitle }}</b>
             <span class="s-small s-muted">{{ t('{price} with {method}, {date}', { price: price(payment.amount, payment.currency), method: payment.method === 'INSTAPAY' ? t('InstaPay') : t('Vodafone Cash'), date: formatDate(payment.createdAt) }) }}</span>
-            <span v-if="payment.status === 'PENDING'" class="s-small s-muted">{{ t('We\'ll open the course within 24–48 hours.') }} <RouterLink v-if="payment.courseId" :to="{ name: 'checkout', params: { courseId: payment.courseId } }" class="s-accent">{{ t('Check the status') }}</RouterLink></span>
+            <span v-if="payment.status === 'PENDING'" class="s-small s-muted">{{ t('We\'ll open the course within 24–48 hours.') }} <RouterLink v-if="payment.courseId" :to="{ name: 'checkout', params: { courseId: payment.courseId } }" class="s-accent">{{ t('Check the status') }}</RouterLink><RouterLink v-else-if="payment.pathId" :to="{ name: 'path-checkout', params: { pathId: payment.pathId } }" class="s-accent">{{ t('Check the status') }}</RouterLink></span>
             <span v-if="payment.adminNote && payment.status !== 'APPROVED'" class="s-small note">“<bdi>{{ payment.adminNote }}</bdi>”</span>
             <BillDownload v-if="payment.status === 'APPROVED'" class="bill" :bill="{ title: payment.courseTitle, lines: [], payments: [payment], name: currentUser?.name }" />
           </div>

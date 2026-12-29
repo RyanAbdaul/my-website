@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
+import PackageCard from '@/components/site/PackageCard.vue'
 import PathCard from '@/components/site/PathCard.vue'
 import { isSignedIn } from '@/lib/auth'
 import { t } from '@/lib/i18n'
-import { loadPaths, type Path } from '@/lib/paths'
+import { isPackage, loadPaths, type Path } from '@/lib/paths'
 
 const paths = ref<Path[] | null>(null)
 const failed = ref(false)
+const roads = computed(() => paths.value?.filter((path) => !isPackage(path)) ?? [])
+const packages = computed(() => paths.value?.filter(isPackage) ?? [])
 onMounted(() => loadPaths().then((list) => (paths.value = list)).catch(() => (failed.value = true)))
 </script>
 
@@ -24,7 +27,14 @@ onMounted(() => loadPaths().then((list) => (paths.value = list)).catch(() => (fa
         <PixelMascot /><b>{{ t('No paths yet') }}</b>{{ t('The courses are open already.') }}<br />
         <RouterLink to="/courses" class="s-btn s-btn-sm" style="margin-top: 1rem">{{ t('Browse courses') }}</RouterLink>
       </div>
-      <div v-else class="grid gap"><PathCard v-for="path in paths" :key="path.id" :path="path" /></div>
+      <template v-else>
+        <div v-if="roads.length" class="grid gap"><PathCard v-for="path in roads" :key="path.id" :path="path" /></div>
+        <template v-if="packages.length">
+          <h2 class="s-h2 gap">{{ t('Packages') }}</h2>
+          <p class="s-muted">{{ t('A few courses together, for less than one by one.') }}</p>
+          <div class="grid gap"><PackageCard v-for="path in packages" :key="path.id" :path="path" /></div>
+        </template>
+      </template>
     </div>
   </section>
 </template>

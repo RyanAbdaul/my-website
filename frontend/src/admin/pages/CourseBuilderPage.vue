@@ -8,12 +8,12 @@ import CourseForm from '../components/CourseForm.vue'
 import LessonExtrasModal from '../components/LessonExtrasModal.vue'
 import LessonModal from '../components/LessonModal.vue'
 import PinButton from '../components/PinButton.vue'
-import { courseStatusLabel, formatDate, minutes, price, sourceLabel } from '../format'
+import { coursePrice, courseStatusLabel, formatDate, minutes, sourceLabel } from '../format'
 import type { CourseEnrollment, CourseInput, Curriculum, Lesson, Section, Unit } from '../types'
 import { confirm, deletedToast, run, toast, type TrashKind } from '../ui'
 import { hasYouTubeLength, useVideoLengths } from '../videoLength'
 
-type CourseDetails = CourseInput & { id: string; lessonCount: number; totalMinutes: number }
+type CourseDetails = CourseInput & { id: string; free: boolean; lessonCount: number; totalMinutes: number }
 
 const route = useRoute()
 const router = useRouter()
@@ -221,7 +221,7 @@ async function deleteCourse() {
         <h1>{{ course?.title ?? 'Loading…' }}</h1>
         <p v-if="course">
           <span class="a-badge">{{ courseStatusLabel[course.status] }}</span>
-          &nbsp;{{ price(course.price) }} · {{ totals.lessons }} videos · {{ withoutLength.length ? 'total time not complete' : minutes(totals.minutes) }}
+          &nbsp;{{ coursePrice(course) }} · {{ totals.lessons }} videos · {{ withoutLength.length ? 'total time not complete' : minutes(totals.minutes) }}
         </p>
       </div>
       <div class="a-row">

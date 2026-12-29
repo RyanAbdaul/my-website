@@ -5,16 +5,17 @@ import CourseMap from '@/components/pixel/CourseMap.vue'
 import CurriculumList from '@/components/site/CurriculumList.vue'
 import VideoFrame from '@/components/site/VideoFrame.vue'
 import CourseCover from '@/components/pixel/CourseCover.vue'
+import PathPrice from '@/components/site/PathPrice.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import BossLair from '@/components/pixel/BossLair.vue'
 import { api } from '@/lib/api'
 import { currentUser, isAdmin, isSignedIn } from '@/lib/auth'
-import { duration, formatDate, price } from '@/lib/format'
+import { coursePrice, duration, formatDate, isFree } from '@/lib/format'
 import { plural, t } from '@/lib/i18n'
 import { STATUS_NEWS } from '@/lib/courseStatus'
 import { bossOf } from '@/lib/bosses'
-import { isBeaten, loadProject, sceneOf, type CourseProject } from '@/lib/paths'
+import { isBeaten, isPackage, loadPaths, loadProject, sceneOf, type CourseProject, type Path } from '@/lib/paths'
 import type { Course, CourseProgress, Lesson, MyPayment, Review, Section } from '@/lib/types'
 
 const route = useRoute()
@@ -35,7 +36,12 @@ const preview = ref<Lesson | null>(null)
 const review = ref({ rating: 5, comment: '' })
 const reviewDone = ref(false)
 
-const free = computed(() => Number(course.value?.price) === 0)
+const free = computed(() => !!course.value && isFree(course.value))
+/** It has no price of its own: only a path opens it. */
+const onlyWithPath = computed(() => !!course.value && !free.value && Number(course.value.price) === 0)
+/** Paths and packages with this course that can be bought. */
+const offers = ref<Path[]>([])
+onMounted(() => loadPaths().then((list) => (offers.value = list.filter((path) => path.forSale && !path.owned && path.courses.some((item) => item.course.id === courseId)))).catch(() => undefined))
 const news = computed(() => course.value && STATUS_NEWS[course.value.status])
 const pending = computed(() => payments.value.find((p) => p.courseId === courseId && p.status === 'PENDING'))
 const rejected = computed(() => {
@@ -171,7 +177,7 @@ async function submitReview() {
           <CourseCover :title="course.title" :image="course.thumbnailLink" class="thumb" />
           <div class="s-card-pad">
             <p v-if="enrolled" class="amount owned"><PixelIcon name="check" :scale="3" />{{ t('You\'re enrolled') }}</p>
-            <p v-else class="amount" :class="{ free }">{{ price(course.price) }}</p>
+            <p v-else class="amount" :class="{ free }">{{ coursePrice(course) }}</p>
 
             <div v-if="news" class="s-notice notice" :class="course.status === 'COMPLETED' ? 's-notice-ok' : 's-notice-warn'"><b>{{ t(news.label) }}</b>{{ t(news.text) }}</div>
             <template v-if="enrolled || isAdmin">
@@ -182,6 +188,7 @@ async function submitReview() {
               <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-block">{{ t('Check the status') }}</RouterLink>
             </template>
             <template v-else-if="course.status === 'ON_HOLD'" />
+            <p v-else-if="onlyWithPath" class="s-hint">{{ offers.length ? t('This course comes with a path. Get the path, and it opens with the others.') : t('This course comes with a path, and the path isn\'t on sale right now.') }}</p>
             <template v-else-if="!isSignedIn">
               <RouterLink :to="signInLink" class="s-btn s-btn-primary s-btn-block">{{ free ? t('Sign up to start free') : t('Sign up to buy') }}</RouterLink>
               <p class="s-hint" style="text-align: center">{{ t('Already have an account?') }} <RouterLink :to="{ path: '/auth', query: { mode: 'login', redirect: route.fullPath } }" class="s-accent">{{ t('Log in') }}</RouterLink></p>
@@ -194,6 +201,15 @@ async function submitReview() {
               <RouterLink :to="{ name: 'checkout', params: { courseId } }" class="s-btn s-btn-primary s-btn-block">{{ t('Buy course') }}</RouterLink>
               <p class="s-hint">{{ t('Transfer the price with InstaPay or Vodafone Cash, upload a screenshot, and the course opens once we approve it.') }}</p>
             </template>
+
+            <div v-if="offers.length && !enrolled && !isAdmin && !free" class="offers">
+              <p v-if="!onlyWithPath" class="s-label">{{ t('Or get it together with others') }}</p>
+              <RouterLink v-for="offer in offers" :key="offer.id" :to="{ name: 'path-offer', params: { pathId: offer.id } }" class="offer">
+                <b dir="auto">{{ offer.title }}</b>
+                <span class="s-small s-muted">{{ isPackage(offer) ? t('Package') : t('Path') }}{{ t(', ') }}{{ plural(offer.courses.length, 'course') }}</span>
+                <PathPrice :path="offer" small />
+              </RouterLink>
+            </div>
 
             <RouterLink v-if="freeLessons[0] && !enrolled && !isAdmin" :to="{ name: 'course-content', params: { courseId }, query: { lesson: freeLessons[0].id } }" class="s-btn s-btn-block" style="margin-top: .75rem"><PixelIcon name="play" />{{ t('Watch {videos} free', { videos: plural(freeLessons.length, 'video') }) }}</RouterLink>
 
@@ -271,6 +287,11 @@ async function submitReview() {
 .amount.free, .amount.owned { color: var(--color-ok); }
 .amount.owned { font-size: 2.1rem; }
 .notice { margin-bottom: 1rem; }
+.offers { display: grid; gap: .9rem; margin-top: 1.25rem; }
+.offers .s-label { margin: 0; }
+.offer { --px: 3px; --line-color: #8a72c8; display: grid; gap: .35rem; margin: 3px; padding: .8rem .95rem .9rem; background: var(--color-well); color: inherit; text-decoration: none; box-shadow: var(--outline); }
+.offer:hover { --line-color: var(--color-gold); }
+.offer > b { font-family: var(--font-pixel); font-weight: 500; font-size: 1.35rem; line-height: 1.15; }
 .code { margin-top: 1.25rem; padding-top: 1.1rem; border-top: 3px solid var(--color-line); }
 .link { background: none; border: 0; padding: 0; color: var(--color-accent); font-size: .95rem; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .link:hover { color: var(--color-gold); }

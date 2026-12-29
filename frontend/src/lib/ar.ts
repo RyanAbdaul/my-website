@@ -1216,6 +1216,33 @@ export const ar: Record<string, string> = {
   'All the courses are here.': 'كل الكورسات موجودة.',
   'Coming soon': 'قريب',
   '{count} coming soon': 'قريب: {count}',
+  // ---- prices of paths, and packages
+  'With its path': 'مع المسار',
+  'Back': 'رجوع',
+  'Pay {price} by transfer, send us a screenshot, and wait for approval. The courses open within {time}.': 'حوّل {price}، وابعت لنا صورة التحويل، واستنى الموافقة. الكورسات بتفتح في خلال {time}.',
+  'This course comes with a path. Get the path, and it opens with the others.': 'الكورس ده بييجي مع مسار. اشتري المسار، وهيفتح لك مع الباقي.',
+  'This course comes with a path, and the path isn\'t on sale right now.': 'الكورس ده بييجي مع مسار، والمسار مش للبيع دلوقتي.',
+  'Or get it together with others': 'أو خده مع كورسات تانية',
+  'Package': 'باقة',
+  'Path': 'مسار',
+  'Packages': 'الباقات',
+  'Get the whole path': 'خد المسار كله',
+  'What is in it': 'فيه إيه',
+  'You have it': 'معاك',
+  'The courses that come soon open for you by themselves the day they are ready. You don\'t pay again.': 'الكورسات اللي جاية قريب هتفتح لك لوحدها أول ما تجهز. مش هتدفع تاني.',
+  'This isn\'t for sale right now.': 'ده مش للبيع دلوقتي.',
+  'Wait, there is a cheaper way': 'استنى، في طريقة أرخص',
+  'You have some of these courses already. The others cost {price} one by one.': 'معاك كورسات من دول فعلًا. الباقي لو اشتريته واحد واحد بـ {price}.',
+  'You have some of these courses already. The price stays the same, for all of it.': 'معاك كورسات من دول فعلًا. السعر زي ما هو، للكل.',
+  'Buy the package': 'اشتري الباقة',
+  'Buy the path': 'اشتري المسار',
+  'Transfer the price with InstaPay or Vodafone Cash, upload a screenshot, and the courses open once we approve it.': 'حوّل السعر بإنستاباي أو فودافون كاش، وارفع صورة التحويل، والكورسات هتفتح أول ما نوافق.',
+  'Look at the map first': 'شوف الخريطة الأول',
+  'A few courses together, for less than one by one.': 'كام كورس مع بعض، أرخص من كل واحد لوحده.',
+  'and {count} more': 'و {count} كمان',
+  'instead of': 'بدل',
+  'Courses open': 'الكورسات فتحت',
+  'Approved! Your courses are open': 'تمت الموافقة! الكورسات فتحت لك',
 }
 
 /** Texts that come from the server: payment instructions and error messages students can meet. */
@@ -1282,6 +1309,9 @@ export const arServer: Record<string, string> = {
   'Your project is still waiting for review. You can send it again after you get feedback.': 'مشروعك لسه بيتراجع. تقدر تبعته تاني بعد ما يوصلك الرد.',
   'Path not found.': 'المسار ده مش موجود.',
   'Project not found.': 'المشروع ده مش موجود.',
+  'You already have all of these courses.': 'الكورسات دي كلها معاك فعلًا.',
+  'You already sent a payment for this. We\'ll review it soon.': 'بعت دفعة لده فعلًا. هنراجعها قريب.',
+  'This course comes with a paid path. Buy the path to open it.': 'الكورس ده بييجي مع مسار مدفوع. اشتري المسار عشان يفتح لك.',
 }
 
 /** Forms for Intl.PluralRules; {n} is the number. */

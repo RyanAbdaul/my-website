@@ -7,6 +7,7 @@ import { PATH_NEWS } from '@/lib/courseStatus'
 import { bossOf } from '@/lib/bosses'
 import { plural, t } from '@/lib/i18n'
 import { isSoon, sceneOf, type Path } from '@/lib/paths'
+import PathPrice from './PathPrice.vue'
 import { SCENES } from '@/lib/sprites'
 
 /** A path as a strip of its lands, each with its boss: a shadow until it is beaten. */
@@ -32,6 +33,7 @@ const beaten = computed(() => lands.value.filter((land) => land.beaten).length)
       <h3 class="s-h2" dir="auto">{{ path.title }}</h3>
       <p v-if="path.description" class="s-muted" dir="auto">{{ path.description }}</p>
       <p v-if="news" class="s-small">{{ t(news.text) }}</p>
+      <PathPrice v-if="!closed" :path="path" />
       <p class="facts"><span>{{ plural(path.courses.length, 'course') }}</span><span v-if="videos">{{ plural(videos, 'video') }}</span><span v-if="soon">{{ t('{count} coming soon', { count: soon }) }}</span><span v-if="beaten" class="won">{{ t('{beaten} of {total} bosses', { beaten, total: bosses }) }}</span><b v-if="!closed">{{ t('Open the map') }}</b></p>
     </div>
   </component>

@@ -5,6 +5,7 @@ import BossSprite from '@/components/pixel/BossSprite.vue'
 import PathLand from '@/components/pixel/PathLand.vue'
 import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
+import PathPrice from '@/components/site/PathPrice.vue'
 import { api } from '@/lib/api'
 import { isAdmin, isSignedIn } from '@/lib/auth'
 import { PATH_NEWS } from '@/lib/courseStatus'
@@ -14,7 +15,7 @@ import { duration } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { MONSTERS } from '@/lib/monsters'
 import { whereNow } from '@/lib/pathMap'
-import { isSoon, loadPath, sceneOf, type Path, type PathCourse } from '@/lib/paths'
+import { isPackage, isSoon, loadPath, pageOf, sceneOf, type Path, type PathCourse } from '@/lib/paths'
 import { SCENES, type SceneName } from '@/lib/sprites'
 import type { BoardCourse, BoardTask, CourseProgress, Lesson, MyCourse, Section } from '@/lib/types'
 
@@ -31,6 +32,7 @@ const failed = ref(false)
 onMounted(async () => {
   try {
     path.value = await loadPath(String(route.params.pathId))
+    if (isPackage(path.value)) return void router.replace(pageOf(path.value)) // It has no map.
     document.title = `${path.value.title} · Ryan Abdaul`
     const [mine, board, outlines] = await Promise.all([
       isSignedIn.value ? api<MyCourse[]>('/enrollments/me').catch(() => []) : [],
@@ -117,6 +119,11 @@ function leave() {
       <RouterLink v-if="ready && totals.bosses" to="/bosses" class="trophies" :title="t('My bosses')"><PixelIcon name="star" :scale="2" />{{ t('{beaten} of {total} bosses', { beaten: totals.beaten, total: totals.bosses }) }}</RouterLink>
     </div>
 
+    <div v-if="ready && path && path.price && !path.owned" class="deal">
+      <PathPrice :path="path" />
+      <RouterLink :to="{ name: 'path-offer', params: { pathId: path.id } }" class="s-btn s-btn-sm s-btn-primary">{{ path.forSale ? t('Get the whole path') : t('What is in it') }}</RouterLink>
+    </div>
+
     <div ref="map" class="map">
       <div v-if="failed" class="s-empty lost">
         <PixelMascot /><b>{{ t('This path couldn\'t be found') }}</b>
@@ -170,6 +177,8 @@ h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: e
 .title .state { flex: none; justify-self: start; }
 .title .s-progress { flex: 1 1 8rem; max-width: 20rem; }
 .trophies { flex: none; display: inline-flex; align-items: center; gap: .5rem; color: var(--color-gold); text-decoration: none; font-family: var(--font-pixel); font-weight: 500; font-size: 1.3rem; line-height: 1; }
+/* It scrolls away: the map is what the page is for. */
+.deal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1.5rem; padding: .7rem 1rem .9rem; background: var(--color-surface); border-bottom: 4px solid var(--color-line); }
 .map { min-height: 70vh; overflow: hidden; }
 .map :deep(.land) { scroll-margin-top: 4.25rem; }
 .lost { display: grid; justify-items: center; align-content: center; min-height: 70vh; font-family: var(--font-pixel); font-size: 1.4rem; }

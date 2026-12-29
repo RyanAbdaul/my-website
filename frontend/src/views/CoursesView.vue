@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PackageCard from '@/components/site/PackageCard.vue'
 import PathCard from '@/components/site/PathCard.vue'
 import CourseCard from '@/components/site/CourseCard.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
+import { isFree } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { isPinned, loadPins, pinnedFirst } from '@/lib/pins'
-import { loadPaths, type Path } from '@/lib/paths'
+import { isPackage, loadPaths, type Path } from '@/lib/paths'
 import type { Course, MyCourse, Pin } from '@/lib/types'
 
 type Filter = 'all' | 'free' | 'paid' | 'mine'
@@ -18,6 +20,8 @@ const courses = ref<Course[] | null>(null)
 /** They are an extra on this page: without them it is the same as before. */
 const paths = ref<Path[]>([])
 onMounted(() => loadPaths().then((list) => (paths.value = list.filter((path) => path.courses.length))).catch(() => undefined))
+const roads = computed(() => paths.value.filter((path) => !isPackage(path)))
+const packages = computed(() => paths.value.filter((path) => isPackage(path) && (path.forSale || path.owned)))
 const failed = ref(false)
 const pins = ref<Pin[]>([])
 const mine = ref<Map<string, MyCourse>>(new Map())
@@ -42,8 +46,8 @@ const visible = computed(() => {
   const term = query.value.trim().toLowerCase()
   return (courses.value ?? []).filter((course) => {
     if (term && !`${course.title} ${course.description}`.toLowerCase().includes(term)) return false
-    if (filter.value === 'free') return Number(course.price) === 0
-    if (filter.value === 'paid') return Number(course.price) > 0
+    if (filter.value === 'free') return isFree(course)
+    if (filter.value === 'paid') return !isFree(course)
     if (filter.value === 'mine') return mine.value.has(course.id)
     return true
   })
@@ -80,10 +84,16 @@ const progressOf = (course: Course) => {
     </div>
   </section>
 
-  <section v-if="paths.length && !query.trim() && filter === 'all'" class="s-container paths">
-    <h2 class="s-h2">{{ t('Follow a path') }}</h2>
-    <div class="roads"><PathCard v-for="path in paths.slice(0, 2)" :key="path.id" :path="path" /></div>
-    <p v-if="paths.length > 2"><RouterLink to="/paths" class="s-accent">{{ t('All paths') }}</RouterLink></p>
+  <section v-if="(roads.length || packages.length) && !query.trim() && filter === 'all'" class="s-container paths">
+    <template v-if="roads.length">
+      <h2 class="s-h2">{{ t('Follow a path') }}</h2>
+      <div class="roads"><PathCard v-for="path in roads.slice(0, 2)" :key="path.id" :path="path" /></div>
+    </template>
+    <template v-if="packages.length">
+      <h2 class="s-h2">{{ t('Packages') }}</h2>
+      <div class="roads"><PackageCard v-for="path in packages.slice(0, 2)" :key="path.id" :path="path" /></div>
+    </template>
+    <p v-if="roads.length > 2 || packages.length > 2"><RouterLink to="/paths" class="s-accent">{{ t('All paths') }}</RouterLink></p>
     <h2 class="s-h2">{{ t('All courses') }}</h2>
   </section>
 

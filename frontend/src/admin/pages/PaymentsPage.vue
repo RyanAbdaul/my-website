@@ -109,13 +109,13 @@ async function act(path: string, body: object | undefined, success: string) {
   if (filter.value === 'PENDING' && updated.status !== 'REFUNDED' && next && next.id !== updated.id) open(next)
 }
 
-const approve = () => act('approve', { note: note.value || null }, selected.value?.serviceRequestId ? 'Approved. The client sees it on their payment page.' : 'Approved — the course is now open for the student.')
+const approve = () => act('approve', { note: note.value || null }, selected.value?.serviceRequestId ? 'Approved. The client sees it on their payment page.' : selected.value?.pathId ? 'Approved. Its courses are now open for the student.' : 'Approved — the course is now open for the student.')
 const reject = () => act('reject', { reason: note.value }, 'Payment rejected. Remember to return the money.')
 async function refund() {
   if (selected.value?.status === 'APPROVED' && !selected.value.serviceRequestId) {
     const ok = await confirm({
       title: 'Refund and remove access?',
-      message: `${selected.value.studentName} will lose access to “${selected.value.courseTitle}”.`,
+      message: `${selected.value.studentName} will lose access to “${selected.value.courseTitle}”.${selected.value.pathId ? ' Courses they got in another way stay open.' : ''}`,
       confirmLabel: 'Refund & remove access',
       danger: true,
     })
@@ -197,7 +197,7 @@ function senderLabel(payment: AdminPayment) {
             <span class="a-muted a-small">submitted {{ formatDateTime(selected.createdAt) }}</span>
           </div>
           <div class="amount">{{ money(selected.amount, selected.currency) }}</div>
-          <p class="a-muted" style="margin: 0">for <b style="color: var(--color-ink)">{{ selected.courseTitle }}</b> via {{ methodLabel[selected.method] }}</p>
+          <p class="a-muted" style="margin: 0">for <b style="color: var(--color-ink)">{{ selected.courseTitle }}</b><template v-if="selected.pathId"> (<RouterLink :to="`/admin/paths/${selected.pathId}`" style="color: var(--color-accent)">several courses</RouterLink>)</template> via {{ methodLabel[selected.method] }}</p>
 
           <div class="a-card a-card-pad">
             <p class="a-label" style="margin-bottom: 10px">Sent from — use this to verify or refund</p>
@@ -257,7 +257,7 @@ function senderLabel(payment: AdminPayment) {
       </div>
       <template v-if="selected.status === 'PENDING' && mode === 'view'" #footer>
         <button class="a-btn a-btn-danger" :disabled="busy" @click="mode = 'reject'">Reject…</button>
-        <button class="a-btn a-btn-ok approve" :disabled="busy" @click="approve">✓ {{ selected.serviceRequestId ? 'Approve' : 'Approve & open the course' }}</button>
+        <button class="a-btn a-btn-ok approve" :disabled="busy" @click="approve">✓ {{ selected.serviceRequestId ? 'Approve' : selected.pathId ? 'Approve & open its courses' : 'Approve & open the course' }}</button>
       </template>
     </AModal>
   </div>

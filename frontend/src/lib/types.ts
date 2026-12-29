@@ -8,7 +8,10 @@ export type Course = {
   description: string
   createTime: string | null
   thumbnailLink: string | null
+  /** What it costs alone. 0 and not `free`: it is sold only with a path. Read both with lib/format.ts. */
   price: number
+  /** Missing from an older server, which had no paid paths. */
+  free?: boolean
   status: CourseStatus
   lessonCount: number
   totalMinutes: number
@@ -33,7 +36,7 @@ export type Review = { id: string; studentName: string; courseId: string; rating
 export type CourseProgress = { completedLessonIds: string[]; lastLessonId: string | null }
 export type MyCourse = {
   course: Course
-  source: 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE'
+  source: 'FREE' | 'PAYMENT' | 'ADMIN_GRANT' | 'ACCESS_CODE' | 'PATH'
   enrolledAt: string
   completedLessons: number
   lastLessonId: string | null
@@ -62,6 +65,8 @@ export type PaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'
 export type MyPayment = {
   id: string
   courseId: string | null
+  /** Instead of a course: a path or a package. `courseTitle` is its title then. */
+  pathId?: string | null
   courseTitle: string
   amount: number
   currency: string
