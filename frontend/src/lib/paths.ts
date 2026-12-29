@@ -1,6 +1,6 @@
 import { api, ApiError } from './api'
 import { SCENES, type SceneName } from './sprites'
-import type { Course, SubmissionStatus } from './types'
+import type { Course, CourseStatus, SubmissionStatus } from './types'
 
 /**
  * Paths, course projects and bosses, as the server sends them. The server knows a boss only by its id; everything else
@@ -8,7 +8,7 @@ import type { Course, SubmissionStatus } from './types'
  */
 /** `boss` and `scene` are null when the admin hasn't chosen one. `beatenAt`: when this student's project was approved. */
 export type PathCourse = { course: Course; boss: string | null; scene: string | null; hasProject: boolean; beatenAt: string | null }
-export type Path = { id: string; title: string; description: string; courses: PathCourse[] }
+export type Path = { id: string; title: string; description: string; status: Exclude<CourseStatus, 'ARCHIVED'>; courses: PathCourse[] }
 export type ProjectSubmission = {
   id: string
   repoUrl: string

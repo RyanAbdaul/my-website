@@ -313,7 +313,8 @@ export type AdminExtra = Omit<ExtraOffer, 'atCost'> & { price: number; currency:
 export type ContentText = { kind: string; text: string; to: 'ar' | 'en'; translation: string | null }
 
 /** A path as the admin edits it. */
-export type AdminPath = { id: string; title: string; description: string; draft: boolean; courseIds: string[] }
+export type PathStatus = Exclude<CourseStatus, 'ARCHIVED'>
+export type AdminPath = { id: string; title: string; description: string; status: PathStatus; courseIds: string[] }
 /** The end of a course. `boss` is an id of lib/bossCatalog.ts, `scene` a colour of the map; null: the site picks one. */
 export type CourseEnd = { boss: string | null; scene: string | null; project: { title: string; instructions: string } | null }
 export type ProjectRow = { id: string; status: SubmissionStatus; submittedAt: string; reviewedAt: string | null; feedbackDueBy: string; studentId: string; studentName: string; studentEmail: string | null; courseId: string; courseTitle: string; projectTitle: string; boss: string | null; attempt: number }

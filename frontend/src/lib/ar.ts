@@ -1209,8 +1209,13 @@ export const ar: Record<string, string> = {
   'Nobody new can join for now. If you have the course, carry on as usual.': 'مفيش اشتراك جديد دلوقتي. لو الكورس معاك، كمل عادي.',
   'Complete': 'كامل',
   'All the videos are here.': 'كل الفيديوهات موجودة.',
+  'We are still drawing this map.': 'لسه بنرسم الخريطة دي.',
+  'New courses are taking a break. The open ones stay open.': 'الكورسات الجديدة واخدة استراحة. المفتوح منها مفتوح زي ما هو.',
+  'On hold for now': 'متوقف دلوقتي',
+  'This path has stopped for now. The open courses stay open.': 'المسار ده واقف دلوقتي. الكورسات المفتوحة مفتوحة زي ما هي.',
+  'All the courses are here.': 'كل الكورسات موجودة.',
   'Coming soon': 'قريب',
-  '{count} coming soon': '{count} جايين قريب',
+  '{count} coming soon': 'قريب: {count}',
 }
 
 /** Texts that come from the server: payment instructions and error messages students can meet. */

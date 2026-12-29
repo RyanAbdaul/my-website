@@ -7,6 +7,7 @@ import PixelIcon from '@/components/pixel/PixelIcon.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isAdmin, isSignedIn } from '@/lib/auth'
+import { PATH_NEWS } from '@/lib/courseStatus'
 import { bossOf, type Boss } from '@/lib/bosses'
 import { isSolved, monsterFor } from '@/lib/duel'
 import { duration } from '@/lib/format'
@@ -110,6 +111,7 @@ function leave() {
       <button type="button" class="s-btn s-btn-sm" @click="leave"><PixelIcon name="left" />{{ t('Paths') }}</button>
       <div class="title">
         <h1 dir="auto">{{ path?.title }}</h1>
+        <span v-if="path && PATH_NEWS[path.status]" class="s-chip state" :class="PATH_NEWS[path.status]!.chip" :title="t(PATH_NEWS[path.status]!.text)">{{ t(PATH_NEWS[path.status]!.label) }}</span>
         <div v-if="ready" class="s-progress" role="progressbar" :aria-label="t('{percent}% complete', { percent })" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${percent}%` }" /></div>
       </div>
       <RouterLink v-if="ready && totals.bosses" to="/bosses" class="trophies" :title="t('My bosses')"><PixelIcon name="star" :scale="2" />{{ t('{beaten} of {total} bosses', { beaten: totals.beaten, total: totals.bosses }) }}</RouterLink>
@@ -165,6 +167,7 @@ function leave() {
 .hud > .s-btn { flex: none; }
 .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5rem 1.25rem; }
 h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-pixel); font-weight: 600; font-size: 1.7rem; line-height: 1.15; }
+.title .state { flex: none; justify-self: start; }
 .title .s-progress { flex: 1 1 8rem; max-width: 20rem; }
 .trophies { flex: none; display: inline-flex; align-items: center; gap: .5rem; color: var(--color-gold); text-decoration: none; font-family: var(--font-pixel); font-weight: 500; font-size: 1.3rem; line-height: 1; }
 .map { min-height: 70vh; overflow: hidden; }

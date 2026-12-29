@@ -36,7 +36,7 @@ Everything is in the `course` module. Read it in this order:
 
 | Table | Holds |
 | --- | --- |
-| `paths` | title, description, draft, order, trash |
+| `paths` | title, description, status, order, trash |
 | `path_courses` | which courses, in which order |
 | `course_projects` | title and instructions, at most one for a course |
 | `project_submissions` | one row for each attempt |
@@ -106,6 +106,10 @@ be filled in peace, and opens when its status becomes On sale (Admin, Courses, t
 `CourseStatus` answers three questions: `listed()`, `joinable()` and `hasPage()`. Other modules get the first two in
 `CourseSummary`, as `listed` and `purchasable`. What students read is in `frontend/src/lib/courseStatus.ts`.
 An access code from the admin, or a payment that was already waiting, still opens a course on hold.
+
+A path has a status too (`PathStatus`, V83): Draft, Coming soon, Open, Paused, On hold or Completed. Coming soon shows its
+card with a lock while its map answers 404. The last three only tell visitors how it is going, because nobody enrolls in a
+path: whether a course can be joined is up to the course.
 
 ## Before it goes live
 
