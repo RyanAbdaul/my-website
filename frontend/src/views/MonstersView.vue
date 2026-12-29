@@ -33,6 +33,7 @@ const unknown = computed(() => album.value.filter((page) => !page.beaten.length 
       <RouterLink to="/assignments" class="s-back"><PixelIcon name="left" />{{ t('All assignments') }}</RouterLink>
       <h1 class="s-h1 top">{{ t('Monster album') }}</h1>
       <p class="s-lead">{{ t('Get every answer of a class approved, and its monster moves in here.') }}</p>
+      <p><RouterLink to="/bosses" class="s-accent">{{ t('The big bosses have a place of their own') }}</RouterLink></p>
 
       <div v-if="failed" class="s-card s-empty gap"><PixelMascot /><b>{{ t('The album couldn\'t be loaded') }}</b>{{ t('Check your connection and refresh the page.') }}</div>
       <div v-else-if="!courses" class="s-skeleton gap" style="height: 20rem" />

@@ -117,8 +117,8 @@ async function send() {
           <h2 class="s-h2">{{ t('Strike the boss') }}</h2>
           <p v-if="standing === 'sent'" class="s-notice s-notice-warn"><b>{{ t('Your project is being reviewed') }}</b>{{ t('You get an answer within 3 days.') }}</p>
           <template v-else>
-            <label class="s-field"><span class="s-label">{{ t('Link to your code') }}</span><input v-model="form.repoUrl" class="s-input" type="url" dir="ltr" maxlength="1000" placeholder="https://github.com/…" pattern="https?://\S+" required /></label>
-            <label class="s-field"><span class="s-label">{{ t('Link to the running project (optional)') }}</span><input v-model="form.liveUrl" class="s-input" type="url" dir="ltr" maxlength="1000" placeholder="https://…" pattern="https?://\S+" /></label>
+            <label class="s-field"><span class="s-label">{{ t('Link to your code') }}</span><input v-model="form.repoUrl" class="s-input" type="url" dir="ltr" maxlength="1000" :placeholder="'https://github.com/…'" pattern="https?://\S+" required /></label>
+            <label class="s-field"><span class="s-label">{{ t('Link to the running project (optional)') }}</span><input v-model="form.liveUrl" class="s-input" type="url" dir="ltr" maxlength="1000" :placeholder="'https://…'" pattern="https?://\S+" /></label>
             <label class="s-field"><span class="s-label">{{ t('Anything I should know? (optional)') }}</span><textarea v-model="form.note" class="s-textarea" dir="auto" maxlength="2000" rows="3" /></label>
             <p v-if="error" class="s-error" role="alert">{{ error }}</p>
             <button class="s-btn s-btn-primary s-btn-block" :disabled="busy || !form.repoUrl.trim()">{{ busy ? t('Sending…') : latest ? t('Send it again') : t('Send my project') }}</button>

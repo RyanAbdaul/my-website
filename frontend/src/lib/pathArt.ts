@@ -184,7 +184,7 @@ const LOGS = `
   .KXTXXTTXXTTK.
   KTKKTXXTTKKXTK
   .KKKKKKKKKKKK.
-`
+`.trim()
 export const CAMPFIRE = [
   rows(`
     ......R.......

@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
       <Transition name="slam">
         <div v-if="!done && caption === 'name'" class="card">
           <strong>{{ t(boss.name) }}</strong>
-          <span>{{ t('“{words}”', { words: t(boss.taunt) }) }}</span>
+          <span>“{{ t(boss.taunt) }}”</span>
         </div>
         <div v-else-if="!done && caption === 'approved'" class="card gold">
           <strong>{{ t('Your project was approved!') }}</strong>

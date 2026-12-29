@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PathCard from '@/components/site/PathCard.vue'
 import CourseCard from '@/components/site/CourseCard.vue'
 import PixelMascot from '@/components/pixel/PixelMascot.vue'
 import { api } from '@/lib/api'
 import { isSignedIn } from '@/lib/auth'
 import { t } from '@/lib/i18n'
 import { isPinned, loadPins, pinnedFirst } from '@/lib/pins'
+import { loadPaths, type Path } from '@/lib/paths'
 import type { Course, MyCourse, Pin } from '@/lib/types'
 
 type Filter = 'all' | 'free' | 'paid' | 'mine'
 const route = useRoute()
 const router = useRouter()
 const courses = ref<Course[] | null>(null)
+/** They are an extra on this page: without them it is the same as before. */
+const paths = ref<Path[]>([])
+onMounted(() => loadPaths().then((list) => (paths.value = list.filter((path) => path.courses.length))).catch(() => undefined))
 const failed = ref(false)
 const pins = ref<Pin[]>([])
 const mine = ref<Map<string, MyCourse>>(new Map())
@@ -75,6 +80,13 @@ const progressOf = (course: Course) => {
     </div>
   </section>
 
+  <section v-if="paths.length && !query.trim() && filter === 'all'" class="s-container paths">
+    <h2 class="s-h2">{{ t('Follow a path') }}</h2>
+    <div class="roads"><PathCard v-for="path in paths.slice(0, 2)" :key="path.id" :path="path" /></div>
+    <p v-if="paths.length > 2"><RouterLink to="/paths" class="s-accent">{{ t('All paths') }}</RouterLink></p>
+    <h2 class="s-h2">{{ t('All courses') }}</h2>
+  </section>
+
   <section class="s-container">
     <div v-if="courses === null" class="s-grid-cards"><div v-for="n in 6" :key="n" class="s-skeleton" style="height: 330px" /></div>
     <div v-else-if="!visible.length" class="s-card s-empty">
@@ -95,5 +107,7 @@ const progressOf = (course: Course) => {
 <style scoped>
 .toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 2rem; }
 .search { flex: 1 1 18rem; max-width: 28rem; }
+.paths { margin-bottom: 1.5rem; }
+.roads { display: grid; gap: 1.75rem; grid-template-columns: repeat(auto-fill, minmax(min(30rem, 100%), 1fr)); margin: 1.25rem 0 2.75rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .4rem; }
 </style>

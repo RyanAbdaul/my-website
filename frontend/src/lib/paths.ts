@@ -8,7 +8,7 @@ import type { Course, SubmissionStatus } from './types'
  */
 /** `boss` and `scene` are null when the admin hasn't chosen one. `beatenAt`: when this student's project was approved. */
 export type PathCourse = { course: Course; boss: string | null; scene: string | null; hasProject: boolean; beatenAt: string | null }
-export type Path = { id: string; title: string; description: string; scene: string | null; courses: PathCourse[] }
+export type Path = { id: string; title: string; description: string; courses: PathCourse[] }
 export type ProjectSubmission = {
   id: string
   repoUrl: string
