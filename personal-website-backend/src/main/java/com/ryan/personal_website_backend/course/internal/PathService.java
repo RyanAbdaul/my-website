@@ -34,13 +34,13 @@ class PathService {
 
     /** {@code studentId} is null for somebody who isn't signed in. */
     List<PathView> published(UUID studentId) {
-        return views(paths.findAllByOrderByOrderIndexAsc().stream().filter(path -> !path.isDraft()).toList(), studentId);
+        return views(paths.findAllByOrderByOrderIndexAsc().stream().filter(path -> path.getStatus().listed()).toList(), studentId);
     }
 
-    /** The admin can look at a draft too. */
+    /** The admin can also open the map of a draft, and of a path that comes soon. */
     PathView get(UUID pathId, UUID studentId, boolean admin) {
         CoursePath path = require(pathId);
-        if (path.isDraft() && !admin) throw new NotFoundException("Path not found.");
+        if (!admin && !path.getStatus().mapOpen()) throw new NotFoundException("Path not found.");
         return views(List.of(path), studentId).getFirst();
     }
 
@@ -63,7 +63,7 @@ class PathService {
     }
 
     private static PathView view(CoursePath path, List<PathCourseView> itsCourses) {
-        return new PathView(path.getId(), path.getTitle(), path.getDescription(), itsCourses);
+        return new PathView(path.getId(), path.getTitle(), path.getDescription(), path.getStatus(), itsCourses);
     }
 
     // ------------------------------------------------------------ for the admin
@@ -111,7 +111,7 @@ class PathService {
         requireCourses(chosen);
         path.setTitle(request.title().trim());
         path.setDescription(request.description() == null ? "" : request.description().trim());
-        path.setDraft(request.draft());
+        path.setStatus(request.status());
         // The same list object: Hibernate then only changes the rows that are different.
         path.getCourseIds().clear();
         path.getCourseIds().addAll(chosen);
@@ -127,6 +127,6 @@ class PathService {
     }
 
     private static AdminPath adminView(CoursePath path) {
-        return new AdminPath(path.getId(), path.getTitle(), path.getDescription(), path.isDraft(), path.courses());
+        return new AdminPath(path.getId(), path.getTitle(), path.getDescription(), path.getStatus(), path.courses());
     }
 }

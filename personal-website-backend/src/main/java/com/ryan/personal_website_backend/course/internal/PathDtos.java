@@ -17,7 +17,7 @@ import java.util.UUID;
 record PathCourseView(CourseResponse course, String boss, String scene, boolean hasProject, Instant beatenAt) {
 }
 
-record PathView(UUID id, @Localized String title, @Localized String description, List<PathCourseView> courses) {
+record PathView(UUID id, @Localized String title, @Localized String description, PathStatus status, List<PathCourseView> courses) {
 }
 
 /** {@code instructions} are only for those who have the course. {@code submissions}: the student's own, newest first. */
@@ -42,13 +42,13 @@ record ProjectAnswerRequest(
 
 // ---------------------------------------------------------------- for the admin
 
-record AdminPath(UUID id, String title, String description, boolean draft, List<UUID> courseIds) {
+record AdminPath(UUID id, String title, String description, PathStatus status, List<UUID> courseIds) {
 }
 
 record PathRequest(
         @NotBlank @Size(max = 255) String title,
         @Size(max = 5000) String description,
-        boolean draft,
+        @NotNull PathStatus status,
         @NotNull @Size(max = 100) List<@NotNull UUID> courseIds
 ) {
 }

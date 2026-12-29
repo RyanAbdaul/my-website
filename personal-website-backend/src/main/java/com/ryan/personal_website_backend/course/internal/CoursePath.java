@@ -4,6 +4,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
@@ -37,9 +39,9 @@ class CoursePath {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description = "";
 
-    /** Only the admin sees it. */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private boolean draft = true;
+    private PathStatus status = PathStatus.DRAFT;
 
     @Column(name = "order_index", nullable = false)
     private int orderIndex;

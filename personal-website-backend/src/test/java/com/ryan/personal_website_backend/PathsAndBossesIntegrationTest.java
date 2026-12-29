@@ -37,14 +37,14 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
     @Test
     void aPathShowsItsCoursesInOrderOnceItIsPublished() throws Exception {
         String hidden = course("Not ready", "DRAFT");
-        String id = read(savePath(post("/admin/paths"), true, databases, python, hidden), "$.id");
+        String id = read(savePath(post("/admin/paths"), "DRAFT", databases, python, hidden), "$.id");
         mvc.perform(get("/paths")).andExpect(jsonPath("$").isEmpty());
         mvc.perform(get("/paths/" + id)).andExpect(status().isNotFound());
         as(student, get("/paths/" + id)).andExpect(status().isNotFound());
         as(admin, get("/paths/" + id)).andExpect(status().isOk());
 
         // The two change places, and it is published. The draft course stays out of it.
-        ok(savePath(put("/admin/paths/" + id), false, python, databases, hidden));
+        ok(savePath(put("/admin/paths/" + id), "ACTIVE", python, databases, hidden));
         List<String> titles = read(mvc.perform(get("/paths")), "$[0].courses[*].course.title");
         assertThat(titles).containsExactly("Python", "Databases");
         assertThat((List<String>) read(as(admin, get("/admin/paths")), "$[0].courseIds")).containsExactly(python, databases, hidden);
@@ -57,15 +57,15 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
         // Gone for good: a hole in the order does no harm.
         jdbc.update("DELETE FROM courses WHERE id = ?::uuid", python);
         assertThat((List<String>) read(mvc.perform(get("/paths")), "$[0].courses[*].course.title")).containsExactly("Databases");
-        ok(savePath(put("/admin/paths/" + id), false, databases));
-        savePath(put("/admin/paths/" + id), false, python).andExpect(status().isBadRequest());
+        ok(savePath(put("/admin/paths/" + id), "ACTIVE", databases));
+        savePath(put("/admin/paths/" + id), "ACTIVE", python).andExpect(status().isBadRequest());
     }
 
     @Test
     void aCourseThatComesSoonIsOnThePathButClosed() throws Exception {
         String soon = course("Spring AI", "COMING_SOON");
         end(soon, "kernel-panic");
-        String id = read(savePath(post("/admin/paths"), false, python, soon), "$.id");
+        String id = read(savePath(post("/admin/paths"), "ACTIVE", python, soon), "$.id");
         mvc.perform(get("/paths/" + id)).andExpect(jsonPath("$.courses.length()").value(2))
                 .andExpect(jsonPath("$.courses[1].course.title").value("Spring AI"))
                 .andExpect(jsonPath("$.courses[1].course.status").value("COMING_SOON"))
@@ -100,9 +100,23 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
     }
 
     @Test
+    void visitorsSeeHowAPathIsGoing() throws Exception {
+        String id = read(savePath(post("/admin/paths"), "COMING_SOON", python), "$.id");
+        // Announced: its card is there, its map isn't.
+        mvc.perform(get("/paths")).andExpect(jsonPath("$[0].status").value("COMING_SOON"));
+        mvc.perform(get("/paths/" + id)).andExpect(status().isNotFound());
+        as(admin, get("/paths/" + id)).andExpect(status().isOk());
+        for (String status : List.of("ACTIVE", "PAUSED", "ON_HOLD", "COMPLETED")) {
+            ok(savePath(put("/admin/paths/" + id), status, python));
+            mvc.perform(get("/paths/" + id)).andExpect(jsonPath("$.status").value(status)).andExpect(jsonPath("$.courses.length()").value(1));
+        }
+        savePath(put("/admin/paths/" + id), "LATER", python).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void pathsCanBeOrderedDeletedAndRestored() throws Exception {
-        String first = read(savePath(post("/admin/paths"), false, python), "$.id");
-        String second = read(savePath(post("/admin/paths"), false, python, databases), "$.id");
+        String first = read(savePath(post("/admin/paths"), "ACTIVE", python), "$.id");
+        String second = read(savePath(post("/admin/paths"), "ACTIVE", python, databases), "$.id");
         ok(as(admin, put("/admin/paths/order"), "{\"ids\":[\"" + second + "\",\"" + first + "\"]}"));
         assertThat((List<String>) read(mvc.perform(get("/paths")), "$[*].id")).containsExactly(second, first);
         as(admin, put("/admin/paths/order"), "{\"ids\":[\"" + second + "\"]}").andExpect(status().isBadRequest());
@@ -114,7 +128,7 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
 
     @Test
     void anApprovedProjectBeatsTheBossForGood() throws Exception {
-        ok(savePath(post("/admin/paths"), false, python, databases));
+        ok(savePath(post("/admin/paths"), "ACTIVE", python, databases));
         end(python, "outage-dragon");
         join(python);
         String project = read(as(student, get("/courses/" + python + "/project")), "$.id");
@@ -194,8 +208,8 @@ class PathsAndBossesIntegrationTest extends AdminTestSupport {
         return read(as(admin, post("/admin/courses"), "{\"title\":\"" + title + "\",\"description\":\"d\",\"price\":100,\"status\":\"" + status + "\"}"), "$.id");
     }
 
-    private ResultActions savePath(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, boolean draft, String... courses) throws Exception {
-        return as(admin, request, "{\"title\":\"Backend\",\"description\":\"From zero\",\"draft\":" + draft + ",\"courseIds\":[\"" + String.join("\",\"", courses) + "\"]}");
+    private ResultActions savePath(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, String status, String... courses) throws Exception {
+        return as(admin, request, "{\"title\":\"Backend\",\"description\":\"From zero\",\"status\":\"" + status + "\",\"courseIds\":[\"" + String.join("\",\"", courses) + "\"]}");
     }
 
     private void end(String course, String boss) throws Exception {
