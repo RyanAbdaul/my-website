@@ -68,6 +68,11 @@ docker exec bashmobarmeg-postgres psql -U bm -d bashmobarmeg -c "UPDATE site_sta
 docker restart bashmobarmeg-backend
 ```
 
+## Claude's connection
+Admin → Claude makes the keys and shows how to add the connector. Nothing to configure on the server, but adding students
+needs email (above). Only Anthropic's addresses may use it; if they change, set `CLAUDE_ALLOWED_FROM` in `.env`
+(the list is at https://platform.claude.com/docs/en/api/ip-addresses) and run `deploy.sh`.
+
 ## Phone alerts
 On your phone, open `/admin` on the site and turn them on under Today. On an iPhone, first add the page to the Home Screen.
 Nothing to configure on the server.

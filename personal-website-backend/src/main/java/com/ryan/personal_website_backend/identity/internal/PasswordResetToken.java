@@ -55,8 +55,8 @@ interface PasswordResetTokenRepo extends JpaRepository<PasswordResetToken, UUID>
     List<PasswordResetToken> findByUserIdAndCreatedAtAfter(UUID userId, Instant since);
 
     @Modifying
-    @Query("delete from PasswordResetToken t where t.createdAt < :before")
-    void deleteCreatedBefore(Instant before);
+    @Query("delete from PasswordResetToken t where t.createdAt < :before and t.expiresAt < :now")
+    void deleteOver(Instant before, Instant now);
 
     /** How many were deleted tells two simultaneous uses of one link apart. */
     @Modifying

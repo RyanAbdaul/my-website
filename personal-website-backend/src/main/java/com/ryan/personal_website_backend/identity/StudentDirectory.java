@@ -20,6 +20,9 @@ public interface StudentDirectory {
     /** Empty when the account has no student profile. */
     Optional<StudentRef> findByEmail(String email);
 
+    /** However the capitals are written. */
+    Optional<StudentRef> findByEmailIgnoringCase(String email);
+
     /** Resolves the student behind an authenticated principal (its email). */
     StudentRef requireByEmail(String email);
 
@@ -29,6 +32,12 @@ public interface StudentDirectory {
     Page<StudentRef> search(String query, Pageable pageable);
 
     StudentRef register(String name, String email, String rawPassword);
+
+    /**
+     * Makes an account with a password that nobody knows, and emails the student a link to choose their own.
+     * Refused when the site can't send email, because the student could never get in.
+     */
+    StudentRef invite(String name, String email, boolean arabic);
 
     /** Deletes the account and, through database cascades, everything that belongs to it. */
     void delete(UUID studentId);

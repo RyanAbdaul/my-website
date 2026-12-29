@@ -28,6 +28,7 @@ class StudentDirectoryImpl implements StudentDirectory {
     private final StudentRepo studentRepo;
     private final UserRepo userRepo;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetService passwordReset;
 
     @Override
     public Optional<StudentRef> findById(UUID studentId) {
@@ -42,6 +43,11 @@ class StudentDirectoryImpl implements StudentDirectory {
     @Override
     public Optional<StudentRef> findByEmail(String email) {
         return studentRepo.findByUser_Email(email).map(StudentDirectoryImpl::toRef);
+    }
+
+    @Override
+    public Optional<StudentRef> findByEmailIgnoringCase(String email) {
+        return studentRepo.findByUser_EmailIgnoreCase(email.trim()).map(StudentDirectoryImpl::toRef);
     }
 
     @Override
@@ -68,6 +74,16 @@ class StudentDirectoryImpl implements StudentDirectory {
     @Transactional
     public StudentRef register(String name, String email, String rawPassword) {
         return toRef(createStudentAccount(name, email, rawPassword, Role.STUDENT));
+    }
+
+    @Override
+    @Transactional
+    public StudentRef invite(String name, String email, boolean arabic) {
+        passwordReset.requireEmail();
+        Student student = createStudentAccount(name, email, UUID.randomUUID() + "" + UUID.randomUUID(), Role.STUDENT);
+        userRepo.flush();
+        passwordReset.welcome(student.getUser(), arabic);
+        return toRef(student);
     }
 
     /** Shared by self-registration, admin creation and the admin bootstrap. */

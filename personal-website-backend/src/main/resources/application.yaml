@@ -24,6 +24,20 @@ spring:
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
+  # Claude's connection. Who may use it is decided in the module "connection".
+  ai:
+    mcp:
+      server:
+        name: ryan-abdaul-website
+        version: 1.0.0
+        protocol: STATELESS
+        streamable-http:
+          mcp-endpoint: /mcp
+        instructions: >-
+          The website of Ryan Abdaul: courses with sections, units and classes (videos), paths of courses, articles and students.
+          Do only what Ryan asked for in the chat. Without a word about publishing, leave new things as drafts. Look an item up
+          before you change it, and tell Ryan what the result says, also when something failed.
+          The pages that the results name are at ${app.public-site-url}.
   servlet:
     multipart:
       max-file-size: 21MB
@@ -35,6 +49,12 @@ server:
     context-path: /api
 
 app:
+  claude:
+    # What to paste into Claude. Not the worker's address: only the server itself sees where a request really comes from.
+    address: ${CLAUDE_ADDRESS:http://localhost:8080/api/mcp}
+    # Anthropic's outgoing addresses, from https://platform.claude.com/docs/en/api/ip-addresses. All of its customers
+    # share them, so the key is still what counts. Empty: any address.
+    allowed-from: ${CLAUDE_ALLOWED_FROM:160.79.104.0/21,153.61.208.0/20}
   # Public images (profile photo, ...) served at /api/uploads/**.
   upload-dir: ${UPLOAD_DIR:uploads}
   # Private files (payment receipts) — never served directly, only through admin endpoints.

@@ -345,11 +345,11 @@ class CurriculumService {
         return lesson;
     }
 
-    private Section section(UUID sectionId) {
+    Section section(UUID sectionId) {
         return sectionRepo.findById(sectionId).orElseThrow(() -> new NotFoundException("Section not found."));
     }
 
-    private Unit unit(UUID unitId) {
+    Unit unit(UUID unitId) {
         return unitRepo.findById(unitId).orElseThrow(() -> new NotFoundException("Unit not found."));
     }
 

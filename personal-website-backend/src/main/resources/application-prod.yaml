@@ -16,3 +16,7 @@ server:
   error:
     include-message: never
     include-stacktrace: never
+
+app:
+  claude:
+    address: ${CLAUDE_ADDRESS:https://bashmobarmeg.77-216-215-217.sslip.io/api/mcp}

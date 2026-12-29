@@ -30,6 +30,7 @@ class LogFilter extends OncePerRequestFilter {
 
     private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
     private static final Set<String> IGNORED = Set.of("POST /site/events", "POST /services/requests/{id}/changes/preview", "POST /news/me/read");
+    private static final String CLAUDE = "/mcp";
     private static final String LOGIN = "POST /auth/login";
 
     private static final Map<String, Known> KNOWN = Map.ofEntries(
@@ -87,7 +88,10 @@ class LogFilter extends OncePerRequestFilter {
         String actor = (String) request.getAttribute(ActivityNote.ACTOR);
 
         if (request.getAttribute(ActivityNote.BROKEN) instanceof String broken) write(request, LogKind.PROBLEM, SiteLog.NO_ROBOT_CHECK, broken, actor, status);
-        if (status >= 500) {
+        if (RequestPath.of(request).startsWith(CLAUDE) && status < 500) {
+            // What Claude does is written down task by task (ClaudeLog); here only those who weren't let in.
+            if (status == 401 || status == 403 || status == 429) write(request, LogKind.PROBLEM, SiteLog.NOT_CLAUDE, null, actor, status);
+        } else if (status >= 500) {
             write(request, LogKind.PROBLEM, SiteLog.SERVER_FAILED, line + (failure == null ? "" : ", " + failure), actor, status);
         } else if (status == 429) {
             write(request, LogKind.PROBLEM, SiteLog.TOO_MANY, known == null ? line : known.action(), actor, status);

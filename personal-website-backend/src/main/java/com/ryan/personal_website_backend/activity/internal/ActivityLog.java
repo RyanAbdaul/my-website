@@ -95,6 +95,8 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
             Map.entry("DELETE /admin/access-codes/{id}", "Deleted an access code"),
             Map.entry("POST /admin/push/subscriptions", "Turned on alerts for a device"),
             Map.entry("DELETE /admin/push/subscriptions/{id}", "Turned off alerts for a device"),
+            Map.entry("POST /admin/claude-keys", "Made a key for Claude"),
+            Map.entry("DELETE /admin/claude-keys/{id}", "Revoked a key of Claude"),
             Map.entry("PUT /admin/profile", "Edited the profile"),
             Map.entry("PUT /admin/profile/animated-timeline", "Switched the About page animation"),
             Map.entry("PUT /admin/site/status", "Opened or closed the site"),
@@ -120,14 +122,26 @@ class ActivityLog implements HandlerInterceptor, WebMvcConfigurer {
         String line = request.getMethod() + " " + path;
         String action = ACTIONS.getOrDefault(line, line);
         try {
-            jdbc.update("INSERT INTO admin_activity (id, happened_at, actor, action, item) VALUES (?, now(), ?, ?, ?)",
-                    UUID.randomUUID(), who == null ? "unknown" : who.getName(), cut(action), cut((String) request.getAttribute(ActivityNote.ATTRIBUTE)));
+            insert(who == null ? "unknown" : who.getName(), action, (String) request.getAttribute(ActivityNote.ATTRIBUTE));
             if (line.equals(MONEY_GOES_TO)) {
                 siteLog.warn("payments" + System.nanoTime(), "Your payment details were changed", "Payments now go where the new details say. If it wasn't you, close the site right away.", "/admin/payments/settings");
             }
         } catch (DataAccessException unavailable) {
             log.error("Could not record admin activity: {}", action, unavailable); // the change itself already happened
         }
+    }
+
+    /** For changes that don't come through the admin panel. */
+    void write(String actor, String action, String item) {
+        try {
+            insert(actor, action, item);
+        } catch (DataAccessException unavailable) {
+            log.error("Could not record what {} did: {}", actor, action, unavailable);
+        }
+    }
+
+    private void insert(String actor, String action, String item) {
+        jdbc.update("INSERT INTO admin_activity (id, happened_at, actor, action, item) VALUES (?, now(), ?, ?, ?)", UUID.randomUUID(), cut(actor), cut(action), cut(item));
     }
 
     private static String cut(String text) {

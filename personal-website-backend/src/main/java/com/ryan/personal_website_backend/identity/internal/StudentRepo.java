@@ -19,6 +19,9 @@ interface StudentRepo extends JpaRepository<Student, UUID> {
     Optional<Student> findByUser_Email(String email);
 
     @EntityGraph(attributePaths = "user")
+    Optional<Student> findByUser_EmailIgnoreCase(String email);
+
+    @EntityGraph(attributePaths = "user")
     Optional<Student> findWithUserById(UUID id);
 
     @EntityGraph(attributePaths = "user")

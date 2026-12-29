@@ -72,6 +72,10 @@ class PathService {
         return paths.findAllByOrderByOrderIndexAsc().stream().map(PathService::adminView).toList();
     }
 
+    AdminPath getForAdmin(UUID pathId) {
+        return adminView(require(pathId));
+    }
+
     /** A new path goes to the end. */
     @Transactional
     AdminPath create(PathRequest request) {

@@ -24,6 +24,8 @@ import java.util.HexFormat;
 class PasswordResetService {
 
     static final Duration VALID_FOR = Duration.ofMinutes(30);
+    /** A new student may not read their email the same day. */
+    static final Duration WELCOME_VALID_FOR = Duration.ofDays(3);
     private static final Duration BETWEEN_EMAILS = Duration.ofMinutes(1);
     private static final int MAX_EMAILS_PER_HOUR = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -42,18 +44,34 @@ class PasswordResetService {
         ActivityNote.about(request.email().trim());
         Instant now = Instant.now();
         Instant anHourAgo = now.minus(Duration.ofHours(1));
-        tokens.deleteCreatedBefore(anHourAgo);
+        tokens.deleteOver(anHourAgo, now); // the newer ones count for the limit
         userRepo.findByEmailIgnoreCase(request.email().trim()).ifPresent(user -> {
             var recent = tokens.findByUserIdAndCreatedAtAfter(user.getId(), anHourAgo);
             boolean tooSoon = recent.stream().anyMatch(token -> token.getCreatedAt().isAfter(now.minus(BETWEEN_EMAILS)));
             if (tooSoon || recent.size() >= MAX_EMAILS_PER_HOUR) return;
 
-            byte[] secret = new byte[32];
-            RANDOM.nextBytes(secret);
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
-            tokens.save(new PasswordResetToken(user.getId(), hash(token), now, now.plus(VALID_FOR)));
-            events.publishEvent(new PasswordResetRequested(user.getEmail(), token, "ar".equals(request.language())));
+            String token = newToken(user, now, VALID_FOR);
+            events.publishEvent(new PasswordResetRequested(user.getEmail(), token, "ar".equals(request.language()), false));
         });
+    }
+
+    void requireEmail() {
+        if (!mailer.configured()) throw new BadRequestException("The site can't send email yet, so a new student couldn't choose a password.");
+    }
+
+    /** For an account somebody else made: the same link, with friendlier words and more time. */
+    @Transactional
+    public void welcome(User user, boolean arabic) {
+        String token = newToken(user, Instant.now(), WELCOME_VALID_FOR);
+        events.publishEvent(new PasswordResetRequested(user.getEmail(), token, arabic, true));
+    }
+
+    private String newToken(User user, Instant now, Duration validFor) {
+        byte[] secret = new byte[32];
+        RANDOM.nextBytes(secret);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+        tokens.save(new PasswordResetToken(user.getId(), hash(token), now, now.plus(validFor)));
+        return token;
     }
 
     /** Sets the new password, signs the account out everywhere else, and signs the visitor in. */
@@ -84,7 +102,7 @@ class PasswordResetService {
 }
 
 /** Published inside the transaction; the email goes out after it commits. */
-record PasswordResetRequested(String email, String token, boolean arabic) {
+record PasswordResetRequested(String email, String token, boolean arabic, boolean welcome) {
     @Override
     public String toString() {
         return "PasswordResetRequested[token hidden]";

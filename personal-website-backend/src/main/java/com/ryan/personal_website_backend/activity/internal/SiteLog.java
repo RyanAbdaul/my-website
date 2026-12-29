@@ -47,6 +47,7 @@ class SiteLog {
     static final String SERVER_FAILED = "The server failed";
     static final String NOT_ADMIN = "Tried to use the admin panel";
     static final String TOO_MANY = "Was stopped for too many tries";
+    static final String NOT_CLAUDE = "Tried to use Claude's connection";
     static final String NO_ROBOT_CHECK = "Got in without the robot check";
 
     private static final Logger log = LoggerFactory.getLogger(SiteLog.class);
@@ -133,6 +134,10 @@ class SiteLog {
             case NOT_ADMIN -> {
                 long tries = count("action = ? AND actor = ?", TEN_MINUTES, NOT_ADMIN, e.actor());
                 if (tries >= 3) warn("not-admin:" + e.actor(), "Someone is trying to use the admin panel", e.who() + ", " + tries + " times in 10 minutes. They were refused every time.", PROBLEMS);
+            }
+            case NOT_CLAUDE -> {
+                long tries = count("action = ?", TEN_MINUTES, NOT_CLAUDE);
+                if (tries >= 5) warn("not-claude", "Claude's connection keeps refusing someone", tries + " times in 10 minutes. If you use an old key in Claude, make a new one. Otherwise nothing is needed: they didn't get in." + from, "/admin/claude");
             }
             case NO_ROBOT_CHECK -> warn("robot", "The robot check isn't working", "People can still sign in, but robots aren't stopped. " + e.item(), PROBLEMS);
             case TOO_MANY -> {

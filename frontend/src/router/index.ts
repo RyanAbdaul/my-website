@@ -99,6 +99,7 @@ const router = createRouter({
         { path: 'pins', name: 'admin-pins', component: () => import('../admin/pages/PinsPage.vue') },
         { path: 'trash', name: 'admin-trash', component: () => import('../admin/pages/TrashPage.vue') },
         { path: 'site-status', name: 'admin-site-status', component: () => import('../admin/pages/SiteStatusPage.vue') },
+        { path: 'claude', name: 'admin-claude', component: () => import('../admin/pages/ClaudePage.vue') },
         { path: 'activity', name: 'admin-activity', component: () => import('../admin/pages/ActivityPage.vue') },
         { path: 'payments/settings', name: 'admin-payment-settings', component: () => import('../admin/pages/PaymentSettingsPage.vue') },
         { path: 'payments/:paymentId?', name: 'admin-payments', component: () => import('../admin/pages/PaymentsPage.vue') },
